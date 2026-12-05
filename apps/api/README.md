@@ -1,8 +1,9 @@
 # @wassla/api
 
 **Owner:** P2 Trust & Platform (runtime), P1/P4 for module handlers.
-**Status:** foundation stub plus the `P2-007` database and queue layer. The HTTP
-server, logging and OpenAPI runtime validation land with `P2-006` and `P2-030`.
+**Status:** platform runtime with the `P2-006` telemetry layer and the `P2-007`
+database/queue layer. The full NestJS module graph, OpenAPI runtime validation
+and contract tests land with `P2-030`.
 
 ## Run
 
@@ -11,8 +12,29 @@ pnpm --filter @wassla/api build
 pnpm --filter @wassla/api start
 ```
 
-Startup validates the environment through `@wassla/config` and refuses
-production while production is disabled.
+The server exposes:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/v1/meta/health` | Liveness and version |
+| GET | `/v1/meta/environment` | Environment, simulation flag and clock mode |
+
+Every response carries `X-Trace-Id` and `X-Environment`. The same trace id is in
+the JSON log line, the error report and the error response.
+
+## Telemetry
+
+The shared [`@wassla/observability`](../../packages/observability/README.md)
+package provides:
+
+- Pino structured logs with a central redaction formatter.
+- OpenTelemetry `http.request` spans; OTLP export when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- Sentry error capture when `SENTRY_DSN` is set; no-op otherwise.
+- `trace_id`/`span_id` on every log written inside a request.
+
+Bodies, query strings and headers are never logged. The unit test sends a probe
+with a phone number and document number and asserts they are absent from the
+log while the tracker receives the trace id.
 
 ## Database and queues
 
@@ -30,6 +52,8 @@ pnpm test:integration
 | `MIGRATION_DATABASE_URL` | schema owner for migrations and seeds |
 | `DATABASE_URL` | DML-only app role used by the API |
 | `REDIS_URL` | BullMQ and caches |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | optional OTLP/HTTP trace sink |
+| `SENTRY_DSN` | optional Sentry error sink |
 
 `pnpm db:migrate` runs each module's SQL folder and then the role grants. It is
 idempotent. `pnpm db:seed` upserts synthetic demo data. See
@@ -47,5 +71,5 @@ accelerated clock. The clock contract is the one `P1-004` owns for money timers.
 
 | Command | Needs services | Covers |
 |---|---|---|
-| `pnpm --filter @wassla/api test` | no | clock and pure platform logic |
+| `pnpm --filter @wassla/api test` | no | clock, HTTP telemetry, trace/error correlation, redaction |
 | `pnpm --filter @wassla/api test:integration` | PostgreSQL + Redis | module schemas, role DDL refusal, append-only audit, idempotent seed, BullMQ delay |

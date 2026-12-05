@@ -14,7 +14,7 @@ db/
     risk/       rules, cases
     disputes/   disputes, events
     documents/  private object metadata
-    audit/      append-only entries
+    audit/      append-only entries plus agent tool/model fields
     ops/        staff, notes
     billing/    reserved schema
   grants/       runtime-role grants

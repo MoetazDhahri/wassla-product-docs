@@ -46,3 +46,13 @@ export type {
   SettlementCurrency,
   TndSettlement,
 } from './preview.ts';
+
+export { Money, sumMoney } from './money-value.ts';
+export { computeMoneyFee, computeMoneyFeeBreakdown, computeMoneyNet } from './money-fees.ts';
+export type { MoneyFeeBreakdown } from './money-fees.ts';
+export { PLANNING_RATE_EUR_TND, convertMoney, eurToTnd, formatRate, tndToEur } from './money-fx.ts';
+
+export * from './currency.ts';
+export * from './errors.ts';
+export * from './ledger.ts';
+export * from './order-state.ts';

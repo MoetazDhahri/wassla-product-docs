@@ -11,17 +11,24 @@
 
 ```text
 apps/
-  api/            NestJS API and worker slot (P2-006, P2-007)
+  api/            API runtime, telemetry, database and queues (P2-006, P2-007, P2-030)
   mobile/         Expo seller app slot (P3-003)
   checkout-web/   Next.js buyer checkout slot (P3-007)
   ops-console/    Next.js internal console slot (P2-016)
 packages/
+  agents/         Agent backends (P4, already on main)
   ai/             AI runtime foundation (P4, already on main)
+  audit/          Append-only audit writer and query service (P2-008)
   api-client/     Typed client generated from OpenAPI (P2-004)
+  bill-payments-sim/ Bill-payment simulation (P4, already on main)
   config/         Shared TypeScript base, env validation (P2-001, P2-005)
   design-tokens/  Design tokens (P3, already on main)
-  domain/         Shared domain slot (P1)
+  domain/         Shared money, fee, FX and preview domain (P1/P4)
+  links/          Link domain and checkout guards (P4)
+  notifications/  Notification template registry (P4)
+  observability/  Structured logs, traces and error tracking (P2-006)
   ui/             Shared UI slot (P3)
+  voice/          Darija voice backend (P4)
 openapi/
   wassla-v1.yaml  The single API contract (P2-003)
 scripts/
@@ -148,6 +155,23 @@ No real personal data belongs in any environment. The demo is synthetic and ever
 
 The schema and queue commands are documented in [`apps/api/db/README.md`](../../apps/api/db/README.md) and [`infra/README.md`](../../infra/README.md).
 
+### Audit log
+
+`P2-008` provides `@wassla/audit` as the only writer to `audit.entries`. The database trigger rejects `UPDATE` and `DELETE`. Agent actions require `tool` and `model_version` at both the service and database levels (`BR-AI-11`). Summaries pass through the observability redactor; subject ids are opaque. Ops reads and sandbox controls must call `recordOpsRead()` and `recordSandboxControl()` (or `record()`) before returning data or applying the change. The module test inserts 100,000 rows and asserts the indexed subject-period query is under one second.
+
+### Logging, tracing and errors
+
+`P2-006` puts the shared implementation in [`@wassla/observability`](../../packages/observability/README.md) so the mobile app, checkout, ops console and worker can use the same contract.
+
+| Concern | Rule |
+|---|---|
+| Logs | Pino JSON; `service`, `environment`, ISO time, `trace_id`, `span_id` |
+| Redaction | Central sensitive-key list plus free-text scanning for phones, emails, cards, RIBs and long digits; bodies, query strings and headers are never logged |
+| Traces | OpenTelemetry `TracerProvider`; one `http.request` span per request; OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set |
+| Errors | `ErrorTracker` port; Sentry when `SENTRY_DSN` is set, no-op otherwise; every report carries the request `trace_id` |
+| Local default | No OTLP/Sentry endpoint; the no-op tracker and in-memory exporters are used, so tests need no services |
+| Test evidence | `apps/api/test/unit/server.test.ts` asserts the response header, log line, span and tracker all share one trace id, and that a probe phone/document number never appears in the log |
+
 ## 6. Test and evidence rules
 
 - Unit tests use Node's test runner or Vitest; a failing test blocks merge.
@@ -165,12 +189,16 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-003` | `openapi/wassla-v1.yaml` OpenAPI 3.1 with conventions, tags, error shape, pagination, idempotency and examples; Redocly validation |
 | `P2-004` | `pnpm mock` Prism server; generated `packages/api-client`; client tests; example completeness check; drift check |
 | `P2-005` | env schema with start-up refusal; environment templates; secret scan; provider ownership table; production blocked |
+| `P2-006` | shared `packages/observability`; Pino logs with central redaction; OpenTelemetry `http.request` spans; Sentry error-tracker port; request trace header/log/report correlation; redaction and telemetry unit tests |
+| `P2-008` | shared `@wassla/audit`; append-only trigger; agent `tool`/`model_version` columns and DB check; redacted summaries; Ops-read and sandbox-control helpers; indexed subject-period query with a 100,000-row under-one-second integration test |
 | `P2-007` | PostgreSQL 17 + Redis 8 compose; per-module SQL migrations and migration tables; idempotent seed; app-vs-migrator role grants; DDL-refusal and append-only audit tests; BullMQ delayed job on the accelerated clock; CI database job |
 
 ## 8. Deliberate limits of this slice
 
-- The app entries are **buildable stubs**, not Expo/Next/Nest applications. Their real frameworks arrive with the owning tickets (`P3-003`, `P3-007`, `P2-006`).
+- The mobile, checkout and ops entries are **buildable stubs**; their real frameworks arrive with the owning tickets (`P3-003`, `P3-007`, `P2-016`). The API has a minimal native HTTP runtime for telemetry and health; the full NestJS module graph arrives with `P2-030`.
 - The database contains the initial P2 schema areas only. P1 money tables, P4 business tables and business handlers arrive with their tickets. The `billing` schema is reserved.
+- No OTLP collector or Sentry project is provisioned locally. Sandbox/staging sinks and the on-call alert routing remain `P2-018` and `P2-028`.
+- The audit service and helpers exist, but the Ops routes and sandbox control UI that must call them arrive with `P2-016`, `P2-017` and `P2-025`. Those tickets must add the call sites and their own audit assertions.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.

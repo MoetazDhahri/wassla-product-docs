@@ -13,14 +13,19 @@ type Step = { kind: 'phone' } | { kind: 'code'; phone: string; challenge: OtpCha
 
 /** Counts down once per second; stops at zero. */
 function useCountdown(start: number, resetKey: unknown): number {
-  const [left, setLeft] = useState(start);
+  const [tick, setTick] = useState({ key: resetKey, left: start });
   useEffect(() => {
-    setLeft(start);
+    setTick({ key: resetKey, left: start });
     if (start <= 0) return undefined;
-    const timer = setInterval(() => setLeft((value) => Math.max(0, value - 1)), 1000);
+    const timer = setInterval(
+      () => setTick((current) => ({ ...current, left: Math.max(0, current.left - 1) })),
+      1000,
+    );
     return () => clearInterval(timer);
   }, [start, resetKey]);
-  return left;
+  // A new challenge shows its full wait in the same render, so resend is never
+  // available for a frame before the countdown starts.
+  return tick.key === resetKey ? tick.left : start;
 }
 
 /** Sign in with a mobile number and a 6-digit code (POST /v1/auth/otp/*). */

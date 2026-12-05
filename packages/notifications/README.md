@@ -8,7 +8,7 @@
 
 ---
 
-> **Status:** registry and record building only. `P4-010` adds the sandbox channel senders, `P4-011` the thin-slice triggers, `P4-017` the full catalog and `P4-018` retries and fallback.
+> **Status:** registry, record building and sandbox delivery. `P4-011` adds the thin-slice triggers, `P4-017` the full catalog and `P4-018` retries and channel fallback.
 
 ## 1. What is implemented
 
@@ -19,6 +19,8 @@
 | Secrets | `src/registry.ts` | `findSecretLeaks` rejects codes, card numbers and password words outside the OTP template |
 | Preferences | `src/registry.ts` | `allowedChannels` — mandatory messages ignore the off switch, push needs the app |
 | Records | `src/notifications.ts` | `buildNotifications` produces one queued record per allowed channel |
+| Channels | `src/channels.ts` | Sandbox push, SMS, WhatsApp and email senders; credentials come from an injected secret store |
+| Delivery | `src/dispatcher.ts` | `NotificationDispatcher` sends, records delivered/failed/unknown, never throws, deduplicates |
 | Tests | `test/registry.test.ts` | 18 tests across catalog, secrets, fallback, rendering, preferences and dedupe |
 
 ## 2. Templates bundled so far
@@ -65,14 +67,65 @@ const records = buildNotifications({
 // 3 records: push, whatsapp, sms — all queued, same dedupeKey
 ```
 
-## 5. Tests
+## 5. Channels and delivery (`P4-010`)
+
+`createSandboxSenders` builds the four external rails and `NotificationDispatcher` sends a record through one of them.
+
+```ts
+const secrets = staticSecretStore({ 'sms.apiKey': process.env.SMS_KEY ?? '' });
+const dispatcher = new NotificationDispatcher({
+  senders: createSandboxSenders({ secrets }),
+  now: () => new Date(),
+});
+
+await dispatcher.dispatchAll(records, { recipientRef: 'seller-1' });
+```
+
+| Rule | Behaviour |
+|---|---|
+| Outcomes | Each send reports `delivered`, `failed` or `unknown` (`BL11` §5) |
+| Credentials | The sender reads its key from the `SecretStore` on every send, so `P2-005` plugs in and rotation needs no restart |
+| Missing credential | A `failed` attempt with reason `missing_credential`, never a crash |
+| Outage | A sender that throws is caught and logged as `failed` / `sender_threw`; `dispatch` never rejects, so the business transaction that triggered the message is unaffected |
+| Idempotence | One attempt per event and channel; a re-delivered domain event is suppressed |
+| Privacy | An attempt stores `recipientRef` (opaque), the template key and the outcome — never the body, the title or an address |
+
+`in-app` has no rail: the notification centre stores it, so the dispatcher returns no attempt for that channel.
+
+Sandbox behaviour is injectable: `delivered` (default), `failed`, `unknown` or `throw`, with a per-channel override via `behaviours`.
+
+## 6. Retries and fallback (`P4-018`)
+
+Retry is opt-in through `retry`; without it a channel is attempted once, which is what `P4-010`'s tests assume.
+
+```ts
+const dispatcher = new NotificationDispatcher({
+  senders,
+  now: () => new Date(),
+  retry: DEFAULT_RETRY_POLICY, // 3 attempts, 500 ms × 2, 2-minute critical budget
+});
+```
+
+| Rule | Behaviour |
+|---|---|
+| Backoff | `baseDelayMs × factor^index`, capped at `maxDelayMs`; defaults 500 ms then 1,000 ms |
+| Limit | `maxAttempts` per channel, default 3 |
+| Budget | For a critical message, retries stop before the accumulated delay would pass `criticalBudgetMs` (2 minutes) |
+| Fallback | Only a `critical` message falls back, and only after a definite `failed`; defaults `push → sms` and `whatsapp → sms` |
+| `unknown` | Never retried and never replaced: the rail may already have delivered, so a second send could duplicate |
+| `missing_credential` | Never retried and never replaced: the other rail reads the same broken store |
+| Ops view | `summaryFor(dedupeKey)` returns the final status, the channels tried and the attempt count |
+
+The retry delay is injected (`sleep`), so the schedule is asserted in the tests without waiting.
+
+## 7. Tests
 
 ```powershell
 cd packages/notifications
-node --test
+node --test "test/*.test.ts"
 ```
 
-## 6. Known gaps
+## 7. Known gaps
 
 1. Only the thin-slice events are translated. `P4-017` completes the catalog for every Must event.
 2. The template version is the catalog version, not a per-template integer as `BL11` §5 names it. A per-template `version` field is the better shape and should be added with `P4-017`.
