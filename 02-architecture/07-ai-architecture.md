@@ -2,7 +2,7 @@
 
 Purpose: define how the agents, the voice pipeline and the models are built so that they are useful in darija, can never move money, and can be tested and audited.
 Owner: P4
-Related: [System overview](01-system-overview.md) · [Backend architecture](02-backend-architecture.md) · [Data model](04-data-model.md) · [API and events](05-api-and-events.md) · [Security and privacy](08-security-and-privacy.md) · [Testing and quality](10-testing-and-quality.md) · [AI agents behavior](../01-business-logic/09-ai-agents-behavior.md) · [Autonomous bill payments](../01-business-logic/15-autonomous-bill-payments.md) · [Business rules catalog](../01-business-logic/00-business-rules-catalog.md) · [ADR-010](../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-011](../04-decisions/ADR-011-darija-speech-strategy.md) · [ADR-015](../04-decisions/ADR-015-data-residency-and-privacy.md) · [ADR-022](../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md)
+Related: [System overview](01-system-overview.md) · [Backend architecture](02-backend-architecture.md) · [Data model](04-data-model.md) · [API and events](05-api-and-events.md) · [Security and privacy](08-security-and-privacy.md) · [Testing and quality](10-testing-and-quality.md) · [AI agents behavior](../01-business-logic/09-ai-agents-behavior.md) · [Autonomous bill payments](../01-business-logic/15-autonomous-bill-payments.md) · [Business rules catalog](../01-business-logic/00-business-rules-catalog.md) · [ADR-010](../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-011](../04-decisions/ADR-011-darija-speech-strategy.md) · [ADR-015](../04-decisions/ADR-015-data-residency-and-privacy.md) · [ADR-022](../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md) · [ADR-023](../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md)
 
 What each agent says and decides is in [09-ai-agents-behavior.md](../01-business-logic/09-ai-agents-behavior.md). This file is about the machinery around the models. The model is never trusted: it proposes, deterministic code checks, and a human confirms on a screen (`BR-AI-03`, `ADR-010`).
 
@@ -32,6 +32,7 @@ All components live in the `agents` module, except the providers behind ports.
 | Model router | Provider abstraction: chooses the model tier, applies timeouts, retries and fallback (section 11) |
 | Tool registry | The fixed list of tools, their argument schemas, read or write class, and which agent may use them (section 4) |
 | Policy engine | Deterministic checks outside the model on every tool call (section 5) |
+| Persona policy | Deterministic chill / focused / careful mode and humor on/off by context (ADR-023) |
 | Confirmation gate | Turns write-tool calls into stored proposals and executes them only after the user confirms on a screen (section 6) |
 | Tool executor | Calls the owning module's application service as the user, with the user's identity injected by the server |
 | Output validator | Strict schema validation of model output; rejects anything outside the schema |
@@ -354,6 +355,7 @@ Audit entries are written through the `audit` module in the same transaction as 
 | Run record | Every run stores the prompt versions and model version used |
 | Rollout | A flag selects the active version per agent, allowing a quick rollback without redeploying |
 | Languages | Prompts exist for `ar-TN`, `fr`, `en`; the evaluation covers all three |
+| Persona | Prompt version 2 includes the voice-first virtual-assistant instruction: chill and lightly funny by default, humor off in money/security/disputes/KYC/errors, no emoji, two short sentences |
 | Secrets | No secrets or personal data in prompts |
 
 ## 16. Proposed autonomy extension (not in v1)

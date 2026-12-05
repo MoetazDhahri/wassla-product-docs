@@ -26,7 +26,7 @@
 | 10 | Failure is graceful | If the model is unavailable, the screen says so and offers the manual path (`BR-AI-12`) |
 | 11 | Everything is audited | Each run stores agent name, model version, tool calls, confirmation and outcome (`BR-AI-11`) |
 | 12 | Cost is bounded | Per-user and per-run token budgets, cached prompts and simple models for classification `[PROPOSED]` |
-| 13 | Voice follows the style guide | Short, calm, one question, no emoji, no blame; detailed rules and tone tests are in [AI conversation style](../03-design/09-ai-conversation-style.md) |
+| 13 | Voice follows the virtual-assistant style | Voice-first, chill and lightly funny in safe moments; no humor in money, security, disputes, KYC, errors or refusals; short, one question, no emoji, no blame. Detailed rules and 25 tone tests are in [AI conversation style](../03-design/09-ai-conversation-style.md). |
 
 ## 2. Agent roster
 

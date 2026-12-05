@@ -2,7 +2,7 @@
 
 **Purpose:** define how Moetaz and Hajer build and own the AI agents, which tickets implement each agent, what tools each agent may call, what data they depend on, and the safety and evaluation gates before anything reaches a user.
 **Owner:** P4 (Business & Intelligence): Moetaz + Hajer jointly
-**Related:** [START HERE](START-HERE.md) · [Five-person roster](01-five-person-roster.md) · [Backend-first plan](02-backend-first-launch-plan.md) · [First two weeks ticket board](03-first-two-weeks-ticket-board.md) · [AI agents behavior](../01-business-logic/09-ai-agents-behavior.md) · [AI conversation style](../03-design/09-ai-conversation-style.md) · [AI architecture](../02-architecture/07-ai-architecture.md) · [Agent guardrails](../04-decisions/ADR-010-ai-agent-guardrails.md) · [Darija speech](../04-decisions/ADR-011-darija-speech-strategy.md) · [Rules catalog](../01-business-logic/00-business-rules-catalog.md) · [P4 backlog](p4-business-intelligence-backlog.md)
+**Related:** [START HERE](START-HERE.md) · [Five-person roster](01-five-person-roster.md) · [Backend-first plan](02-backend-first-launch-plan.md) · [First two weeks ticket board](03-first-two-weeks-ticket-board.md) · [AI agents behavior](../01-business-logic/09-ai-agents-behavior.md) · [AI conversation style and voice persona](../03-design/09-ai-conversation-style.md) · [AI architecture](../02-architecture/07-ai-architecture.md) · [Agent guardrails](../04-decisions/ADR-010-ai-agent-guardrails.md) · [Voice persona](../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md) · [Darija speech](../04-decisions/ADR-011-darija-speech-strategy.md) · [Rules catalog](../01-business-logic/00-business-rules-catalog.md) · [P4 backlog](p4-business-intelligence-backlog.md)
 
 ---
 
@@ -13,14 +13,14 @@
 | Role | Person | Accountability |
 |---|---|---|
 | **AI runtime and tools** | Moetaz | Provider calls, model config, tool registry, policy engine, confirmation gate, audit hooks, latency and cost |
-| **AI behavior and UX** | Hajer | Prompts, conversation design, confirmation screen, voice capture, refusal copy, golden set and review |
+| **AI behavior and UX** | Hajer | Prompts, conversation design, voice persona and humor boundaries, confirmation screen, voice capture, refusal copy, golden set and review |
 | **AI evaluation** | Moetaz + Hajer | Harness, per-field accuracy, red-team set, regression gate |
 | **AI safety and privacy** | Chochane | Tool allow-list review, PII redaction, prompt injection, incident path |
 | **Data the agents read** | Hadyl + Khalil | Orders, ledger, links, Books, customers, disputes, KYC cases |
 
 **No agent has a money tool, a send tool, or a decision tool.** A model may draft, read, summarise and recommend. A human confirms or decides.
 
-**Voice:** every turn follows the [AI conversation style](../03-design/09-ai-conversation-style.md): two short sentences at most, one question, no emoji, no blame, mirror the user’s language and script, and never say “done” before server confirmation. The 20 tone tests are part of the evaluation gate.
+**Voice:** every turn follows the [AI conversation style and voice persona](../03-design/09-ai-conversation-style.md): voice-first, two short sentences at most, one question, chill and lightly funny in safe moments, no humor in money/security/disputes/KYC/errors, no emoji, no blame, mirror the user’s language and script, and never say “done” before server confirmation. The 25 tone tests are part of the evaluation gate.
 
 ## 2. Agent map
 
@@ -141,7 +141,7 @@ An agent is done when:
 5. Safety and refusal cases pass 100%.
 6. The manual fallback works when the model is unavailable.
 7. The UI shows what will be saved, in the user’s language, before saving.
-8. The 20 tone tests in the conversation style guide pass, including the Darija review `[CONFIRM]`.
+8. The 25 tone and voice tests in the conversation style guide pass, including the Darija review `[CONFIRM]`.
 9. The audit log records the model and prompt version.
 10. The demo script and the honest-claims checklist match what the agent actually does.
 11. The docs and decision register are updated.
