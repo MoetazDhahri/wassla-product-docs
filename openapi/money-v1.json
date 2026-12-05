@@ -1,0 +1,793 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Wassla Money API",
+    "version": "1.0.0",
+    "description": "P1 Money contract: order state machine, escrow, ledger, disputes, payouts and sandbox controls. All amounts are integer minor units (EUR cents, TND millimes).",
+    "contact": { "name": "P1 Money — Khalil" }
+  },
+  "servers": [{ "url": "http://localhost:4000", "description": "Local sandbox" }],
+  "tags": [
+    { "name": "Orders", "description": "Order lifecycle and escrow" },
+    { "name": "Disputes", "description": "Money side of the dispute workflow" },
+    { "name": "Wallet", "description": "Balances, history and payouts" },
+    { "name": "Sandbox", "description": "Clock and fee sweep controls" },
+    { "name": "Ops", "description": "Integrity and read models" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "tags": ["Ops"],
+        "responses": { "200": { "description": "Service is up" } }
+      }
+    },
+    "/v1/config": {
+      "get": {
+        "operationId": "getConfig",
+        "tags": ["Ops"],
+        "responses": {
+          "200": {
+            "description": "Environment, simulation flag and clock mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "environment": { "type": "string" },
+                        "simulation": { "type": "boolean" },
+                        "clock": {
+                          "type": "object",
+                          "properties": {
+                            "mode": { "type": "string", "enum": ["REAL", "ACCELERATED"] },
+                            "now": { "type": "string", "format": "date-time" }
+                          }
+                        },
+                        "currencies": { "type": "array", "items": { "type": "string" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "operationId": "listOrders",
+        "tags": ["Orders"],
+        "responses": {
+          "200": {
+            "description": "Orders newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOrder",
+        "tags": ["Orders"],
+        "summary": "Create an order from a link or checkout start",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateOrderRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order created in CREATED",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrderEnvelope" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "get": {
+        "operationId": "getOrder",
+        "tags": ["Orders"],
+        "responses": {
+          "200": {
+            "description": "One order",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrderEnvelope" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/events": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "get": {
+        "operationId": "getOrderEvents",
+        "tags": ["Orders"],
+        "responses": {
+          "200": {
+            "description": "Order timeline, strictly ordered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/OrderEvent" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/pay": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "startPayment",
+        "tags": ["Orders"],
+        "summary": "Create a sandbox charge and move CREATED -> AWAITING_PAYMENT",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": {
+          "200": {
+            "description": "Charge session and updated order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "order": { "$ref": "#/components/schemas/Order" },
+                        "payment": { "$ref": "#/components/schemas/ChargeSession" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/capture": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "capturePayment",
+        "tags": ["Orders"],
+        "summary": "Sandbox partner webhook: captured -> PAID_HELD (deduped by chargeRef)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CaptureRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order PAID_HELD",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrderEnvelope" }
+              }
+            }
+          },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/ship": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "shipOrder",
+        "tags": ["Orders"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ShippingProofRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Order SHIPPED", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/deliver": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "signalDelivery",
+        "tags": ["Orders"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source"],
+                "properties": {
+                  "source": { "type": "string", "enum": ["CARRIER", "SELLER", "OPS"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Order DELIVERED_PENDING", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/confirm": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "confirmOrder",
+        "tags": ["Orders"],
+        "summary": "Buyer confirms; auto-releases unless autoRelease is false",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "autoRelease": { "type": "boolean", "default": true } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Order CONFIRMED or RELEASED", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/release": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "releaseOrder",
+        "tags": ["Orders"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Order RELEASED", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/refund": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "refundOrder",
+        "tags": ["Orders"],
+        "summary": "Full refund before release (partial refunds use the dispute decision)",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amountMinor"],
+                "properties": { "amountMinor": { "type": "integer", "minimum": 1 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Order REFUNDED", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/cancel": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "cancelOrder",
+        "tags": ["Orders"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "by": { "type": "string", "enum": ["SELLER", "BUYER", "SYSTEM", "OPS"], "default": "SELLER" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Order CANCELLED", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/dispute": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "get": {
+        "operationId": "getDispute",
+        "tags": ["Disputes"],
+        "responses": {
+          "200": { "description": "Dispute for the order", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DisputeEnvelope" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "operationId": "openDispute",
+        "tags": ["Disputes"],
+        "summary": "Buyer reports a problem; release freezes and HELD stays",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["reason"],
+                "properties": {
+                  "reason": { "type": "string", "enum": ["NOT_RECEIVED", "NOT_AS_DESCRIBED", "BROKEN", "CHANGED_MIND", "OTHER"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Order DISPUTED and dispute OPENED", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DisputeEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/orders/{orderId}/dispute/decide": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "decideDispute",
+        "tags": ["Disputes"],
+        "summary": "Ops decision: release, full refund or partial refund",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": { "type": "string", "enum": ["RELEASE", "FULL_REFUND", "PARTIAL_REFUND"] },
+                  "refundAmountMinor": { "type": "integer", "minimum": 1, "description": "Required for PARTIAL_REFUND" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Decision applied", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DisputeEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/disputes": {
+      "get": {
+        "operationId": "listDisputes",
+        "tags": ["Disputes"],
+        "responses": {
+          "200": {
+            "description": "Ops dispute queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Dispute" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sellers/{sellerId}/wallet": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "getWallet",
+        "tags": ["Wallet"],
+        "responses": {
+          "200": { "description": "Sub-balances per currency", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WalletEnvelope" } } } }
+        }
+      }
+    },
+    "/v1/sellers/{sellerId}/ledger": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "getLedgerStatement",
+        "tags": ["Wallet"],
+        "summary": "Balances plus every ledger line touching the seller",
+        "responses": {
+          "200": { "description": "Seller ledger statement", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LedgerStatementEnvelope" } } } }
+        }
+      }
+    },
+    "/v1/sellers/{sellerId}/payouts": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "post": {
+        "operationId": "requestPayout",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amountMinor"],
+                "properties": { "amountMinor": { "type": "integer", "minimum": 500 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Payout REQUESTED; AVAILABLE -> PENDING_OUT", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PayoutEnvelope" } } } },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/payouts/{payoutId}/settle": {
+      "parameters": [{ "$ref": "#/components/parameters/PayoutId" }],
+      "post": {
+        "operationId": "settlePayout",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Payout PAID", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PayoutEnvelope" } } } }
+        }
+      }
+    },
+    "/v1/payouts/{payoutId}/fail": {
+      "parameters": [{ "$ref": "#/components/parameters/PayoutId" }],
+      "post": {
+        "operationId": "failPayout",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Payout FAILED; money returned to AVAILABLE", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PayoutEnvelope" } } } }
+        }
+      }
+    },
+    "/v1/sandbox/advance": {
+      "post": {
+        "operationId": "advanceClock",
+        "tags": ["Sandbox"],
+        "summary": "Advance real minutes and fire due timers (1 minute = 1 day in accelerated mode)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["minutes"],
+                "properties": { "minutes": { "type": "integer", "minimum": 0 } }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "New clock and timer run result" } }
+      }
+    },
+    "/v1/sandbox/timers/run": {
+      "post": {
+        "operationId": "runTimers",
+        "tags": ["Sandbox"],
+        "responses": { "200": { "description": "Due timers run and result" } }
+      }
+    },
+    "/v1/sandbox/fee-sweep": {
+      "post": {
+        "operationId": "sweepFees",
+        "tags": ["Sandbox"],
+        "summary": "P-03: move unswept fee revenue to Wassla's own cash",
+        "responses": { "200": { "description": "Amount swept and whether there was anything to sweep" } }
+      }
+    },
+    "/v1/ledger/integrity": {
+      "get": {
+        "operationId": "ledgerIntegrity",
+        "tags": ["Ops"],
+        "responses": { "200": { "description": "Balanced postings, complete lines and non-negative accounts" } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": "Client-generated key. A replay returns the first response; a different body returns 409."
+      },
+      "OrderId": {
+        "name": "orderId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "SellerId": {
+        "name": "sellerId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "PayoutId": {
+        "name": "payoutId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Validation failed",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "RuleViolation": {
+        "description": "A domain rule refused the request",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "Conflict": {
+        "description": "Idempotency or optimistic-lock conflict",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "NotFound": {
+        "description": "Resource not found",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      }
+    },
+    "schemas": {
+      "Money": {
+        "type": "object",
+        "required": ["minor", "currency"],
+        "properties": {
+          "minor": { "type": "integer", "minimum": 0, "description": "Cents for EUR, millimes for TND" },
+          "currency": { "type": "string", "enum": ["EUR", "TND"] }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": ["id", "publicRef", "sellerId", "state", "totalMinor", "currency", "refundedMinor", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "publicRef": { "type": "string" },
+          "sellerId": { "type": "string" },
+          "linkId": { "type": ["string", "null"] },
+          "state": {
+            "type": "string",
+            "enum": ["CREATED", "AWAITING_PAYMENT", "PAID_HELD", "SHIPPED", "DELIVERED_PENDING", "CONFIRMED", "RELEASED", "DISPUTED", "REFUNDED", "PARTIALLY_REFUNDED", "EXPIRED", "CANCELLED"]
+          },
+          "version": { "type": "integer" },
+          "itemTitle": { "type": "string" },
+          "unitPriceMinor": { "type": "integer" },
+          "quantity": { "type": "integer" },
+          "shippingMinor": { "type": "integer" },
+          "totalMinor": { "type": "integer" },
+          "currency": { "type": "string", "enum": ["EUR", "TND"] },
+          "feeMinor": { "type": ["integer", "null"] },
+          "netMinor": { "type": ["integer", "null"] },
+          "refundedMinor": { "type": "integer" },
+          "deliverySignalSource": { "type": ["string", "null"], "enum": ["CARRIER", "BUYER", "SELLER", "OPS", null] },
+          "manualReview": { "type": "string", "enum": ["NONE", "NO_DELIVERY_SIGNAL", "MAX_HOLD"] },
+          "partnerChargeRef": { "type": ["string", "null"] },
+          "paidAt": { "type": ["string", "null"], "format": "date-time" },
+          "shippedAt": { "type": ["string", "null"], "format": "date-time" },
+          "deliveredAt": { "type": ["string", "null"], "format": "date-time" },
+          "confirmedAt": { "type": ["string", "null"], "format": "date-time" },
+          "releasedAt": { "type": ["string", "null"], "format": "date-time" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ChargeSession": {
+        "type": "object",
+        "required": ["chargeRef", "redirectUrl", "signature", "amountMinor", "currency"],
+        "properties": {
+          "chargeRef": { "type": "string" },
+          "redirectUrl": { "type": "string" },
+          "signature": { "type": "string" },
+          "amountMinor": { "type": "integer" },
+          "currency": { "type": "string", "enum": ["EUR", "TND"] }
+        }
+      },
+      "OrderEvent": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "order_id": { "type": "string" },
+          "order_seq": { "type": "integer" },
+          "type": { "type": "string" },
+          "from_state": { "type": ["string", "null"] },
+          "to_state": { "type": ["string", "null"] },
+          "actor_type": { "type": "string" },
+          "occurred_at": { "type": "string", "format": "date-time" },
+          "prev_hash": { "type": ["string", "null"] },
+          "row_hash": { "type": "string" }
+        }
+      },
+      "Dispute": {
+        "type": "object",
+        "required": ["id", "orderId", "reason", "status", "openedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "orderId": { "type": "string" },
+          "reason": { "type": "string", "enum": ["NOT_RECEIVED", "NOT_AS_DESCRIBED", "BROKEN", "CHANGED_MIND", "OTHER"] },
+          "status": { "type": "string", "enum": ["OPENED", "DECIDED"] },
+          "outcome": { "type": ["string", "null"], "enum": ["RELEASE", "FULL_REFUND", "PARTIAL_REFUND", null] },
+          "refundAmountMinor": { "type": ["integer", "null"] },
+          "openedAt": { "type": "string", "format": "date-time" },
+          "decidedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "Payout": {
+        "type": "object",
+        "required": ["id", "sellerId", "amountMinor", "currency", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "sellerId": { "type": "string" },
+          "amountMinor": { "type": "integer" },
+          "currency": { "type": "string", "enum": ["EUR", "TND"] },
+          "status": { "type": "string", "enum": ["REQUESTED", "PAID", "FAILED"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Wallet": {
+        "type": "object",
+        "properties": {
+          "sellerId": { "type": "string" },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": { "type": "string", "enum": ["EUR", "TND"] },
+                "held": { "type": "integer" },
+                "available": { "type": "integer" },
+                "pendingOut": { "type": "integer" },
+                "reserved": { "type": "integer" },
+                "onCard": { "type": "integer" }
+              }
+            }
+          }
+        }
+      },
+      "LedgerStatement": {
+        "type": "object",
+        "properties": {
+          "sellerId": { "type": "string" },
+          "wallet": { "$ref": "#/components/schemas/Wallet" },
+          "balances": { "type": "array", "items": { "$ref": "#/components/schemas/Money" } },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "postingId": { "type": "string" },
+                "ledgerSeq": { "type": "integer" },
+                "kind": { "type": "string" },
+                "lineNo": { "type": "integer" },
+                "code": { "type": "string" },
+                "direction": { "type": "string", "enum": ["DEBIT", "CREDIT"] },
+                "amountMinor": { "type": "integer" },
+                "currency": { "type": "string", "enum": ["EUR", "TND"] }
+              }
+            }
+          }
+        }
+      },
+      "CreateOrderRequest": {
+        "type": "object",
+        "required": ["sellerId", "itemTitle", "unitPriceMinor", "quantity"],
+        "properties": {
+          "sellerId": { "type": "string" },
+          "itemTitle": { "type": "string" },
+          "unitPriceMinor": { "type": "integer", "minimum": 1 },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "shippingMinor": { "type": "integer", "minimum": 0, "default": 0 },
+          "linkId": { "type": "string" }
+        }
+      },
+      "ShippingProofRequest": {
+        "type": "object",
+        "required": ["carrier", "trackingNumber", "parcelPhotoId", "receiptPhotoId"],
+        "properties": {
+          "carrier": { "type": "string" },
+          "trackingNumber": { "type": "string" },
+          "parcelPhotoId": { "type": "string" },
+          "receiptPhotoId": { "type": "string" }
+        }
+      },
+      "CaptureRequest": {
+        "type": "object",
+        "required": ["chargeRef", "signature", "amountMinor", "currency"],
+        "properties": {
+          "chargeRef": { "type": "string" },
+          "signature": { "type": "string" },
+          "amountMinor": { "type": "integer" },
+          "currency": { "type": "string", "enum": ["EUR", "TND"] }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["code", "messageKey", "message"],
+        "properties": {
+          "code": { "type": "string", "description": "Stable machine code" },
+          "messageKey": { "type": "string", "description": "Translation key, e.g. errors.held_funds_not_withdrawable" },
+          "message": { "type": "string" }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "$ref": "#/components/schemas/Error" } }
+      },
+      "OrderEnvelope": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/Order" } }
+      },
+      "DisputeEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "order": { "$ref": "#/components/schemas/Order" },
+              "dispute": { "$ref": "#/components/schemas/Dispute" }
+            }
+          }
+        }
+      },
+      "PayoutEnvelope": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/Payout" } }
+      },
+      "WalletEnvelope": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/Wallet" } }
+      },
+      "LedgerStatementEnvelope": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/LedgerStatement" } }
+      }
+    }
+  }
+}

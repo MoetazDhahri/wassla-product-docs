@@ -5,6 +5,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import { DomainError, ValidationError } from '@wassla/domain';
+import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import type { OrderService } from '../orders/order-service.js';
 import type { TimerService } from '../orders/timers.js';
 import type { Clock } from '../platform/clock.js';
@@ -15,6 +16,7 @@ import {
 
 export interface AppContext {
   readonly orders: OrderService;
+  readonly ledger: LedgerRepository;
   readonly timers: TimerService;
   readonly idempotency: IdempotencyStore;
   readonly clock: Clock;
@@ -270,6 +272,24 @@ async function handle(
     sendJson(response, 200, {
       data: context.orders.wallet(decodeURIComponent(walletPath[1])),
     });
+    return;
+  }
+
+  const ledgerPath = path.match(/^\/v1\/sellers\/([^/]+)\/ledger$/);
+  if (method === 'GET' && ledgerPath?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.orders.ledgerStatement(decodeURIComponent(ledgerPath[1])),
+    });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/ledger/integrity') {
+    sendJson(response, 200, { data: context.ledger.integrityCheck() });
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/sandbox/fee-sweep') {
+    sendJson(response, 200, { data: context.orders.sweepFees() });
     return;
   }
 

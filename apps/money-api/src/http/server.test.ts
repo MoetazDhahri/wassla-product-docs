@@ -33,6 +33,7 @@ async function startApi(): Promise<{
   const timers = new TimerService(db, clock, store, orders);
   const server = createAppServer({
     orders,
+    ledger,
     timers,
     idempotency: new IdempotencyStore(db),
     clock,

@@ -53,6 +53,21 @@ export interface BalanceRow {
   readonly balance: Money;
 }
 
+export interface LedgerLineRecord {
+  readonly postingId: string;
+  readonly ledgerSeq: number;
+  readonly kind: string;
+  readonly idempotencyRef: string;
+  readonly orderId: string | null;
+  readonly lineNo: number;
+  readonly code: string;
+  readonly direction: 'DEBIT' | 'CREDIT';
+  readonly amountMinor: number;
+  readonly currency: CurrencyCode;
+  readonly effectiveAt: string;
+  readonly recordedAt: string;
+}
+
 export interface IntegrityReport {
   readonly ok: boolean;
   readonly incompletePostings: readonly string[];
@@ -191,6 +206,68 @@ export class LedgerRepository {
       currency: row.currency as CurrencyCode,
       balance: Money.of(row.balance_minor, row.currency as CurrencyCode),
     }));
+  }
+
+  /** Posting history for one seller's accounts (P1-032). */
+  statementForSeller(sellerId: string): {
+    readonly balances: readonly BalanceRow[];
+    readonly lines: readonly LedgerLineRecord[];
+  } {
+    const rows = this.db
+      .prepare(
+        `SELECT p.id AS posting_id, p.ledger_seq, p.kind, p.idempotency_ref,
+                p.order_id, l.line_no, a.code, l.direction, l.amount_minor,
+                l.currency, p.effective_at, p.recorded_at
+           FROM ledger_lines l
+           JOIN ledger_postings p ON p.id = l.posting_id
+           JOIN ledger_accounts a ON a.id = l.account_id
+          WHERE a.owner_type = 'SELLER' AND a.owner_id = ?
+          ORDER BY p.ledger_seq, l.line_no`,
+      )
+      .all(sellerId) as Array<{
+      posting_id: string;
+      ledger_seq: number;
+      kind: string;
+      idempotency_ref: string;
+      order_id: string | null;
+      line_no: number;
+      code: string;
+      direction: 'DEBIT' | 'CREDIT';
+      amount_minor: number;
+      currency: string;
+      effective_at: string;
+      recorded_at: string;
+    }>;
+
+    return {
+      balances: this.balancesForSeller(sellerId),
+      lines: rows.map((row) => ({
+        postingId: row.posting_id,
+        ledgerSeq: row.ledger_seq,
+        kind: row.kind,
+        idempotencyRef: row.idempotency_ref,
+        orderId: row.order_id,
+        lineNo: row.line_no,
+        code: row.code,
+        direction: row.direction,
+        amountMinor: row.amount_minor,
+        currency: row.currency as CurrencyCode,
+        effectiveAt: row.effective_at,
+        recordedAt: row.recorded_at,
+      })),
+    };
+  }
+
+  /** Total fees already swept to Wassla's own cash (P-03 debits). */
+  sweptFees(currency: CurrencyCode): number {
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(debit_total_minor), 0) AS total
+           FROM ledger_postings
+          WHERE kind = 'P-03' AND currency = ?`,
+      )
+      .get(currency) as { total: number };
+    return row.total;
   }
 
   getLines(idempotencyRef: string): readonly Record<string, unknown>[] {

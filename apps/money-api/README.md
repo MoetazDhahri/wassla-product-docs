@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 63 tests across the domain and the service
+npm test          # 70 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -67,8 +67,10 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/orders/:id/dispute/decide` | P1-027 (release / full / partial) |
 | GET | `/v1/orders/:id/dispute` · `/v1/disputes` | P1-025 |
 | GET | `/v1/sellers/:id/wallet` | P1-038 (read side) |
+| GET | `/v1/sellers/:id/ledger` | P1-032 |
+| GET | `/v1/ledger/integrity` | LI-01…LI-04 |
 | POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
-| POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` | P1-004, P1-013, P1-036 |
+| POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` · `/v1/sandbox/fee-sweep` | P1-004, P1-013, P1-036, P1-044 |
 
 Responses use integer minor units and a currency code; no formatted money
 string crosses the API. Errors are `{ "error": { "code", "message" } }` with a
@@ -107,12 +109,20 @@ stable machine code from `packages/domain`.
 5. **Wallet is a read view.** S-08 top-up, FX conversion and auto-payout are
    Should-wave work, not in this increment.
 
+## Contract
+
+`openapi/money-v1.json` is the OpenAPI 3.1 contract (`P1-005`) used by the
+frontend and the mock server. Its test checks that every implemented path is
+documented, that `Order.state` matches the domain state table exactly, and that
+every state-changing order command declares `Idempotency-Key`. See
+`openapi/README.md`.
+
 ## Ticket coverage
 
-`P1-001`–`P1-004`, `P1-006`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-023`,
-`P1-025`–`P1-029`, plus the read side of `P1-038`. Not yet built: `P1-005`
-(OpenAPI), `P1-024` (Ops queue around the max-hold flag), `P1-032` (posting
-history API), `P1-033` (1,000-sequence property test), `P1-036` (full sandbox
+`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-023`, `P1-025`–`P1-029`,
+`P1-032`, `P1-037` and the read side of `P1-038`; plus the P-03 fee sweep and a
+partial `P1-044`. Not yet built: `P1-024` (Ops queue around the max-hold flag),
+`P1-033` (1,000-sequence property test), `P1-036` (full sandbox outcome
 controls), `P1-046`/`P1-047` (chargebacks).
 
 ## Suggested next branches

@@ -11,6 +11,7 @@ import {
   capturePosting,
   computeFee,
   computeNet,
+  feeSweepPosting,
   partialRefundPosting,
   payoutFailedPosting,
   payoutPaidPosting,
@@ -26,7 +27,7 @@ import { withTransaction, type Db } from '../db/database.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import { DAY_MS, DURATION, type Clock } from '../platform/clock.js';
 import type { PartnerAdapter } from '../platform/partner-adapter.js';
-import { appendRawEvent, appendTransitionEvents } from './events.js';
+import { appendRawEvent, appendTransitionEvents, emitOutbox } from './events.js';
 import type { TimerStore } from './timers.js';
 
 export interface Order {
@@ -1000,6 +1001,55 @@ export class OrderService {
       onCard: codes.get('LA-206') ?? 0,
     }));
     return { sellerId, currencies };
+  }
+
+  ledgerStatement(sellerId: string): Record<string, unknown> {
+    const statement = this.ledger.statementForSeller(sellerId);
+    return {
+      sellerId,
+      wallet: this.wallet(sellerId),
+      balances: statement.balances,
+      lines: statement.lines,
+    };
+  }
+
+  /**
+   * P-03 daily sweep: move earned fees from client funds to Wassla's own cash.
+   * The amount is fee revenue minus previous sweeps, so running it twice
+   * does nothing the second time.
+   */
+  sweepFees(): {
+    sweptMinor: number;
+    currency: 'EUR';
+    alreadySwept: boolean;
+  } {
+    const revenue = this.ledger.getBalance('LA-301', undefined, 'EUR').minor;
+    const swept = this.ledger.sweptFees('EUR');
+    const unswept = revenue - swept;
+    if (unswept <= 0) {
+      return { sweptMinor: 0, currency: 'EUR', alreadySwept: true };
+    }
+    return withTransaction(this.db, () => {
+      const now = this.clock.now();
+      const amount = Money.of(unswept, 'EUR');
+      this.ledger.post(
+        feeSweepPosting({
+          sweepId: `sweep_${randomUUID()}`,
+          amount,
+          effectiveAt: now,
+        }),
+        now,
+      );
+      emitOutbox(this.db, {
+        eventType: 'ledger.fee_swept',
+        aggregateType: 'LEDGER',
+        aggregateId: 'EUR',
+        aggregateVersion: 0,
+        payload: { amountMinor: amount.minor, currency: 'EUR' },
+        occurredAt: now,
+      });
+      return { sweptMinor: unswept, currency: 'EUR', alreadySwept: false };
+    });
   }
 
   requestPayout(sellerId: string, amountMinor: number): PayoutRecord {

@@ -369,3 +369,27 @@ test('money still held cannot be paid out and uses the P1-029 code', () => {
   );
 });
 
+test('fee sweep moves earned fees to own cash exactly once', () => {
+  const { orders, ledger } = setup();
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+  orders.signalDelivery(order.id, 'CARRIER');
+  orders.confirm(order.id, 'BUYER');
+  assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 320);
+
+  const first = orders.sweepFees();
+  assert.equal(first.sweptMinor, 320);
+  assert.equal(first.alreadySwept, false);
+  assert.equal(ledger.getBalance('LA-111', undefined, 'EUR').minor, 320);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 7680);
+
+  const second = orders.sweepFees();
+  assert.equal(second.sweptMinor, 0);
+  assert.equal(second.alreadySwept, true);
+
+  const statement = orders.ledgerStatement(SELLER);
+  assert.ok((statement['lines'] as unknown[]).length > 0);
+  assert.equal(ledger.integrityCheck().ok, true);
+});
+
+

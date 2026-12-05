@@ -27,6 +27,7 @@ seedDemo(orders);
 
 const server = createAppServer({
   orders,
+  ledger,
   timers,
   idempotency,
   clock,

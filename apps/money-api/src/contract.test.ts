@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { ORDER_STATES } from '@wassla/domain';
+
+interface Operation {
+  operationId?: string;
+  parameters?: Array<{ $ref?: string }>;
+  responses?: Record<string, unknown>;
+}
+
+interface Schema {
+  properties?: Record<string, { enum?: unknown[] }>;
+  required?: string[];
+}
+
+interface Spec {
+  openapi: string;
+  info: { title: string; version: string };
+  paths: Record<string, Record<string, Operation>>;
+  components: {
+    parameters: Record<string, unknown>;
+    responses: Record<string, unknown>;
+    schemas: Record<string, Schema>;
+  };
+}
+
+const spec = JSON.parse(
+  readFileSync(new URL('../../../openapi/money-v1.json', import.meta.url), 'utf8'),
+) as Spec;
+
+const EXPECTED_PATHS = [
+  '/health',
+  '/v1/config',
+  '/v1/orders',
+  '/v1/orders/{orderId}',
+  '/v1/orders/{orderId}/events',
+  '/v1/orders/{orderId}/pay',
+  '/v1/orders/{orderId}/capture',
+  '/v1/orders/{orderId}/ship',
+  '/v1/orders/{orderId}/deliver',
+  '/v1/orders/{orderId}/confirm',
+  '/v1/orders/{orderId}/release',
+  '/v1/orders/{orderId}/refund',
+  '/v1/orders/{orderId}/cancel',
+  '/v1/orders/{orderId}/dispute',
+  '/v1/orders/{orderId}/dispute/decide',
+  '/v1/disputes',
+  '/v1/sellers/{sellerId}/wallet',
+  '/v1/sellers/{sellerId}/ledger',
+  '/v1/sellers/{sellerId}/payouts',
+  '/v1/payouts/{payoutId}/settle',
+  '/v1/payouts/{payoutId}/fail',
+  '/v1/sandbox/advance',
+  '/v1/sandbox/timers/run',
+  '/v1/sandbox/fee-sweep',
+  '/v1/ledger/integrity',
+];
+
+test('the contract is OpenAPI 3.1 and covers every implemented route', () => {
+  assert.match(spec.openapi, /^3\.1\./);
+  assert.equal(spec.info.title, 'Wassla Money API');
+  for (const path of EXPECTED_PATHS) {
+    assert.ok(spec.paths[path] !== undefined, `missing path ${path}`);
+  }
+  assert.equal(Object.keys(spec.paths).length, EXPECTED_PATHS.length);
+});
+
+test('the order state enum matches the domain table exactly', () => {
+  const stateSchema = spec.components.schemas['Order']?.properties?.['state'];
+  assert.ok(stateSchema?.enum);
+  assert.deepEqual(stateSchema.enum, [...ORDER_STATES]);
+});
+
+test('every state-changing order command declares Idempotency-Key', () => {
+  const commands = [
+    '/v1/orders',
+    '/v1/orders/{orderId}/pay',
+    '/v1/orders/{orderId}/ship',
+    '/v1/orders/{orderId}/deliver',
+    '/v1/orders/{orderId}/confirm',
+    '/v1/orders/{orderId}/release',
+    '/v1/orders/{orderId}/refund',
+    '/v1/orders/{orderId}/cancel',
+    '/v1/orders/{orderId}/dispute',
+    '/v1/orders/{orderId}/dispute/decide',
+    '/v1/sellers/{sellerId}/payouts',
+    '/v1/payouts/{payoutId}/settle',
+    '/v1/payouts/{payoutId}/fail',
+  ];
+  for (const path of commands) {
+    const operation = spec.paths[path]?.['post'];
+    assert.ok(operation !== undefined, `${path} has no POST`);
+    const refs = (operation.parameters ?? []).map((parameter) => parameter.$ref);
+    assert.ok(
+      refs.includes('#/components/parameters/IdempotencyKey'),
+      `${path} does not declare Idempotency-Key`,
+    );
+  }
+});
+
+test('the capture webhook is deduped by chargeRef, not a client key', () => {
+  const capture = spec.paths['/v1/orders/{orderId}/capture']?.['post'];
+  assert.ok(capture);
+  const refs = (capture.parameters ?? []).map((parameter) => parameter.$ref);
+  assert.equal(refs.includes('#/components/parameters/IdempotencyKey'), false);
+});
+
+test('every operation has an operationId and at least one response', () => {
+  const operationIds = new Set<string>();
+  const methods = new Set(['get', 'post', 'put', 'patch', 'delete']);
+  for (const [path, pathItem] of Object.entries(spec.paths)) {
+    for (const [method, operation] of Object.entries(pathItem)) {
+      if (!methods.has(method)) continue;
+      assert.ok(operation.operationId, `${method.toUpperCase()} ${path} has no operationId`);
+      assert.equal(
+        operationIds.has(operation.operationId),
+        false,
+        `duplicate operationId ${operation.operationId}`,
+      );
+      operationIds.add(operation.operationId);
+      assert.ok(
+        operation.responses !== undefined &&
+          Object.keys(operation.responses).length > 0,
+        `${method.toUpperCase()} ${path} has no response`,
+      );
+    }
+  }
+});
+
+test('errors expose a stable code, message key and message', () => {
+  const error = spec.components.schemas['Error'];
+  assert.deepEqual(error?.required, ['code', 'messageKey', 'message']);
+  assert.ok(spec.components.responses['RuleViolation'] !== undefined);
+});
