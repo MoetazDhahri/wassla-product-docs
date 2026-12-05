@@ -153,6 +153,9 @@ jobs:
       - name: Audit integration (agent fields, redaction, 100k query)
         run: pnpm --filter @wassla/audit test:integration
 
+      - name: OTP integration (sign-up, lockout, expiry, rate limits)
+        run: pnpm --filter @wassla/auth test:integration
+
   # GitHub Advanced Security is required for dependency review. The repository
   # is private and GHAS is not enabled yet, so this job is opt-in through the
   # repository variable ENABLE_DEPENDENCY_REVIEW=true. P2-051 owns enabling it.
