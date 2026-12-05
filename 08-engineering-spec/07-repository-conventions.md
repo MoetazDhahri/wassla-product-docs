@@ -194,6 +194,8 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-008` | shared `@wassla/audit`; append-only trigger; agent `tool`/`model_version` columns and DB check; redacted summaries; Ops-read and sandbox-control helpers; indexed subject-period query with a 100,000-row under-one-second integration test |
 | `P2-007` | PostgreSQL 17 + Redis 8 compose; per-module SQL migrations and migration tables; idempotent seed; app-vs-migrator role grants; DDL-refusal and append-only audit tests; BullMQ delayed job on the accelerated clock; CI database job |
 | `P2-009` | shared `@wassla/auth`; 6-digit/5-minute hashed OTPs; 5-attempt lock; 60-second cooldown; per-phone and per-device hourly limits; one active code; L0 user creation; integration tests for sign-up, replay, lockout, expiry and rate limits |
+| `P2-010` | shared session service; HS256 15-minute access tokens; rotating opaque 30-day refresh tokens stored as hashes; server-side sessions; single-session and all-session logout; integration tests for refresh rotation, revoked refresh and logout-all |
+| `P2-011` | least-privilege Ops permission matrix; ownership checks return 404; different-reviewer appeal rule; audited role changes; API route access manifest that fails the build when a route lacks a rule |
 
 ## 8. Deliberate limits of this slice
 
@@ -201,7 +203,8 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - The database contains the initial P2 schema areas only. P1 money tables, P4 business tables and business handlers arrive with their tickets. The `billing` schema is reserved.
 - No OTLP collector or Sentry project is provisioned locally. Sandbox/staging sinks and the on-call alert routing remain `P2-018` and `P2-028`.
 - The audit service and helpers exist, but the Ops routes and sandbox control UI that must call them arrive with `P2-016`, `P2-017` and `P2-025`. Those tickets must add the call sites and their own audit assertions.
-- OTP is a backend service only in this slice. The `/auth/otp/*` HTTP routes and session/token issuance are `P2-010`; the SMS/WhatsApp adapter is `P4-010` and must never log a code.
+- OTP and session issuance are backend services in this slice. The `/auth/otp/*` and `/auth/token/*` HTTP routes, secure mobile storage and the OTP-to-session HTTP flow are wiring work still owned by `P2-010`/P3; the SMS/WhatsApp adapter is `P4-010` and must never log a code.
+- The access policy and route-access manifest exist, but the API currently exposes only public meta routes. Seller/staff routes added by later tickets must use `assertOwnership`/`assertPermission` and add their access rule; the manifest test is the build gate.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.

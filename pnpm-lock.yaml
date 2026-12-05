@@ -224,6 +224,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@wassla/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@wassla/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -370,6 +373,12 @@ importers:
 
   packages/auth:
     dependencies:
+      '@wassla/audit':
+        specifier: workspace:*
+        version: link:../audit
+      jose:
+        specifier: 6.3.0
+        version: 6.3.0
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -3263,6 +3272,9 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jose@6.3.0:
+    resolution: {integrity: sha512-LlJZRLi7aBKfJWPFaikQ28HrxWWDU6a0j6zW0L/N+4rpZ5zdTWuf6QlBwGlsJufZuh/rajqt1Hx4JIZ6LaSqFg==}
 
   js-levenshtein@1.1.6:
     resolution: {integrity: sha512-X2BB11YZtrRqY4EnQcLX5Rh373zbK4alC1FW7D7MBhL2gtcC17cTnr6DmfHZeS0s2rTHjUTMMHfG7gO8SSdw+g==}
@@ -8099,6 +8111,8 @@ snapshots:
   jimp-compact@0.16.1: {}
 
   jiti@2.7.0: {}
+
+  jose@6.3.0: {}
 
   js-levenshtein@1.1.6: {}
 

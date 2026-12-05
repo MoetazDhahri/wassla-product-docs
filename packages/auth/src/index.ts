@@ -17,3 +17,28 @@ export {
   type VerifyOtpResult,
 } from './otp.js';
 export { PgAuthDatabase, type AuthDatabase, type AuthQueryable } from './database.js';
+export {
+  SessionError,
+  SessionsService,
+  hashRefreshToken,
+  type AccessClaims,
+  type SessionTokens,
+  type SessionsServiceOptions,
+  type TokenErrorCode,
+} from './sessions.js';
+export {
+  AccessError,
+  PERMISSIONS,
+  ROLE_PERMISSIONS,
+  STAFF_ROLES,
+  assertDifferentReviewer,
+  assertOwnership,
+  assertPermission,
+  can,
+  isStaffRole,
+  recordRoleChange,
+  type AccessErrorCode,
+  type Permission,
+  type RoleChangeInput,
+  type StaffRole,
+} from './access.js';

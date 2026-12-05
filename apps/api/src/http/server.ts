@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AppLogger, ErrorTracker, Tracing } from '@wassla/observability';
+import { API_ROUTE_ACCESS, type ApiRouteName, type RouteAccess } from './access.js';
 
 export interface ApiRuntimeOptions {
   environment: string;
@@ -14,9 +15,17 @@ export interface ApiRuntimeOptions {
 }
 
 interface RouteMatch {
-  name: string;
+  name: ApiRouteName;
+  access: RouteAccess;
   handle: () => { status: number; body: Record<string, unknown> };
 }
+
+/** Kept in sync with the access manifest; a missing rule fails TypeScript. */
+export const API_ROUTE_NAMES = [
+  'meta.health',
+  'meta.environment',
+  'telemetry.error',
+] as const satisfies readonly ApiRouteName[];
 
 function sendJson(response: ServerResponse, status: number, body: Record<string, unknown>): void {
   const payload = JSON.stringify(body);
@@ -51,6 +60,7 @@ function matchRoute(request: IncomingMessage, options: ApiRuntimeOptions): Route
   if (path === '/v1/meta/health') {
     return {
       name: 'meta.health',
+      access: API_ROUTE_ACCESS['meta.health'],
       handle: () => ({
         status: 200,
         body: { status: 'ok', version: options.version },
@@ -61,6 +71,7 @@ function matchRoute(request: IncomingMessage, options: ApiRuntimeOptions): Route
   if (path === '/v1/meta/environment') {
     return {
       name: 'meta.environment',
+      access: API_ROUTE_ACCESS['meta.environment'],
       handle: () => ({
         status: 200,
         body: {
@@ -76,6 +87,7 @@ function matchRoute(request: IncomingMessage, options: ApiRuntimeOptions): Route
   if (options.enableTestRoutes && path === '/v1/__telemetry/error') {
     return {
       name: 'telemetry.error',
+      access: API_ROUTE_ACCESS['telemetry.error'],
       handle: () => {
         throw new Error('telemetry probe for +21620000000 and document 12345678');
       },
