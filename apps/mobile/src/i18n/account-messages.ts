@@ -1,12 +1,589 @@
 /**
- * Copy for notifications, security and devices, help, about (SC-43, SC-47 to SC-49).
- * Merged into `messages.ts`. English is the working source, French is a draft for
- * native review and every darija (ar-TN) string is [CONFIRM] until a native
- * Tunisian speaker reviews it. Keys are prefixed `account.`.
+ * Copy for notifications, security and devices, help, about (SC-43, SC-47 to SC-49)
+ * and the links on Settings (SC-44). Merged into `messages.ts`. English is the
+ * working source, French is a draft for native review and every darija (ar-TN)
+ * string is [CONFIRM] until a native Tunisian speaker reviews it. Keys are
+ * prefixed `account.`.
  */
-export const accountEn = {};
+export const accountEn = {
+  'account.action.back': 'Back',
+  'account.action.retry': 'Try again',
+  'account.loading': 'Loading…',
+  'account.error.load': 'We could not load this. Nothing changed. Try again.',
+  'account.error.offline': 'No internet. Try again when you are online.',
 
-export const accountFr: Record<keyof typeof accountEn, string> = {};
+  // Settings (SC-44): links to the account screens.
+  'account.settings.group.account': 'My account',
+  'account.settings.group.safety': 'Safety',
+  'account.settings.group.preferences': 'Messages',
+  'account.settings.group.help': 'Help',
+  'account.settings.profile': 'Profile and business',
+  'account.settings.payout': 'Payout and currency',
+  'account.settings.verification': 'Verification and limits',
+  'account.settings.security': 'Security and devices',
+  'account.settings.consents': 'Sharing and consents',
+  'account.settings.notifications': 'Notification centre',
+  'account.settings.help': 'Help and support',
+  'account.settings.about': 'About, terms and environment',
+
+  // Notification centre (SC-43).
+  'account.notifications.title': 'Notifications',
+  'account.notifications.filter.label': 'Filter notifications',
+  'account.notifications.filter.all': 'All',
+  'account.notifications.filter.unread': 'Unread',
+  'account.notifications.loading': 'Loading your notifications…',
+  'account.notifications.unreadCount': '{count} unread',
+  'account.notifications.markAll': 'Mark all as read',
+  'account.notifications.markAllDone': 'All notifications are marked as read.',
+  'account.notifications.new': 'New',
+  'account.notifications.simulation': 'Simulation',
+  'account.notifications.amount': 'Amount: {amount}',
+  'account.notifications.more': 'Show more notifications',
+  'account.notifications.empty.title': 'No notifications yet',
+  'account.notifications.empty.body':
+    'When someone pays or a deadline is near, you will see it here.',
+  'account.notifications.empty.action': 'Create a link',
+  'account.notifications.emptyUnread.title': 'You are up to date',
+  'account.notifications.emptyUnread.body': 'Nothing new. Earlier messages are under All.',
+  'account.notifications.group.action': 'Needs action',
+  'account.notifications.group.money': 'Money',
+  'account.notifications.group.orders': 'Orders',
+  'account.notifications.group.account': 'Account',
+  'account.notifications.error.load':
+    'We could not load your notifications. Nothing changed. Try again.',
+  'account.notifications.error.offline':
+    'No internet. Your notifications are safe. Try again when you are online.',
+  'account.notifications.error.markFailed':
+    'We could not mark this as read. Nothing was changed. Try again.',
+  'account.notifications.error.markOffline':
+    'No internet. Nothing was changed. Try again when you are online.',
+  'account.notify.yourOrder': 'your order',
+  'account.notify.ORDER_PAID.title': 'Payment received',
+  'account.notify.ORDER_PAID.body': '{ref} was paid. The money is held safely until delivery.',
+  'account.notify.SHIP_BY.title': 'Ship your order',
+  'account.notify.SHIP_BY.body': 'Ship {ref} on time so you can be paid.',
+  'account.notify.DELIVERY_CONFIRMED.title': 'Delivery confirmed',
+  'account.notify.DELIVERY_CONFIRMED.body': 'The buyer confirmed {ref}. Your money is on its way.',
+  'account.notify.PAYOUT_SENT.title': 'Withdrawal sent',
+  'account.notify.PAYOUT_SENT.body': 'Your withdrawal was sent to your bank.',
+  'account.notify.DISPUTE_OPENED.title': 'Problem reported',
+  'account.notify.DISPUTE_OPENED.body':
+    'A buyer reported a problem with {ref}. Reply within 72 hours.',
+  'account.notify.CARD_APPROVAL.title': 'Approve this payment',
+  'account.notify.CARD_APPROVAL.body': 'Approve or decline a card payment.',
+  'account.notify.KYC_RESULT.title': 'Identity check update',
+  'account.notify.KYC_RESULT.body': 'There is news about your identity check. Open it to see more.',
+  'account.notify.SYSTEM.title': 'Message from Wassla',
+  'account.notify.SYSTEM.body': 'Open it to read more.',
+  'account.chip.held': 'Held safely',
+  'account.chip.onItsWay': 'On its way',
+
+  // Security and devices (SC-47).
+  'account.security.title': 'Security and devices',
+  'account.security.intro': 'These are the devices signed in to your Wassla account.',
+  'account.security.appLock.title': 'App lock',
+  'account.security.appLock.label': 'Ask for my phone lock when I open Wassla',
+  'account.security.appLock.unavailable':
+    'App lock is not available on this device yet. Use your phone’s own screen lock to keep Wassla private.',
+  'account.security.sessions.title': 'Where you are signed in',
+  'account.security.sessions.loading': 'Loading your devices…',
+  'account.security.sessions.empty': 'No devices to show.',
+  'account.security.session.current': 'This device',
+  'account.security.session.lastActive': 'Last active {date}',
+  'account.security.platform.ios': 'iPhone or iPad',
+  'account.security.platform.android': 'Android phone',
+  'account.security.platform.web': 'Web browser',
+  'account.security.platform.other': 'Device',
+  'account.security.action.remove': 'Remove device',
+  'account.security.remove.title': 'Remove {device}?',
+  'account.security.remove.body':
+    'It will be signed out now. Signing in again on it needs a new code.',
+  'account.security.remove.confirm': 'Remove {device}',
+  'account.security.remove.keep': 'Keep device',
+  'account.security.removed': '{device} was removed.',
+  'account.security.action.signOutAll': 'Sign out of all devices',
+  'account.security.signOutAll.title': 'Sign out of all devices?',
+  'account.security.signOutAll.body':
+    'You will be signed out on {count} devices, including this one. You need a code to sign in again.',
+  'account.security.signOutAll.confirm': 'Sign out of all devices',
+  'account.security.signOutAll.keep': 'Stay signed in',
+  'account.security.error.load': 'We could not load your devices. Nothing changed. Try again.',
+  'account.security.error.offline':
+    'No internet. Your devices are unchanged. Try again when you are online.',
+  'account.security.error.remove':
+    'We could not remove this device. It is still signed in. Try again.',
+  'account.security.error.removeOffline':
+    'No internet. The device is still signed in. Try again when you are online.',
+  'account.security.error.signOutAll':
+    'We signed out {done} devices, but {left} are still signed in. You are still signed in here. Try again.',
+  'account.security.error.signOutAllOffline':
+    'No internet. Every device is still signed in. Try again when you are online.',
+
+  // Help and support (SC-48).
+  'account.help.title': 'Help and support',
+  'account.help.faq.title': 'Quick answers',
+  'account.help.faq.protect.q': 'How Wassla protects the money',
+  'account.help.faq.protect.a':
+    'When a buyer pays, our licensed partner bank holds the money in a protected account. You are paid when the buyer confirms delivery, or when the confirmation time ends. If there is a problem, the payment stays paused while we look at it.',
+  'account.help.faq.simulation.q': 'What is Simulation?',
+  'account.help.faq.simulation.a':
+    'Simulation means you use Wassla with a practice bank and practice data. No real money moves. Everything works the way it will with real money, so you can learn without risk.',
+  'account.help.faq.paid.q': 'When do I get paid?',
+  'account.help.faq.paid.a':
+    'After the buyer confirms delivery, or when the confirmation time ends. The money then goes to your wallet and you can withdraw it.',
+  'account.help.faq.fees.q': 'How is the fee shown?',
+  'account.help.faq.fees.a':
+    'Every link shows what the buyer pays, the fee as a percentage and an amount, and what You receive.',
+  'account.help.faq.problem.q': 'What if a buyer reports a problem?',
+  'account.help.faq.problem.a':
+    'The payment is paused. You have 72 hours to reply, and we decide within 5 working days. Wassla is not a court. You keep your legal rights.',
+  'account.help.faq.code.q': 'I did not get my code',
+  'account.help.faq.code.a':
+    'Check your phone number, wait for the countdown, then ask for a new code. If it still does not arrive, write to us below.',
+  'account.help.contact.title': 'Contact support',
+  'account.help.contact.topic': 'What is this about?',
+  'account.help.topic.PAYMENT': 'A payment',
+  'account.help.topic.ORDER': 'An order',
+  'account.help.topic.ACCOUNT': 'My account',
+  'account.help.topic.VERIFICATION': 'Verification',
+  'account.help.topic.OTHER': 'Something else',
+  'account.help.field.message': 'Your message',
+  'account.help.field.message.hint':
+    'Tell us what happened. Do not write passwords or card numbers.',
+  'account.help.field.contact': 'How can we reach you? (optional)',
+  'account.help.field.contact.hint':
+    'A phone number or an email. If you leave it empty we use your account.',
+  'account.help.action.send': 'Send message',
+  'account.help.action.another': 'Write another message',
+  'account.help.error.messageRequired': 'Write a message first.',
+  'account.help.error.messageTooLong': 'Keep your message under 2,000 characters.',
+  'account.help.error.contactTooLong': 'Keep this under 120 characters.',
+  'account.help.error.send': 'We could not send your message. It is still here. Try again.',
+  'account.help.error.offline':
+    'No internet. Your message was not sent and is still here. Try again when you are online.',
+  'account.help.sent.title': 'Message sent',
+  'account.help.sent.body': 'Your reference is {reference}. Keep it if you write to us again.',
+
+  // About, terms and environment (SC-49).
+  'account.about.title': 'About, terms and environment',
+  'account.about.version': 'App version',
+  'account.about.env.title': 'Environment',
+  'account.about.env.loading': 'Loading the environment…',
+  'account.about.env.simulation': 'Simulation',
+  'account.about.env.live': 'Live',
+  'account.about.env.name': 'Environment name',
+  'account.about.env.clock': 'Clock',
+  'account.about.env.apiVersion': 'Service version',
+  'account.about.clock.REAL': 'Real time',
+  'account.about.clock.ACCELERATED': 'Fast clock: one minute counts as one day',
+  'account.about.clock.MANUAL': 'Clock set by hand',
+  'account.about.clock.other': 'Not known',
+  'account.about.env.simulationLine': 'No real money moves in Simulation.',
+  'account.about.env.liveLine': 'This is the live service. Real money moves here.',
+  'account.about.env.productionOff':
+    'Real money stays off until the agreement with our partner bank is signed.',
+  'account.about.env.error.load': 'We could not load the environment. Nothing changed. Try again.',
+  'account.about.env.error.offline': 'No internet. Try again when you are online.',
+  'account.about.what.title': 'What is simulated and what is real',
+  'account.about.what.simulatedTitle': 'Simulated',
+  'account.about.what.simulated1': 'The partner bank. It is a Simulated bank, not a real one.',
+  'account.about.what.simulated2': 'Payments, withdrawals and cards.',
+  'account.about.what.simulated3': 'Buyers, orders and other data. They are made up for practice.',
+  'account.about.what.simulated4': 'Time, when the fast clock is on.',
+  'account.about.what.realTitle': 'Real',
+  'account.about.what.real1': 'The screens and steps you see.',
+  'account.about.what.real2': 'The rules for fees, limits and paying you after delivery.',
+  'account.about.what.real3': 'Your language and notification choices.',
+  'account.about.legal.title': 'Terms and privacy',
+  'account.about.legal.terms': 'Open terms',
+  'account.about.legal.privacy': 'Open privacy notice',
+  'account.about.legal.unavailable':
+    'The terms and the privacy notice are published before launch. They are not available yet.',
+  'account.about.legal.dataLocation':
+    'Where your data is kept is confirmed with our lawyer before launch. In Simulation we only use made-up data.',
+};
+
+export const accountFr: Record<keyof typeof accountEn, string> = {
+  'account.action.back': 'Retour',
+  'account.action.retry': 'Réessayer',
+  'account.loading': 'Chargement…',
+  'account.error.load': 'Nous n’avons pas pu charger cette page. Rien n’a changé. Réessayez.',
+  'account.error.offline': 'Pas de connexion. Réessayez une fois en ligne.',
+
+  'account.settings.group.account': 'Mon compte',
+  'account.settings.group.safety': 'Sécurité',
+  'account.settings.group.preferences': 'Messages',
+  'account.settings.group.help': 'Aide',
+  'account.settings.profile': 'Profil et activité',
+  'account.settings.payout': 'Versement et devise',
+  'account.settings.verification': 'Vérification et plafonds',
+  'account.settings.security': 'Sécurité et appareils',
+  'account.settings.consents': 'Partage et consentements',
+  'account.settings.notifications': 'Centre de notifications',
+  'account.settings.help': 'Aide et assistance',
+  'account.settings.about': 'À propos, conditions et environnement',
+
+  'account.notifications.title': 'Notifications',
+  'account.notifications.filter.label': 'Filtrer les notifications',
+  'account.notifications.filter.all': 'Toutes',
+  'account.notifications.filter.unread': 'Non lues',
+  'account.notifications.loading': 'Chargement de vos notifications…',
+  'account.notifications.unreadCount': '{count} non lues',
+  'account.notifications.markAll': 'Tout marquer comme lu',
+  'account.notifications.markAllDone': 'Toutes les notifications sont marquées comme lues.',
+  'account.notifications.new': 'Nouveau',
+  'account.notifications.simulation': 'Simulation',
+  'account.notifications.amount': 'Montant : {amount}',
+  'account.notifications.more': 'Afficher plus de notifications',
+  'account.notifications.empty.title': 'Aucune notification',
+  'account.notifications.empty.body': 'Les paiements et les échéances apparaîtront ici.',
+  'account.notifications.empty.action': 'Créer un lien',
+  'account.notifications.emptyUnread.title': 'Vous êtes à jour',
+  'account.notifications.emptyUnread.body':
+    'Rien de nouveau. Les messages précédents sont sous Toutes.',
+  'account.notifications.group.action': 'À faire',
+  'account.notifications.group.money': 'Argent',
+  'account.notifications.group.orders': 'Commandes',
+  'account.notifications.group.account': 'Compte',
+  'account.notifications.error.load':
+    'Nous n’avons pas pu charger vos notifications. Rien n’a changé. Réessayez.',
+  'account.notifications.error.offline':
+    'Pas de connexion. Vos notifications sont en sécurité. Réessayez une fois en ligne.',
+  'account.notifications.error.markFailed':
+    'Nous n’avons pas pu marquer ceci comme lu. Rien n’a changé. Réessayez.',
+  'account.notifications.error.markOffline':
+    'Pas de connexion. Rien n’a changé. Réessayez une fois en ligne.',
+  'account.notify.yourOrder': 'votre commande',
+  'account.notify.ORDER_PAID.title': 'Paiement reçu',
+  'account.notify.ORDER_PAID.body': '{ref} a été payée. L’argent est protégé jusqu’à la livraison.',
+  'account.notify.SHIP_BY.title': 'Expédiez votre commande',
+  'account.notify.SHIP_BY.body': 'Expédiez {ref} à temps pour être payé.',
+  'account.notify.DELIVERY_CONFIRMED.title': 'Livraison confirmée',
+  'account.notify.DELIVERY_CONFIRMED.body':
+    'L’acheteur a confirmé {ref}. Votre argent est en route.',
+  'account.notify.PAYOUT_SENT.title': 'Retrait envoyé',
+  'account.notify.PAYOUT_SENT.body': 'Votre retrait a été envoyé à votre banque.',
+  'account.notify.DISPUTE_OPENED.title': 'Problème signalé',
+  'account.notify.DISPUTE_OPENED.body':
+    'Un acheteur a signalé un problème sur {ref}. Répondez sous 72 heures.',
+  'account.notify.CARD_APPROVAL.title': 'Approuvez ce paiement',
+  'account.notify.CARD_APPROVAL.body': 'Approuvez ou refusez un paiement par carte.',
+  'account.notify.KYC_RESULT.title': 'Vérification d’identité',
+  'account.notify.KYC_RESULT.body':
+    'Il y a du nouveau sur votre vérification d’identité. Ouvrez pour en savoir plus.',
+  'account.notify.SYSTEM.title': 'Message de Wassla',
+  'account.notify.SYSTEM.body': 'Ouvrez pour en savoir plus.',
+  'account.chip.held': 'Protégé',
+  'account.chip.onItsWay': 'En route',
+
+  'account.security.title': 'Sécurité et appareils',
+  'account.security.intro': 'Voici les appareils connectés à votre compte Wassla.',
+  'account.security.appLock.title': 'Verrouillage de l’app',
+  'account.security.appLock.label': 'Demander le verrouillage du téléphone à l’ouverture de Wassla',
+  'account.security.appLock.unavailable':
+    'Le verrouillage de l’app n’est pas encore disponible sur cet appareil. Utilisez le verrouillage d’écran de votre téléphone pour protéger Wassla.',
+  'account.security.sessions.title': 'Où vous êtes connecté',
+  'account.security.sessions.loading': 'Chargement de vos appareils…',
+  'account.security.sessions.empty': 'Aucun appareil à afficher.',
+  'account.security.session.current': 'Cet appareil',
+  'account.security.session.lastActive': 'Dernière activité {date}',
+  'account.security.platform.ios': 'iPhone ou iPad',
+  'account.security.platform.android': 'Téléphone Android',
+  'account.security.platform.web': 'Navigateur web',
+  'account.security.platform.other': 'Appareil',
+  'account.security.action.remove': 'Retirer l’appareil',
+  'account.security.remove.title': 'Retirer {device} ?',
+  'account.security.remove.body':
+    'Il sera déconnecté maintenant. Pour s’y reconnecter, il faudra un nouveau code.',
+  'account.security.remove.confirm': 'Retirer {device}',
+  'account.security.remove.keep': 'Garder l’appareil',
+  'account.security.removed': '{device} a été retiré.',
+  'account.security.action.signOutAll': 'Se déconnecter de tous les appareils',
+  'account.security.signOutAll.title': 'Se déconnecter de tous les appareils ?',
+  'account.security.signOutAll.body':
+    'Vous serez déconnecté de {count} appareils, y compris celui-ci. Il faudra un code pour vous reconnecter.',
+  'account.security.signOutAll.confirm': 'Se déconnecter partout',
+  'account.security.signOutAll.keep': 'Rester connecté',
+  'account.security.error.load':
+    'Nous n’avons pas pu charger vos appareils. Rien n’a changé. Réessayez.',
+  'account.security.error.offline':
+    'Pas de connexion. Vos appareils n’ont pas changé. Réessayez une fois en ligne.',
+  'account.security.error.remove':
+    'Nous n’avons pas pu retirer cet appareil. Il est toujours connecté. Réessayez.',
+  'account.security.error.removeOffline':
+    'Pas de connexion. L’appareil est toujours connecté. Réessayez une fois en ligne.',
+  'account.security.error.signOutAll':
+    'Nous avons déconnecté {done} appareils, mais {left} sont encore connectés. Vous restez connecté ici. Réessayez.',
+  'account.security.error.signOutAllOffline':
+    'Pas de connexion. Tous les appareils sont toujours connectés. Réessayez une fois en ligne.',
+
+  'account.help.title': 'Aide et assistance',
+  'account.help.faq.title': 'Réponses rapides',
+  'account.help.faq.protect.q': 'Comment Wassla protège l’argent',
+  'account.help.faq.protect.a':
+    'Quand un acheteur paie, notre banque partenaire agréée garde l’argent dans un compte protégé. Vous êtes payé quand l’acheteur confirme la livraison, ou quand le délai de confirmation se termine. En cas de problème, le paiement reste suspendu pendant que nous l’examinons.',
+  'account.help.faq.simulation.q': 'Qu’est-ce que la Simulation ?',
+  'account.help.faq.simulation.a':
+    'La Simulation, c’est utiliser Wassla avec une banque et des données d’entraînement. Aucun argent réel n’est déplacé. Tout fonctionne comme avec de l’argent réel, pour apprendre sans risque.',
+  'account.help.faq.paid.q': 'Quand suis-je payé ?',
+  'account.help.faq.paid.a':
+    'Après la confirmation de livraison par l’acheteur, ou à la fin du délai de confirmation. L’argent arrive alors dans votre portefeuille et vous pouvez le retirer.',
+  'account.help.faq.fees.q': 'Comment la commission est-elle affichée ?',
+  'account.help.faq.fees.a':
+    'Chaque lien montre ce que paie l’acheteur, la commission en pourcentage et en montant, et ce que vous recevez.',
+  'account.help.faq.problem.q': 'Que se passe-t-il si un acheteur signale un problème ?',
+  'account.help.faq.problem.a':
+    'Le paiement est suspendu. Vous avez 72 heures pour répondre, et nous décidons sous 5 jours ouvrés. Wassla n’est pas un tribunal. Vous gardez vos droits.',
+  'account.help.faq.code.q': 'Je n’ai pas reçu mon code',
+  'account.help.faq.code.a':
+    'Vérifiez votre numéro, attendez la fin du compte à rebours, puis demandez un nouveau code. S’il n’arrive toujours pas, écrivez-nous ci-dessous.',
+  'account.help.contact.title': 'Contacter l’assistance',
+  'account.help.contact.topic': 'De quoi s’agit-il ?',
+  'account.help.topic.PAYMENT': 'Un paiement',
+  'account.help.topic.ORDER': 'Une commande',
+  'account.help.topic.ACCOUNT': 'Mon compte',
+  'account.help.topic.VERIFICATION': 'Vérification',
+  'account.help.topic.OTHER': 'Autre chose',
+  'account.help.field.message': 'Votre message',
+  'account.help.field.message.hint':
+    'Dites-nous ce qui s’est passé. N’écrivez ni mot de passe ni numéro de carte.',
+  'account.help.field.contact': 'Comment vous joindre ? (facultatif)',
+  'account.help.field.contact.hint':
+    'Un numéro ou un e-mail. Si vous laissez vide, nous utilisons votre compte.',
+  'account.help.action.send': 'Envoyer le message',
+  'account.help.action.another': 'Écrire un autre message',
+  'account.help.error.messageRequired': 'Écrivez d’abord un message.',
+  'account.help.error.messageTooLong': 'Gardez votre message sous 2 000 caractères.',
+  'account.help.error.contactTooLong': 'Gardez ceci sous 120 caractères.',
+  'account.help.error.send':
+    'Nous n’avons pas pu envoyer votre message. Il est toujours là. Réessayez.',
+  'account.help.error.offline':
+    'Pas de connexion. Votre message n’a pas été envoyé et reste ici. Réessayez une fois en ligne.',
+  'account.help.sent.title': 'Message envoyé',
+  'account.help.sent.body':
+    'Votre référence est {reference}. Gardez-la si vous nous écrivez de nouveau.',
+
+  'account.about.title': 'À propos, conditions et environnement',
+  'account.about.version': 'Version de l’app',
+  'account.about.env.title': 'Environnement',
+  'account.about.env.loading': 'Chargement de l’environnement…',
+  'account.about.env.simulation': 'Simulation',
+  'account.about.env.live': 'Réel',
+  'account.about.env.name': 'Nom de l’environnement',
+  'account.about.env.clock': 'Horloge',
+  'account.about.env.apiVersion': 'Version du service',
+  'account.about.clock.REAL': 'Temps réel',
+  'account.about.clock.ACCELERATED': 'Horloge accélérée : une minute compte pour un jour',
+  'account.about.clock.MANUAL': 'Horloge réglée à la main',
+  'account.about.clock.other': 'Inconnue',
+  'account.about.env.simulationLine': 'Simulation : aucun argent réel n’est déplacé.',
+  'account.about.env.liveLine': 'Ceci est le service réel. De l’argent réel y circule.',
+  'account.about.env.productionOff':
+    'L’argent réel reste désactivé tant que l’accord avec notre banque partenaire n’est pas signé.',
+  'account.about.env.error.load':
+    'Nous n’avons pas pu charger l’environnement. Rien n’a changé. Réessayez.',
+  'account.about.env.error.offline': 'Pas de connexion. Réessayez une fois en ligne.',
+  'account.about.what.title': 'Ce qui est simulé et ce qui est réel',
+  'account.about.what.simulatedTitle': 'Simulé',
+  'account.about.what.simulated1': 'La banque partenaire. C’est une banque simulée, pas une vraie.',
+  'account.about.what.simulated2': 'Les paiements, les retraits et les cartes.',
+  'account.about.what.simulated3':
+    'Les acheteurs, les commandes et les autres données. Elles sont inventées pour s’entraîner.',
+  'account.about.what.simulated4': 'Le temps, quand l’horloge accélérée est activée.',
+  'account.about.what.realTitle': 'Réel',
+  'account.about.what.real1': 'Les écrans et les étapes que vous voyez.',
+  'account.about.what.real2':
+    'Les règles de commission, de plafonds et de paiement après la livraison.',
+  'account.about.what.real3': 'Vos choix de langue et de notifications.',
+  'account.about.legal.title': 'Conditions et confidentialité',
+  'account.about.legal.terms': 'Ouvrir les conditions',
+  'account.about.legal.privacy': 'Ouvrir l’avis de confidentialité',
+  'account.about.legal.unavailable':
+    'Les conditions et l’avis de confidentialité seront publiés avant le lancement. Ils ne sont pas encore disponibles.',
+  'account.about.legal.dataLocation':
+    'Le lieu de conservation de vos données est confirmé avec notre avocat avant le lancement. En Simulation, nous n’utilisons que des données inventées.',
+};
 
 /** [CONFIRM] every string below needs native review. */
-export const accountArTN: Record<keyof typeof accountEn, string> = {};
+export const accountArTN: Record<keyof typeof accountEn, string> = {
+  'account.action.back': 'رجوع',
+  'account.action.retry': 'عاود',
+  'account.loading': 'نحمّلو…',
+  'account.error.load': 'ما قدرناش نحمّلو الصفحة. ما تبدّل حتى شي. عاود.',
+  'account.error.offline': 'ما فماش انترنات. عاود وين ترجع النت.',
+
+  'account.settings.group.account': 'حسابي',
+  'account.settings.group.safety': 'الأمان',
+  'account.settings.group.preferences': 'الرسائل',
+  'account.settings.group.help': 'مساعدة',
+  'account.settings.profile': 'الملف و النشاط',
+  'account.settings.payout': 'القبض و العملة',
+  'account.settings.verification': 'التثبّت من الهوية و الحدود',
+  'account.settings.security': 'الأمان و التليفونات',
+  'account.settings.consents': 'المشاركة و الموافقات',
+  'account.settings.notifications': 'مركز الإشعارات',
+  'account.settings.help': 'مساعدة و دعم',
+  'account.settings.about': 'عن وصلة، الشروط و البيئة',
+
+  'account.notifications.title': 'الإشعارات',
+  'account.notifications.filter.label': 'فلتر الإشعارات',
+  'account.notifications.filter.all': 'الكل',
+  'account.notifications.filter.unread': 'ما تقراوش',
+  'account.notifications.loading': 'نحمّلو في الإشعارات…',
+  'account.notifications.unreadCount': '{count} ما تقراوش',
+  'account.notifications.markAll': 'علّم الكل كمقروء',
+  'account.notifications.markAllDone': 'الإشعارات الكل تعلّمت كمقروءة.',
+  'account.notifications.new': 'جديد',
+  'account.notifications.simulation': 'محاكاة',
+  'account.notifications.amount': 'المبلغ: {amount}',
+  'account.notifications.more': 'ورّيني إشعارات أكثر',
+  'account.notifications.empty.title': 'مازال ما فماش إشعارات',
+  'account.notifications.empty.body': 'وين حد يخلّص ولا أجل يقرّب، تشوفو هنا.',
+  'account.notifications.empty.action': 'اعمل رابط',
+  'account.notifications.emptyUnread.title': 'قريت كلشي',
+  'account.notifications.emptyUnread.body': 'ما فماش جديد. الرسائل القديمة في "الكل".',
+  'account.notifications.group.action': 'يلزمك تعمل حاجة',
+  'account.notifications.group.money': 'الفلوس',
+  'account.notifications.group.orders': 'الطلبيات',
+  'account.notifications.group.account': 'الحساب',
+  'account.notifications.error.load': 'ما قدرناش نحمّلو الإشعارات. ما تبدّل حتى شي. عاود.',
+  'account.notifications.error.offline':
+    'ما فماش انترنات. الإشعارات متاعك محفوظة. عاود وين ترجع النت.',
+  'account.notifications.error.markFailed': 'ما قدرناش نعلّمو هذا كمقروء. ما تبدّل حتى شي. عاود.',
+  'account.notifications.error.markOffline': 'ما فماش انترنات. ما تبدّل حتى شي. عاود وين ترجع النت.',
+  'account.notify.yourOrder': 'الطلبية متاعك',
+  'account.notify.ORDER_PAID.title': 'وصلك دفع',
+  'account.notify.ORDER_PAID.body': '{ref} تخلّصت. الفلوس محفوظة لين توصل الطلبية.',
+  'account.notify.SHIP_BY.title': 'ابعث الطلبية',
+  'account.notify.SHIP_BY.body': 'ابعث {ref} في وقتها باش تقبض.',
+  'account.notify.DELIVERY_CONFIRMED.title': 'الاستلام تأكّد',
+  'account.notify.DELIVERY_CONFIRMED.body': 'المشتري أكّد {ref}. فلوسك جايين.',
+  'account.notify.PAYOUT_SENT.title': 'السحب تبعث',
+  'account.notify.PAYOUT_SENT.body': 'السحب تبعث للبنك متاعك.',
+  'account.notify.DISPUTE_OPENED.title': 'فما مشكل مبلّغ عليه',
+  'account.notify.DISPUTE_OPENED.body': 'مشتري بلّغ على مشكل في {ref}. جاوب في 72 ساعة.',
+  'account.notify.CARD_APPROVAL.title': 'وافق على الدفع هذا',
+  'account.notify.CARD_APPROVAL.body': 'وافق ولا ارفض دفع بالبطاقة.',
+  'account.notify.KYC_RESULT.title': 'جديد في التثبّت من الهوية',
+  'account.notify.KYC_RESULT.body': 'فما جديد في التثبّت من هويتك. افتح باش تعرف أكثر.',
+  'account.notify.SYSTEM.title': 'رسالة من وصلة',
+  'account.notify.SYSTEM.body': 'افتح باش تقرا أكثر.',
+  'account.chip.held': 'محفوظة',
+  'account.chip.onItsWay': 'جايين',
+
+  'account.security.title': 'الأمان و التليفونات',
+  'account.security.intro': 'هذي التليفونات اللي داخلين بيها لحساب وصلة متاعك.',
+  'account.security.appLock.title': 'قفل التطبيق',
+  'account.security.appLock.label': 'اطلب قفل التليفون وين نحلّ وصلة',
+  'account.security.appLock.unavailable':
+    'قفل التطبيق موش متوفّر على التليفون هذا توّا. استعمل قفل الشاشة متاع التليفون باش تحمي وصلة.',
+  'account.security.sessions.title': 'وين داخل',
+  'account.security.sessions.loading': 'نحمّلو في التليفونات…',
+  'account.security.sessions.empty': 'ما فماش تليفونات باش نورّيوها.',
+  'account.security.session.current': 'التليفون هذا',
+  'account.security.session.lastActive': 'آخر نشاط {date}',
+  'account.security.platform.ios': 'آيفون ولا آيباد',
+  'account.security.platform.android': 'تليفون أندرويد',
+  'account.security.platform.web': 'متصفّح ويب',
+  'account.security.platform.other': 'جهاز',
+  'account.security.action.remove': 'شيل التليفون',
+  'account.security.remove.title': 'نشيلو {device}؟',
+  'account.security.remove.body': 'باش يخرج توّا. باش تدخل بيه من جديد تحتاج كود جديد.',
+  'account.security.remove.confirm': 'شيل {device}',
+  'account.security.remove.keep': 'خلّي التليفون',
+  'account.security.removed': '{device} تشال.',
+  'account.security.action.signOutAll': 'اخرج من التليفونات الكل',
+  'account.security.signOutAll.title': 'تخرج من التليفونات الكل؟',
+  'account.security.signOutAll.body':
+    'باش تخرج من {count} تليفونات، و منهم هذا. تحتاج كود باش تدخل من جديد.',
+  'account.security.signOutAll.confirm': 'اخرج من الكل',
+  'account.security.signOutAll.keep': 'ابقى داخل',
+  'account.security.error.load': 'ما قدرناش نحمّلو التليفونات. ما تبدّل حتى شي. عاود.',
+  'account.security.error.offline': 'ما فماش انترنات. التليفونات ما تبدّلوش. عاود وين ترجع النت.',
+  'account.security.error.remove': 'ما قدرناش نشيلو التليفون هذا. باقي داخل. عاود.',
+  'account.security.error.removeOffline':
+    'ما فماش انترنات. التليفون باقي داخل. عاود وين ترجع النت.',
+  'account.security.error.signOutAll':
+    'خرّجنا {done} تليفونات، أما باقيين {left} داخلين. إنت باقي داخل هنا. عاود.',
+  'account.security.error.signOutAllOffline':
+    'ما فماش انترنات. التليفونات الكل باقيين داخلين. عاود وين ترجع النت.',
+
+  'account.help.title': 'مساعدة و دعم',
+  'account.help.faq.title': 'أجوبة سريعة',
+  'account.help.faq.protect.q': 'كيفاش وصلة تحمي الفلوس',
+  'account.help.faq.protect.a':
+    'وين المشتري يخلّص، البنك الشريك المرخّص يحفظ الفلوس في حساب محمي. تقبض وين المشتري يأكّد الاستلام، ولا وين ينتهي وقت التأكيد. كان فما مشكل، الدفع يتوقّف وإحنا نشوفو فيه.',
+  'account.help.faq.simulation.q': 'شنوّة المحاكاة؟',
+  'account.help.faq.simulation.a':
+    'المحاكاة معناها تستعمل وصلة بيها بنك و معلومات للتجربة. ما فماش فلوس حقيقية تتحرّك. كلشي يخدم كيف باش يخدم بالفلوس الحقيقية، باش تتعلّم من غير خطر.',
+  'account.help.faq.paid.q': 'وقتاش نقبض؟',
+  'account.help.faq.paid.a':
+    'من بعد ما المشتري يأكّد الاستلام، ولا وين ينتهي وقت التأكيد. الفلوس تمشي لمحفظتك و تنجم تسحبها.',
+  'account.help.faq.fees.q': 'كيفاش تظهر العمولة؟',
+  'account.help.faq.fees.a':
+    'كل رابط يورّي قدّاش يخلّص المشتري، العمولة بالنسبة و بالمبلغ، و قدّاش تقبض.',
+  'account.help.faq.problem.q': 'كان مشتري بلّغ على مشكل؟',
+  'account.help.faq.problem.a':
+    'الدفع يتوقّف. عندك 72 ساعة باش تجاوب، و إحنا نقرّرو في 5 أيام عمل. وصلة موش محكمة. تبقى عندك حقوقك القانونية.',
+  'account.help.faq.code.q': 'ما جاني الكود',
+  'account.help.faq.code.a':
+    'ثبّت في رقم التليفون، استنّى لين يخلص العدّ، و اطلب كود جديد. كان مازال ما جاش، اكتبلنا من تحت.',
+  'account.help.contact.title': 'اتصل بالمساعدة',
+  'account.help.contact.topic': 'على شنوّة الموضوع؟',
+  'account.help.topic.PAYMENT': 'دفع',
+  'account.help.topic.ORDER': 'طلبية',
+  'account.help.topic.ACCOUNT': 'حسابي',
+  'account.help.topic.VERIFICATION': 'التثبّت من الهوية',
+  'account.help.topic.OTHER': 'حاجة أخرى',
+  'account.help.field.message': 'الرسالة متاعك',
+  'account.help.field.message.hint': 'قلّنا شنوّة صار. ما تكتبش كلمة سر ولا رقم بطاقة.',
+  'account.help.field.contact': 'كيفاش نتّصلو بيك؟ (اختياري)',
+  'account.help.field.contact.hint': 'رقم تليفون ولا إيميل. كان خلّيتو فارغ نستعملو الحساب متاعك.',
+  'account.help.action.send': 'ابعث الرسالة',
+  'account.help.action.another': 'اكتب رسالة أخرى',
+  'account.help.error.messageRequired': 'اكتب رسالة الأول.',
+  'account.help.error.messageTooLong': 'خلّي الرسالة أقل من 2000 حرف.',
+  'account.help.error.contactTooLong': 'خلّي هذا أقل من 120 حرف.',
+  'account.help.error.send': 'ما قدرناش نبعثو الرسالة. باقية هنا. عاود.',
+  'account.help.error.offline':
+    'ما فماش انترنات. الرسالة ما تبعثتش و باقية هنا. عاود وين ترجع النت.',
+  'account.help.sent.title': 'الرسالة تبعثت',
+  'account.help.sent.body': 'الرقم المرجعي متاعك {reference}. احتفظ بيه كان كتبتلنا من جديد.',
+
+  'account.about.title': 'عن وصلة، الشروط و البيئة',
+  'account.about.version': 'نسخة التطبيق',
+  'account.about.env.title': 'البيئة',
+  'account.about.env.loading': 'نحمّلو في البيئة…',
+  'account.about.env.simulation': 'محاكاة',
+  'account.about.env.live': 'حقيقي',
+  'account.about.env.name': 'إسم البيئة',
+  'account.about.env.clock': 'الساعة',
+  'account.about.env.apiVersion': 'نسخة الخدمة',
+  'account.about.clock.REAL': 'الوقت الحقيقي',
+  'account.about.clock.ACCELERATED': 'ساعة سريعة: دقيقة تحسب نهار',
+  'account.about.clock.MANUAL': 'الساعة تتظبّط باليد',
+  'account.about.clock.other': 'موش معروفة',
+  'account.about.env.simulationLine': 'محاكاة: ما فماش فلوس حقيقية تتحرّك.',
+  'account.about.env.liveLine': 'هذي الخدمة الحقيقية. الفلوس الحقيقية تتحرّك هنا.',
+  'account.about.env.productionOff':
+    'الفلوس الحقيقية تبقى موقّفة لين يتمضى الاتفاق مع البنك الشريك.',
+  'account.about.env.error.load': 'ما قدرناش نحمّلو البيئة. ما تبدّل حتى شي. عاود.',
+  'account.about.env.error.offline': 'ما فماش انترنات. عاود وين ترجع النت.',
+  'account.about.what.title': 'شنوّة محاكاة و شنوّة حقيقي',
+  'account.about.what.simulatedTitle': 'محاكاة',
+  'account.about.what.simulated1': 'البنك الشريك. هو بنك محاكاة، موش بنك حقيقي.',
+  'account.about.what.simulated2': 'الدفوعات، السحب و البطاقات.',
+  'account.about.what.simulated3': 'المشترين، الطلبيات و المعلومات الأخرى. مصنوعة للتجربة.',
+  'account.about.what.simulated4': 'الوقت، وين تكون الساعة السريعة شغّالة.',
+  'account.about.what.realTitle': 'حقيقي',
+  'account.about.what.real1': 'الشاشات و الخطوات اللي تشوفها.',
+  'account.about.what.real2': 'قواعد العمولة، الحدود و الدفع بعد الاستلام.',
+  'account.about.what.real3': 'اختياراتك للغة و الإشعارات.',
+  'account.about.legal.title': 'الشروط و الخصوصية',
+  'account.about.legal.terms': 'افتح الشروط',
+  'account.about.legal.privacy': 'افتح إشعار الخصوصية',
+  'account.about.legal.unavailable':
+    'الشروط و إشعار الخصوصية يتنشروا قبل الإطلاق. مازالو موش متوفّرين.',
+  'account.about.legal.dataLocation':
+    'وين تتحفظ المعلومات متاعك يتأكّد مع المحامي قبل الإطلاق. في المحاكاة نستعملو معلومات مصنوعة برك.',
+};

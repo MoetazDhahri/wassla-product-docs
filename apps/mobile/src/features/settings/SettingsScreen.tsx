@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import {
   Button,
   ChipTabs,
@@ -9,12 +9,13 @@ import {
   TextField,
   Toggle,
   color,
+  isRtl,
   radius,
+  size,
   space,
   type Lang,
 } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
-import { SectionNav, type Section } from '../../components/SectionNav';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
@@ -38,8 +39,20 @@ const LANGUAGES: { key: Lang; label: string }[] = [
   { key: 'en', label: 'English' },
 ];
 
-/** Settings: profile, limits, language and notifications. */
-export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section) => void }) {
+/** Where each row of Settings leads. A row is shown only when its handler is given. */
+export interface SettingsLinks {
+  onOpenProfile?: () => void;
+  onOpenPayout?: () => void;
+  onOpenVerification?: () => void;
+  onOpenConsents?: () => void;
+  onOpenSecurity?: () => void;
+  onOpenHelp?: () => void;
+  onOpenAbout?: () => void;
+  onOpenNotifications?: () => void;
+}
+
+/** Settings: profile, limits, language and notifications, and links to the account screens. */
+export function SettingsScreen(links: SettingsLinks) {
   const client = useApi();
   const { t, setLang } = useI18n();
   const signOut = useSignOut();
@@ -104,7 +117,6 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section)
 
   return (
     <Screen>
-      <SectionNav active="settings" onNavigate={onNavigate} />
       <Text variant="title-l">{t('settings.title')}</Text>
 
       {saveError ? (
@@ -146,6 +158,8 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section)
         />
       ) : null}
 
+      <AccountLinks {...links} />
+
       <Card title={t('settings.limits.title')} testID="limits-card">
         {limits.state.kind === 'loading' ? (
           <Loading testID="limits-loading" text={t('settings.loading')} />
@@ -171,6 +185,89 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section)
         testID="sign-out-settings"
       />
     </Screen>
+  );
+}
+
+function AccountLinks(links: SettingsLinks) {
+  const { t, lang } = useI18n();
+  const groups: {
+    key: string;
+    title: MessageKey;
+    rows: { id: string; label: MessageKey; onPress: (() => void) | undefined }[];
+  }[] = [
+    {
+      key: 'account',
+      title: 'account.settings.group.account',
+      rows: [
+        { id: 'profile', label: 'account.settings.profile', onPress: links.onOpenProfile },
+        { id: 'payout', label: 'account.settings.payout', onPress: links.onOpenPayout },
+        {
+          id: 'verification',
+          label: 'account.settings.verification',
+          onPress: links.onOpenVerification,
+        },
+      ],
+    },
+    {
+      key: 'safety',
+      title: 'account.settings.group.safety',
+      rows: [
+        { id: 'security', label: 'account.settings.security', onPress: links.onOpenSecurity },
+        { id: 'consents', label: 'account.settings.consents', onPress: links.onOpenConsents },
+      ],
+    },
+    {
+      key: 'preferences',
+      title: 'account.settings.group.preferences',
+      rows: [
+        {
+          id: 'notifications',
+          label: 'account.settings.notifications',
+          onPress: links.onOpenNotifications,
+        },
+      ],
+    },
+    {
+      key: 'help',
+      title: 'account.settings.group.help',
+      rows: [
+        { id: 'help', label: 'account.settings.help', onPress: links.onOpenHelp },
+        { id: 'about', label: 'account.settings.about', onPress: links.onOpenAbout },
+      ],
+    },
+  ];
+  return (
+    <>
+      {groups.map((group) => {
+        const rows = group.rows.filter((row) => row.onPress);
+        if (rows.length === 0) return null;
+        return (
+          <Card key={group.key} title={t(group.title)} testID={`links-${group.key}`}>
+            {rows.map((row) => (
+              <Pressable
+                key={row.id}
+                testID={`settings-link-${row.id}`}
+                accessibilityRole="link"
+                accessibilityLabel={t(row.label)}
+                onPress={row.onPress}
+                style={{
+                  minHeight: size.targetMin,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: space.s3,
+                }}
+              >
+                <Text>{t(row.label)}</Text>
+                <Text tone="muted" aria-hidden>
+                  {isRtl(lang) ? '‹' : '›'}
+                </Text>
+              </Pressable>
+            ))}
+          </Card>
+        );
+      })}
+    </>
   );
 }
 
