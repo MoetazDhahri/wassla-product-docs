@@ -22,6 +22,17 @@ Status is about this repository, not about merging to `main`.
 | `C-13` | Tokenization fails closed (`501 TOKENIZATION_UNAVAILABLE`) |
 | `C-15` | Feature flag reports real wallets unavailable |
 
+## Review fixes (feat/p1-review-fixes)
+
+| Fix | What |
+|---|---|
+| `P1-018` timestamp | Capture now requires a timestamp in the service, always enforces the 5-minute window, and audits a missing timestamp. |
+| `P1-018` replay | Test proves a signed capture is accepted once; an identical replay moves no money and adds no escrow posting. |
+| `P1-044` one cent | Test proves a one-cent statement difference freezes withdrawals and writes `reconciliation.alert`; orders/holds/refunds continue, and a matching run does not auto-unfreeze. |
+| Secret config | Production refuses to start without `PARTNER_WEBHOOK_SECRET`; sandbox/test keep the default only off production. |
+| Ops guard | All `/v1/ops/*` routes require `X-Ops-Token`; missing/wrong token returns 401 `OPS_TOKEN_INVALID`. TODO(P2): real auth. |
+| Line endings | `.gitattributes` sets `* text=auto eol=lf`. |
+
 ## Partial
 
 | Ticket | Gap |
@@ -104,3 +115,4 @@ The work is a stack of feature branches (no merge to `main`):
 25. `feat/p1-041-cap-room`
 26. `feat/p1-044-statement-reconciliation`
 27. `feat/p1-053-card-3ds`
+28. `feat/p1-review-fixes`
