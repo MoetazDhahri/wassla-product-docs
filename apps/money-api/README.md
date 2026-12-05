@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 152 tests across the domain and the service
+npm test          # 157 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -186,6 +186,10 @@ stable machine code from `packages/domain`.
     by the wallet cap; only top-ups and Ops credits are. Cap breaches write
     `wallet.cap.breach` and the wallet view returns the remaining room. This
     intentionally deviates from the P1-041 ticket text.
+18. **P1-053 3-D Secure config `[CONFIRM]`.** `CARD_3DS_WINDOW_SECONDS` (300),
+    `CARD_FX_RATE_MICRO` (3400000) and `CARD_FX_FEE_BPS` (200) are configurable
+    and must be confirmed with the partner. No approval in the window writes a
+    `DECLINED` authorization with reason `3ds_timeout`.
 
 ## Contract
 

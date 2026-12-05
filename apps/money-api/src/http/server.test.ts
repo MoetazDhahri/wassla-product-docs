@@ -1153,6 +1153,92 @@ test('HTTP: Passport generation, public verification and withdrawal', async () =
   }
 });
 
+test('HTTP: in-app 3-D Secure approval and expiry', async () => {
+  const api = await startApi();
+  try {
+    await api.call(
+      'POST',
+      '/v1/sandbox/sellers/seller-hamdi/level',
+      { level: 'L2' },
+      nextKey('level-3ds'),
+    );
+    await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/topups',
+      { amountMinor: 50_000, ownName: true },
+      nextKey('topup-3ds'),
+    );
+    const card = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/cards',
+      { currency: 'EUR' },
+      nextKey('card-3ds'),
+    );
+    const cardId = String(
+      (card.body['data'] as Record<string, unknown>)['id'],
+    );
+
+    const started = await api.call(
+      'POST',
+      `/v1/cards/${cardId}/authorize-online`,
+      {
+        amountMinor: 10_000,
+        merchantCategory: 'TRAVEL',
+        foreignCurrency: 'TND',
+      },
+      nextKey('3ds-start'),
+    );
+    assert.equal(started.status, 200);
+    const challenge = started.body['data'] as Record<string, unknown>;
+    assert.equal(challenge['status'], 'PENDING');
+    assert.equal(challenge['feeMinor'], 200);
+    assert.equal(challenge['totalMinor'], 10_200);
+
+    const approved = await api.call(
+      'POST',
+      `/v1/cards/3ds/${String(challenge['id'])}/approve`,
+      {},
+      nextKey('3ds-approve'),
+    );
+    assert.equal(approved.status, 200);
+    assert.equal(
+      (approved.body['data'] as Record<string, unknown>)['status'],
+      'AUTHORIZED',
+    );
+
+    const expired = await api.call(
+      'POST',
+      `/v1/cards/${cardId}/authorize-online`,
+      { amountMinor: 5000, merchantCategory: 'GROCERY' },
+      nextKey('3ds-start-expire'),
+    );
+    const expiredChallenge = expired.body['data'] as Record<string, unknown>;
+    await api.call(
+      'POST',
+      '/v1/sandbox/advance',
+      { minutes: 6 },
+      nextKey('3ds-advance'),
+    );
+    const declined = await api.call(
+      'POST',
+      `/v1/cards/3ds/${String(expiredChallenge['id'])}/expire`,
+      {},
+      nextKey('3ds-expire'),
+    );
+    assert.equal(declined.status, 200);
+    assert.equal(
+      (declined.body['data'] as Record<string, unknown>)['status'],
+      'DECLINED',
+    );
+    assert.equal(
+      (declined.body['data'] as Record<string, unknown>)['declineReason'],
+      '3ds_timeout',
+    );
+  } finally {
+    await api.close();
+  }
+});
+
 test('HTTP: error catalog and no free-text error messages', async () => {
   const api = await startApi();
   try {

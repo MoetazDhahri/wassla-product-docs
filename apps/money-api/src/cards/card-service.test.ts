@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LimitExceededError, TokenizationUnavailableError } from '@wassla/domain';
+import { APP_CONFIG } from '../platform/config.js';
 import { CardService } from './card-service.js';
 import { openDatabase } from '../db/database.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
@@ -16,6 +17,7 @@ function setup(topUpMinor = 50_000): {
   cards: CardService;
   wallet: WalletService;
   ledger: LedgerRepository;
+  clock: Clock;
 } {
   const db = openDatabase(':memory:');
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
@@ -30,7 +32,7 @@ function setup(topUpMinor = 50_000): {
   const wallet = new WalletService(db, ledger, clock, orders);
   wallet.setKycLevel(SELLER, 'L2');
   wallet.topUp(SELLER, { amountMinor: topUpMinor, ownName: true });
-  return { cards: new CardService(db, ledger, clock), wallet, ledger };
+  return { cards: new CardService(db, ledger, clock), wallet, ledger, clock };
 }
 
 test('cards need L2; one open card per currency; no secrets are stored', () => {
@@ -182,4 +184,70 @@ test('wallet-pay tokenization fails closed in the sandbox', () => {
     () => cards.tokenize(card.id),
     TokenizationUnavailableError,
   );
+});
+
+test('an online payment holds only after in-app 3-D Secure approval', () => {
+  const { cards, ledger } = setup();
+  const card = cards.issueCard(SELLER, 'EUR');
+  const challenge = cards.authorizeOnline(card.id, {
+    amountMinor: 5000,
+    merchantCategory: 'GROCERY',
+  });
+  assert.equal(challenge.status, 'PENDING');
+  assert.equal(challenge.feeMinor, 0);
+  assert.equal(ledger.getBalance('LA-206', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 50_000);
+
+  const authorization = cards.approveThreeDS(challenge.id);
+  assert.equal(authorization.status, 'AUTHORIZED');
+  assert.equal(cards.getThreeDS(challenge.id).status, 'APPROVED');
+  assert.equal(ledger.getBalance('LA-206', SELLER, 'EUR').minor, 5000);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 45_000);
+});
+
+test('3-D Secure expires and declines when nobody approves', () => {
+  const { cards, ledger, clock } = setup();
+  const card = cards.issueCard(SELLER, 'EUR');
+  const challenge = cards.authorizeOnline(card.id, {
+    amountMinor: 5000,
+    merchantCategory: 'GROCERY',
+  });
+  clock.advanceDomain(APP_CONFIG.cardThreeDsWindowMs + 1000);
+  const declined = cards.expireThreeDS(challenge.id);
+  assert.equal(declined.status, 'DECLINED');
+  assert.equal(declined.declineReason, '3ds_timeout');
+  assert.equal(cards.getThreeDS(challenge.id).status, 'EXPIRED');
+  assert.equal(ledger.getBalance('LA-206', SELLER, 'EUR').minor, 0);
+});
+
+test('a buyer decline writes a declined authorization', () => {
+  const { cards, ledger } = setup();
+  const card = cards.issueCard(SELLER, 'EUR');
+  const challenge = cards.authorizeOnline(card.id, {
+    amountMinor: 5000,
+    merchantCategory: 'GROCERY',
+  });
+  const declined = cards.declineThreeDS(challenge.id);
+  assert.equal(declined.status, 'DECLINED');
+  assert.equal(declined.declineReason, '3ds_declined');
+  assert.equal(cards.getThreeDS(challenge.id).status, 'DECLINED');
+  assert.equal(ledger.getBalance('LA-206', SELLER, 'EUR').minor, 0);
+});
+
+test('a foreign-currency 3DS challenge exposes rate and fee', () => {
+  const { cards, ledger } = setup();
+  const card = cards.issueCard(SELLER, 'EUR');
+  const challenge = cards.authorizeOnline(card.id, {
+    amountMinor: 10_000,
+    merchantCategory: 'TRAVEL',
+    foreignCurrency: 'TND',
+  });
+  assert.equal(challenge.rateMicro, APP_CONFIG.cardFxRateMicro);
+  assert.equal(challenge.feeBps, APP_CONFIG.cardFxFeeBps);
+  assert.equal(challenge.feeMinor, 200);
+  assert.equal(challenge.totalMinor, 10_200);
+
+  const authorization = cards.approveThreeDS(challenge.id);
+  assert.equal(authorization.status, 'AUTHORIZED');
+  assert.equal(ledger.getBalance('LA-206', SELLER, 'EUR').minor, 10_200);
 });

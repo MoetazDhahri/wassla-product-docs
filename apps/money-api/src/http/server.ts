@@ -680,6 +680,80 @@ async function handle(
     return;
   }
 
+  const cardThreeDS = path.match(
+    /^\/v1\/cards\/3ds\/([^/]+)\/(approve|decline|expire)$/,
+  );
+  if (
+    method === 'POST' &&
+    cardThreeDS?.[1] !== undefined &&
+    cardThreeDS[2] !== undefined
+  ) {
+    const challengeId = decodeURIComponent(cardThreeDS[1]);
+    const action = cardThreeDS[2];
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'CARD_3DS',
+      challengeId,
+      () => {
+        if (action === 'approve') {
+          return context.cards.approveThreeDS(challengeId);
+        }
+        if (action === 'expire') {
+          return context.cards.expireThreeDS(challengeId);
+        }
+        return context.cards.declineThreeDS(
+          challengeId,
+          optionalString(body, 'reason') ?? undefined,
+        );
+      },
+    );
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/cards/3ds/scan') {
+    await runCommand(context, request, response, path, body, 'CARD_3DS', 'scan', () =>
+      context.cards.runThreeDSExpiry(),
+    );
+    return;
+  }
+
+  const cardThreeDSGet = path.match(/^\/v1\/cards\/3ds\/([^/]+)$/);
+  if (method === 'GET' && cardThreeDSGet?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.cards.getThreeDS(decodeURIComponent(cardThreeDSGet[1])),
+    });
+    return;
+  }
+
+  const onlineAuthorize = path.match(
+    /^\/v1\/cards\/([^/]+)\/authorize-online$/,
+  );
+  if (method === 'POST' && onlineAuthorize?.[1] !== undefined) {
+    const cardId = decodeURIComponent(onlineAuthorize[1]);
+    const foreignCurrency = optionalString(body, 'foreignCurrency');
+    if (
+      foreignCurrency !== undefined &&
+      foreignCurrency !== 'EUR' &&
+      foreignCurrency !== 'TND'
+    ) {
+      throw new ValidationError('foreignCurrency must be EUR or TND');
+    }
+    await runCommand(context, request, response, path, body, 'CARD', cardId, () =>
+      context.cards.authorizeOnline(cardId, {
+        amountMinor: requireInteger(body, 'amountMinor'),
+        merchantCategory: requireString(body, 'merchantCategory'),
+        ...(foreignCurrency === undefined
+          ? {}
+          : { foreignCurrency: foreignCurrency as 'EUR' | 'TND' }),
+      }),
+    );
+    return;
+  }
+
   const cardAction = path.match(
     /^\/v1\/cards\/([^/]+)\/(freeze|unfreeze|terminate|secret-session|authorize|tokenize)$/,
   );

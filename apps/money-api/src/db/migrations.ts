@@ -558,5 +558,32 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 16,
+    name: 'card_3ds_challenges',
+    sql: `
+      CREATE TABLE card_3ds_challenges (
+        id TEXT PRIMARY KEY,
+        card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE RESTRICT,
+        seller_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        fee_minor INTEGER NOT NULL DEFAULT 0 CHECK (fee_minor >= 0),
+        total_minor INTEGER NOT NULL CHECK (total_minor > 0),
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        foreign_currency TEXT CHECK (foreign_currency IN ('EUR','TND')),
+        rate_micro INTEGER,
+        fee_bps INTEGER NOT NULL DEFAULT 0,
+        merchant_category TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','DECLINED','EXPIRED')),
+        authorization_id TEXT,
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        decided_at TEXT
+      );
+
+      CREATE INDEX idx_card_3ds_status
+        ON card_3ds_challenges (status, expires_at);
+    `,
+  },
 ];
 

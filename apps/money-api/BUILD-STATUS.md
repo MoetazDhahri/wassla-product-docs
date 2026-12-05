@@ -26,7 +26,6 @@ Status is about this repository, not about merging to `main`.
 
 | Ticket | Gap |
 |---|---|
-| `P1-053` | In-app 3-D Secure approval |
 | `S-13` | PDF/QR rendering and P4 scores |
 
 ### Decision on `P1-041`
@@ -49,6 +48,20 @@ A mismatch freezes withdrawals, writes `reconciliation.alert`, and a later
 matching run does not unfreeze it. Only `POST /v1/ops/reconciliation/{currency}/unfreeze`
 with an `opsId` lifts the freeze, and that action writes
 `reconciliation.unfrozen`.
+
+### Decision on `P1-053`
+
+In-app 3-D Secure uses configurable values, all marked `[CONFIRM]` with the
+partner:
+
+| Env | Default | Meaning |
+|---|---|---|
+| `CARD_3DS_WINDOW_SECONDS` | `300` | Buyer approval window |
+| `CARD_FX_RATE_MICRO` | `3400000` | Foreign-currency rate, six decimals |
+| `CARD_FX_FEE_BPS` | `200` | Foreign-currency fee, basis points |
+
+No approval inside the window creates a `DECLINED` authorization with reason
+`3ds_timeout`. A buyer decline writes reason `3ds_declined`.
 
 ## Not code, or blocked by another owner
 
@@ -90,3 +103,4 @@ The work is a stack of feature branches (no merge to `main`):
 24. `feat/p1-018-webhook-timestamp`
 25. `feat/p1-041-cap-room`
 26. `feat/p1-044-statement-reconciliation`
+27. `feat/p1-053-card-3ds`

@@ -891,6 +891,76 @@
         "responses": { "200": { "description": "Active virtual card, no secrets stored" } }
       }
     },
+    "/v1/cards/{cardId}/authorize-online": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "authorizeCardOnline",
+        "tags": ["Wallet"],
+        "summary": "P1-053 start in-app 3-D Secure; no hold before approval",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amountMinor", "merchantCategory"],
+                "properties": {
+                  "amountMinor": { "type": "integer", "minimum": 1 },
+                  "merchantCategory": { "type": "string" },
+                  "foreignCurrency": { "type": "string", "enum": ["EUR", "TND"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "PENDING 3-D Secure challenge" } }
+      }
+    },
+    "/v1/cards/3ds/{challengeId}": {
+      "parameters": [{ "$ref": "#/components/parameters/Card3DSChallengeId" }],
+      "get": {
+        "operationId": "getCardThreeDS",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "3-D Secure challenge state" } }
+      }
+    },
+    "/v1/cards/3ds/{challengeId}/approve": {
+      "parameters": [{ "$ref": "#/components/parameters/Card3DSChallengeId" }],
+      "post": {
+        "operationId": "approveCardThreeDS",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Card authorization AUTHORIZED" } }
+      }
+    },
+    "/v1/cards/3ds/{challengeId}/decline": {
+      "parameters": [{ "$ref": "#/components/parameters/Card3DSChallengeId" }],
+      "post": {
+        "operationId": "declineCardThreeDS",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Card authorization DECLINED" } }
+      }
+    },
+    "/v1/cards/3ds/{challengeId}/expire": {
+      "parameters": [{ "$ref": "#/components/parameters/Card3DSChallengeId" }],
+      "post": {
+        "operationId": "expireCardThreeDS",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Card authorization DECLINED with 3ds_timeout" } }
+      }
+    },
+    "/v1/cards/3ds/scan": {
+      "post": {
+        "operationId": "scanCardThreeDS",
+        "tags": ["Wallet"],
+        "summary": "Expire every pending challenge past its window",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Expired challenge ids" } }
+      }
+    },
     "/v1/cards/{cardId}/freeze": {
       "parameters": [{ "$ref": "#/components/parameters/CardId" }],
       "post": {
@@ -1619,6 +1689,12 @@
         "in": "path",
         "required": true,
         "schema": { "type": "string", "enum": ["EUR", "TND"] }
+      },
+      "Card3DSChallengeId": {
+        "name": "challengeId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
       }
     },
     "responses": {

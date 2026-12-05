@@ -14,6 +14,7 @@ import { withTransaction, type Db } from '../db/database.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import { emitOutbox } from '../orders/events.js';
 import type { Clock } from '../platform/clock.js';
+import { APP_CONFIG } from '../platform/config.js';
 import { LEVEL_LIMITS, type KycLevel } from '../platform/limits.js';
 
 export type CardStatus = 'ACTIVE' | 'FROZEN' | 'TERMINATED';
@@ -50,6 +51,25 @@ export interface CardAuthorizationRecord {
   readonly declineReason: string | null;
   readonly createdAt: string;
   readonly settledAt: string | null;
+}
+
+export interface CardThreeDSChallenge {
+  readonly id: string;
+  readonly cardId: string;
+  readonly sellerId: string;
+  readonly amountMinor: number;
+  readonly feeMinor: number;
+  readonly totalMinor: number;
+  readonly currency: CurrencyCode;
+  readonly foreignCurrency: 'EUR' | 'TND' | null;
+  readonly rateMicro: number | null;
+  readonly feeBps: number;
+  readonly merchantCategory: string;
+  readonly status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'EXPIRED';
+  readonly authorizationId: string | null;
+  readonly expiresAt: string;
+  readonly createdAt: string;
+  readonly decidedAt: string | null;
 }
 
 interface CardRow {
@@ -118,6 +138,46 @@ function mapAuthorization(row: AuthorizationRow): CardAuthorizationRecord {
     declineReason: row.decline_reason,
     createdAt: row.created_at,
     settledAt: row.settled_at,
+  };
+}
+
+interface ThreeDSRow {
+  id: string;
+  card_id: string;
+  seller_id: string;
+  amount_minor: number;
+  fee_minor: number;
+  total_minor: number;
+  currency: CurrencyCode;
+  foreign_currency: 'EUR' | 'TND' | null;
+  rate_micro: number | null;
+  fee_bps: number;
+  merchant_category: string;
+  status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'EXPIRED';
+  authorization_id: string | null;
+  expires_at: string;
+  created_at: string;
+  decided_at: string | null;
+}
+
+function mapThreeDS(row: ThreeDSRow): CardThreeDSChallenge {
+  return {
+    id: row.id,
+    cardId: row.card_id,
+    sellerId: row.seller_id,
+    amountMinor: row.amount_minor,
+    feeMinor: row.fee_minor,
+    totalMinor: row.total_minor,
+    currency: row.currency,
+    foreignCurrency: row.foreign_currency,
+    rateMicro: row.rate_micro,
+    feeBps: row.fee_bps,
+    merchantCategory: row.merchant_category,
+    status: row.status,
+    authorizationId: row.authorization_id,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+    decidedAt: row.decided_at,
   };
 }
 
@@ -242,53 +302,19 @@ export class CardService {
     return withTransaction(this.db, () => {
       const card = this.requireCard(cardId);
       const amount = Money.of(input.amountMinor, card.currency);
-      const decline = (reason: string): CardAuthorizationRecord => {
-        const now = this.clock.now();
-        const id = `cau_${randomUUID()}`;
-        this.db
-          .prepare(
-            `INSERT INTO card_authorizations
-               (id, card_id, seller_id, amount_minor, currency, merchant_category,
-                status, decline_reason, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, 'DECLINED', ?, ?)`,
-          )
-          .run(
-            id,
-            cardId,
-            card.seller_id,
-            amount.minor,
-            card.currency,
-            input.merchantCategory,
-            reason,
-            now.toISOString(),
-          );
-        return this.getAuthorization(id);
-      };
-
-      if (card.status !== 'ACTIVE') return decline('card_not_active');
-      if (BLOCKED_CATEGORIES.has(input.merchantCategory.toUpperCase())) {
-        return decline('blocked_category');
-      }
-      if (amount.minor > card.limit_txn_minor) {
-        return decline('limit_per_transaction');
-      }
-      const month = this.clock.now().toISOString().slice(0, 7);
-      const spent = this.db
-        .prepare(
-          `SELECT COALESCE(SUM(settled_minor), 0) AS total
-             FROM card_authorizations
-            WHERE card_id = ? AND status = 'SETTLED' AND created_at LIKE ?`,
-        )
-        .get(cardId, `${month}%`) as { total: number };
-      if (spent.total + amount.minor > card.limit_month_minor) {
-        return decline('limit_monthly');
-      }
-      const available = this.ledger.getBalance(
-        'LA-202',
-        card.seller_id,
-        card.currency,
+      const declineReason = this.authorizationDeclineReason(
+        card,
+        amount.minor,
+        input.merchantCategory,
       );
-      if (amount.compare(available) > 0) return decline('insufficient_funds');
+      if (declineReason !== null) {
+        return this.recordDecline(
+          card,
+          amount.minor,
+          input.merchantCategory,
+          declineReason,
+        );
+      }
 
       const now = this.clock.now();
       const id = `cau_${randomUUID()}`;
@@ -331,6 +357,299 @@ export class CardService {
       });
       return this.getAuthorization(id);
     });
+  }
+
+  private authorizationDeclineReason(
+    card: CardRow,
+    amountMinor: number,
+    merchantCategory: string,
+  ): string | null {
+    if (card.status !== 'ACTIVE') return 'card_not_active';
+    if (BLOCKED_CATEGORIES.has(merchantCategory.toUpperCase())) {
+      return 'blocked_category';
+    }
+    if (amountMinor > card.limit_txn_minor) return 'limit_per_transaction';
+    const month = this.clock.now().toISOString().slice(0, 7);
+    const spent = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(settled_minor), 0) AS total
+           FROM card_authorizations
+          WHERE card_id = ? AND status = 'SETTLED' AND created_at LIKE ?`,
+      )
+      .get(card.id, `${month}%`) as { total: number };
+    if (spent.total + amountMinor > card.limit_month_minor) {
+      return 'limit_monthly';
+    }
+    const available = this.ledger.getBalance(
+      'LA-202',
+      card.seller_id,
+      card.currency,
+    );
+    if (amountMinor > available.minor) return 'insufficient_funds';
+    return null;
+  }
+
+  private recordDecline(
+    card: CardRow,
+    amountMinor: number,
+    merchantCategory: string,
+    reason: string,
+  ): CardAuthorizationRecord {
+    const now = this.clock.now();
+    const id = `cau_${randomUUID()}`;
+    this.db
+      .prepare(
+        `INSERT INTO card_authorizations
+           (id, card_id, seller_id, amount_minor, currency, merchant_category,
+            status, decline_reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'DECLINED', ?, ?)`,
+      )
+      .run(
+        id,
+        card.id,
+        card.seller_id,
+        amountMinor,
+        card.currency,
+        merchantCategory,
+        reason,
+        now.toISOString(),
+      );
+    return this.getAuthorization(id);
+  }
+
+  authorizeOnline(
+    cardId: string,
+    input: {
+      amountMinor: number;
+      merchantCategory: string;
+      foreignCurrency?: 'EUR' | 'TND';
+    },
+  ): CardThreeDSChallenge {
+    const card = this.requireCard(cardId);
+    const amount = Money.of(input.amountMinor, card.currency);
+    const feeBps = input.foreignCurrency === undefined ? 0 : APP_CONFIG.cardFxFeeBps;
+    const feeMinor =
+      input.foreignCurrency === undefined
+        ? 0
+        : Math.floor((amount.minor * feeBps) / 10_000);
+    const totalMinor = amount.minor + feeMinor;
+    const reason = this.authorizationDeclineReason(
+      card,
+      totalMinor,
+      input.merchantCategory,
+    );
+    if (reason !== null) throw new ValidationError(reason);
+
+    return withTransaction(this.db, () => {
+      const now = this.clock.now();
+      const id = `c3d_${randomUUID()}`;
+      const expiresAt = new Date(
+        now.getTime() + APP_CONFIG.cardThreeDsWindowMs,
+      ).toISOString();
+      this.db
+        .prepare(
+          `INSERT INTO card_3ds_challenges
+             (id, card_id, seller_id, amount_minor, fee_minor, total_minor,
+              currency, foreign_currency, rate_micro, fee_bps,
+              merchant_category, status, expires_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
+        )
+        .run(
+          id,
+          card.id,
+          card.seller_id,
+          amount.minor,
+          feeMinor,
+          totalMinor,
+          card.currency,
+          input.foreignCurrency ?? null,
+          input.foreignCurrency === undefined
+            ? null
+            : APP_CONFIG.cardFxRateMicro,
+          feeBps,
+          input.merchantCategory,
+          expiresAt,
+          now.toISOString(),
+        );
+      emitOutbox(this.db, {
+        eventType: 'card.3ds.started',
+        aggregateType: 'CARD',
+        aggregateId: card.id,
+        aggregateVersion: 0,
+        payload: {
+          challengeId: id,
+          amountMinor: amount.minor,
+          feeMinor,
+          totalMinor,
+          foreignCurrency: input.foreignCurrency ?? null,
+        },
+        occurredAt: now,
+      });
+      return this.getThreeDS(id);
+    });
+  }
+
+  approveThreeDS(challengeId: string): CardAuthorizationRecord {
+    return withTransaction(this.db, () => {
+      const challenge = this.requireThreeDS(challengeId);
+      if (challenge.status === 'APPROVED' && challenge.authorizationId !== null) {
+        return this.getAuthorization(challenge.authorizationId);
+      }
+      if (challenge.status !== 'PENDING') {
+        throw new ValidationError('this 3-D Secure challenge is not pending');
+      }
+      const now = this.clock.now();
+      if (Date.parse(challenge.expiresAt) <= now.getTime()) {
+        return this.expireChallengeRow(challenge, '3ds_timeout');
+      }
+      const authorization = this.authorize(challenge.cardId, {
+        amountMinor: challenge.totalMinor,
+        merchantCategory: challenge.merchantCategory,
+      });
+      const status =
+        authorization.status === 'AUTHORIZED' ? 'APPROVED' : 'DECLINED';
+      this.db
+        .prepare(
+          `UPDATE card_3ds_challenges
+              SET status = ?, authorization_id = ?, decided_at = ?
+            WHERE id = ? AND status = 'PENDING'`,
+        )
+        .run(
+          status,
+          authorization.id,
+          now.toISOString(),
+          challengeId,
+        );
+      emitOutbox(this.db, {
+        eventType: 'card.3ds.decided',
+        aggregateType: 'CARD',
+        aggregateId: challenge.cardId,
+        aggregateVersion: 0,
+        payload: {
+          challengeId,
+          decision: status,
+          authorizationId: authorization.id,
+          reason: authorization.declineReason,
+        },
+        occurredAt: now,
+      });
+      return authorization;
+    });
+  }
+
+  declineThreeDS(
+    challengeId: string,
+    reason = '3ds_declined',
+  ): CardAuthorizationRecord {
+    return withTransaction(this.db, () => {
+      const challenge = this.requireThreeDS(challengeId);
+      if (challenge.status !== 'PENDING') {
+        if (challenge.authorizationId !== null) {
+          return this.getAuthorization(challenge.authorizationId);
+        }
+        throw new ValidationError('this 3-D Secure challenge is not pending');
+      }
+      const card = this.requireCard(challenge.cardId);
+      const authorization = this.recordDecline(
+        card,
+        challenge.totalMinor,
+        challenge.merchantCategory,
+        reason,
+      );
+      const now = this.clock.now();
+      this.db
+        .prepare(
+          `UPDATE card_3ds_challenges
+              SET status = 'DECLINED', authorization_id = ?, decided_at = ?
+            WHERE id = ? AND status = 'PENDING'`,
+        )
+        .run(authorization.id, now.toISOString(), challengeId);
+      emitOutbox(this.db, {
+        eventType: 'card.3ds.decided',
+        aggregateType: 'CARD',
+        aggregateId: challenge.cardId,
+        aggregateVersion: 0,
+        payload: { challengeId, decision: 'DECLINED', reason },
+        occurredAt: now,
+      });
+      return authorization;
+    });
+  }
+
+  expireThreeDS(challengeId: string): CardAuthorizationRecord {
+    return withTransaction(this.db, () => {
+      const challenge = this.requireThreeDS(challengeId);
+      if (challenge.status !== 'PENDING') {
+        if (challenge.authorizationId !== null) {
+          return this.getAuthorization(challenge.authorizationId);
+        }
+        throw new ValidationError('this 3-D Secure challenge is not pending');
+      }
+      if (Date.parse(challenge.expiresAt) > this.clock.now().getTime()) {
+        throw new ValidationError('this 3-D Secure challenge has not expired');
+      }
+      return this.expireChallengeRow(challenge, '3ds_timeout');
+    });
+  }
+
+  runThreeDSExpiry(): readonly string[] {
+    const due = this.db
+      .prepare(
+        "SELECT id FROM card_3ds_challenges WHERE status = 'PENDING' AND expires_at <= ? ORDER BY expires_at",
+      )
+      .all(this.clock.now().toISOString()) as Array<{ id: string }>;
+    for (const row of due) {
+      this.expireThreeDS(row.id);
+    }
+    return due.map((row) => row.id);
+  }
+
+  getThreeDS(challengeId: string): CardThreeDSChallenge {
+    return this.requireThreeDS(challengeId);
+  }
+
+  private expireChallengeRow(
+    challenge: CardThreeDSChallenge,
+    reason: string,
+  ): CardAuthorizationRecord {
+    const card = this.requireCard(challenge.cardId);
+    const authorization = this.recordDecline(
+      card,
+      challenge.totalMinor,
+      challenge.merchantCategory,
+      reason,
+    );
+    const now = this.clock.now();
+    this.db
+      .prepare(
+        `UPDATE card_3ds_challenges
+            SET status = 'EXPIRED', authorization_id = ?, decided_at = ?
+          WHERE id = ? AND status = 'PENDING'`,
+      )
+      .run(authorization.id, now.toISOString(), challenge.id);
+    emitOutbox(this.db, {
+      eventType: 'card.3ds.expired',
+      aggregateType: 'CARD',
+      aggregateId: challenge.cardId,
+      aggregateVersion: 0,
+      payload: {
+        challengeId: challenge.id,
+        authorizationId: authorization.id,
+        reason,
+      },
+      occurredAt: now,
+    });
+    return authorization;
+  }
+
+  private requireThreeDS(challengeId: string): CardThreeDSChallenge {
+    const row = this.db
+      .prepare('SELECT * FROM card_3ds_challenges WHERE id = ?')
+      .get(challengeId) as unknown as ThreeDSRow | undefined;
+    if (row === undefined) {
+      throw new NotFoundError(`3-D Secure challenge ${challengeId}`);
+    }
+    return mapThreeDS(row);
   }
 
   settle(
