@@ -164,6 +164,8 @@ async function handle(
       signature: context.adapter.expectedSignature(chargeRef),
       amountMinor: order.totalMinor,
       currency: order.currency,
+      timestamp:
+        order.partnerChargeTimestamp ?? context.clock.now().toISOString(),
     });
     sendJson(response, 200, {
       data: { outcome, threeDS: outcome === 'THREE_DS', order: captured },

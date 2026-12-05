@@ -62,6 +62,7 @@ function payAndHold(orders: OrderService) {
     signature: started.payment.signature,
     amountMinor: 8000,
     currency: 'EUR',
+    timestamp: started.payment.timestamp,
   });
 }
 
@@ -81,6 +82,7 @@ test('happy path: link -> paid/held -> shipped -> delivered -> released', () => 
     signature: started.payment.signature,
     amountMinor: 8000,
     currency: 'EUR',
+    timestamp: started.payment.timestamp,
   });
   assert.equal(held.state, 'PAID_HELD');
   assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 8000);
@@ -92,6 +94,7 @@ test('happy path: link -> paid/held -> shipped -> delivered -> released', () => 
     signature: started.payment.signature,
     amountMinor: 8000,
     currency: 'EUR',
+    timestamp: started.payment.timestamp,
   });
   assert.equal(duplicate.state, 'PAID_HELD');
   assert.equal(ledger.countPostings(), 1);
@@ -146,6 +149,35 @@ test('a non-zero reserve withholds part of the release', () => {
   assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 320);
   assert.equal(ledger.integrityCheck().ok, true);
   assert.equal(ledger.coverageCheck('EUR').ok, true);
+});
+
+test('capture without a timestamp is rejected and audited', () => {
+  const { orders, ledger, db } = setup();
+  const order = createOrder(orders);
+  const started = orders.startPayment(order.id);
+  assert.throws(
+    () =>
+      orders.capture(order.id, {
+        chargeRef: started.payment.chargeRef,
+        signature: started.payment.signature,
+        amountMinor: 8000,
+        currency: 'EUR',
+        timestamp: undefined as unknown as string,
+      }),
+    WebhookTimestampError,
+  );
+  assert.equal(orders.getOrder(order.id).state, 'AWAITING_PAYMENT');
+  assert.equal(ledger.countPostings(), 0);
+  const events = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'partner.webhook.rejected'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(events.length, 1);
+  assert.equal(
+    (JSON.parse(events[0]!.payload_json) as Record<string, unknown>)['reason'],
+    'timestamp',
+  );
 });
 
 test('a stale webhook timestamp is rejected and audited', () => {

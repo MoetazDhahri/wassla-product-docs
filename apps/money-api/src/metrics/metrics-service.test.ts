@@ -57,6 +57,7 @@ function capture(
     signature: started.payment.signature,
     amountMinor,
     currency: 'EUR',
+    timestamp: started.payment.timestamp,
   });
 }
 

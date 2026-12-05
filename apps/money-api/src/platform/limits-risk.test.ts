@@ -106,6 +106,7 @@ test('a review verdict holds the release until Ops clears it', () => {
     signature: started.payment.signature,
     amountMinor: 120_000,
     currency: 'EUR',
+    timestamp: started.payment.timestamp,
   });
   orders.ship(reviewed.id, PROOF);
   orders.signalDelivery(reviewed.id, 'CARRIER');

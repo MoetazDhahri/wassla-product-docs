@@ -64,6 +64,7 @@ function heldOrder(orders: OrderService) {
     signature: started.payment.signature,
     amountMinor: 8000,
     currency: 'EUR',
+    timestamp: started.payment.timestamp,
   });
 }
 

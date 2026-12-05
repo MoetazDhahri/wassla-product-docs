@@ -138,5 +138,6 @@ function payAndHold(orders: OrderService, title: string) {
     signature: started.payment.signature,
     amountMinor: DEMO_TOTAL_MINOR,
     currency: 'EUR',
+    timestamp: started.payment.timestamp,
   });
 }

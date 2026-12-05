@@ -585,5 +585,12 @@ export const MIGRATIONS: readonly Migration[] = [
         ON card_3ds_challenges (status, expires_at);
     `,
   },
+  {
+    version: 17,
+    name: 'partner_charge_timestamp',
+    sql: `
+      ALTER TABLE orders ADD COLUMN partner_charge_timestamp TEXT;
+    `,
+  },
 ];
 

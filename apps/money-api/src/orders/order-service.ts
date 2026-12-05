@@ -70,6 +70,7 @@ export interface Order {
     | null;
   readonly manualReview: string;
   readonly partnerChargeRef: string | null;
+  readonly partnerChargeTimestamp: string | null;
   readonly chargebackStatus: 'NONE' | 'OPEN' | 'WON' | 'LOST';
   readonly riskVerdict: 'ALLOW' | 'REVIEW' | 'BLOCK';
   readonly paidAt: string | null;
@@ -100,6 +101,7 @@ interface OrderRow {
   delivery_signal_source: 'CARRIER' | 'BUYER' | 'SELLER' | 'OPS' | null;
   manual_review: string;
   partner_charge_ref: string | null;
+  partner_charge_timestamp: string | null;
   chargeback_status: 'NONE' | 'OPEN' | 'WON' | 'LOST';
   risk_verdict: 'ALLOW' | 'REVIEW' | 'BLOCK';
   paid_at: string | null;
@@ -208,6 +210,7 @@ interface OrderChanges {
   readonly refundedMinor?: number;
   readonly deliverySignalSource?: 'CARRIER' | 'BUYER' | 'SELLER' | 'OPS';
   readonly partnerChargeRef?: string;
+  readonly partnerChargeTimestamp?: string;
   readonly settlementCurrency?: 'EUR' | 'TND';
   readonly manualReview?: 'NONE' | 'NO_DELIVERY_SIGNAL' | 'MAX_HOLD';
   readonly riskVerdict?: 'ALLOW' | 'REVIEW' | 'BLOCK';
@@ -233,6 +236,7 @@ function mapOrder(row: OrderRow): Order {
     deliverySignalSource: row.delivery_signal_source,
     manualReview: row.manual_review,
     partnerChargeRef: row.partner_charge_ref,
+    partnerChargeTimestamp: row.partner_charge_timestamp,
     chargebackStatus: row.chargeback_status,
     riskVerdict: row.risk_verdict,
     paidAt: row.paid_at,
@@ -507,6 +511,7 @@ export class OrderService {
       this.updateOrder(order, transition, {
         state: transition.to,
         partnerChargeRef: payment.chargeRef,
+        partnerChargeTimestamp: now.toISOString(),
         riskVerdict: risk.verdict,
       });
       this.timers.schedule(
@@ -535,7 +540,7 @@ export class OrderService {
       signature: string;
       amountMinor: number;
       currency: 'EUR' | 'TND';
-      timestamp?: string;
+      timestamp: string;
     },
   ): Order {
     const preflight = this.requireOrder(orderId);
@@ -543,16 +548,14 @@ export class OrderService {
       this.recordWebhookRejection(orderId, 'signature');
       throw new GuardFailedError('partner_signature_valid');
     }
-    if (input.timestamp !== undefined) {
-      const timestamp = Date.parse(input.timestamp);
-      if (
-        !Number.isFinite(timestamp) ||
-        Math.abs(this.clock.now().getTime() - timestamp) >
-          APP_CONFIG.webhookToleranceMs
-      ) {
-        this.recordWebhookRejection(orderId, 'timestamp');
-        throw new WebhookTimestampError();
-      }
+    const timestamp = Date.parse(input.timestamp);
+    if (
+      !Number.isFinite(timestamp) ||
+      Math.abs(this.clock.now().getTime() - timestamp) >
+        APP_CONFIG.webhookToleranceMs
+    ) {
+      this.recordWebhookRejection(orderId, 'timestamp');
+      throw new WebhookTimestampError();
     }
     if (
       input.amountMinor !== preflight.totalMinor ||
@@ -605,6 +608,7 @@ export class OrderService {
         state: transition.to,
         paidAt: now.toISOString(),
         partnerChargeRef: input.chargeRef,
+        partnerChargeTimestamp: input.timestamp,
       });
       this.timers.cancel(orderId, 'PAYMENT_ABANDON');
       this.timers.cancel(orderId, 'LINK_EXPIRY');
@@ -1702,6 +1706,12 @@ export class OrderService {
     }
     if (changes.partnerChargeRef !== undefined) {
       columns.push(['partner_charge_ref', changes.partnerChargeRef]);
+    }
+    if (changes.partnerChargeTimestamp !== undefined) {
+      columns.push([
+        'partner_charge_timestamp',
+        changes.partnerChargeTimestamp,
+      ]);
     }
     if (changes.settlementCurrency !== undefined) {
       columns.push(['settlement_currency', changes.settlementCurrency]);
