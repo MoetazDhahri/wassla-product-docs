@@ -1317,7 +1317,7 @@ components:
         - EXPIRED
     LinkStatus:
       type: string
-      enum: [ACTIVE, DISABLED, EXPIRED, SOLD_OUT]
+      enum: [ACTIVE, PAUSED, DISABLED, EXPIRED, SOLD_OUT]
     Problem:
       type: object
       additionalProperties: false
