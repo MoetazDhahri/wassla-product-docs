@@ -276,5 +276,25 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    name: 'disputes',
+    sql: `
+      CREATE TABLE disputes (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
+        reason TEXT NOT NULL CHECK (reason IN (
+          'NOT_RECEIVED','NOT_AS_DESCRIBED','BROKEN','CHANGED_MIND','OTHER'
+        )),
+        status TEXT NOT NULL DEFAULT 'OPENED' CHECK (status IN ('OPENED','DECIDED')),
+        outcome TEXT CHECK (outcome IN ('RELEASE','FULL_REFUND','PARTIAL_REFUND')),
+        refund_amount_minor INTEGER CHECK (refund_amount_minor >= 0),
+        opened_at TEXT NOT NULL,
+        decided_at TEXT
+      );
+
+      CREATE INDEX idx_disputes_status ON disputes (status, opened_at);
+    `,
+  },
 ];
 

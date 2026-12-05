@@ -214,3 +214,88 @@ test('HTTP: sandbox clock advance fires the link-expiry timer', async () => {
     await api.close();
   }
 });
+
+test('HTTP: dispute freeze then partial-refund decision', async () => {
+  const api = await startApi();
+  try {
+    const created = await api.call(
+      'POST',
+      '/v1/orders',
+      {
+        sellerId: 'seller-hamdi',
+        itemTitle: 'Dispute order',
+        unitPriceMinor: 7000,
+        quantity: 1,
+        shippingMinor: 1000,
+      },
+      'dispute-create',
+    );
+    const orderId = (created.body['data'] as Record<string, unknown>)[
+      'id'
+    ] as string;
+    const paid = await api.call('POST', `/v1/orders/${orderId}/pay`, {}, 'dispute-pay');
+    const payment = (paid.body['data'] as Record<string, unknown>)[
+      'payment'
+    ] as Record<string, unknown>;
+    await api.call('POST', `/v1/orders/${orderId}/capture`, {
+      chargeRef: payment['chargeRef'],
+      signature: payment['signature'],
+      amountMinor: 8000,
+      currency: 'EUR',
+    });
+    await api.call(
+      'POST',
+      `/v1/orders/${orderId}/ship`,
+      {
+        carrier: 'Aramex',
+        trackingNumber: 'TN999',
+        parcelPhotoId: 'p1',
+        receiptPhotoId: 'p2',
+      },
+      'dispute-ship',
+    );
+    await api.call(
+      'POST',
+      `/v1/orders/${orderId}/deliver`,
+      { source: 'CARRIER' },
+      'dispute-deliver',
+    );
+
+    const disputed = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/dispute`,
+      { reason: 'BROKEN' },
+      'dispute-open',
+    );
+    assert.equal(disputed.status, 200);
+    const disputeBody = disputed.body['data'] as Record<string, unknown>;
+    assert.equal((disputeBody['order'] as Record<string, unknown>)['state'], 'DISPUTED');
+
+    const decided = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/dispute/decide`,
+      { outcome: 'PARTIAL_REFUND', refundAmountMinor: 2000 },
+      'dispute-decide',
+    );
+    assert.equal(decided.status, 200);
+    const decidedBody = decided.body['data'] as Record<string, unknown>;
+    const decidedOrder = decidedBody['order'] as Record<string, unknown>;
+    assert.equal(decidedOrder['state'], 'PARTIALLY_REFUNDED');
+    assert.equal(decidedOrder['feeMinor'], 240);
+    assert.equal(decidedOrder['netMinor'], 5760);
+    assert.equal(
+      (decidedBody['dispute'] as Record<string, unknown>)['status'],
+      'DECIDED',
+    );
+
+    const wallet = await api.call('GET', '/v1/sellers/seller-hamdi/wallet');
+    const eur = (
+      (wallet.body['data'] as Record<string, unknown>)['currencies'] as Array<
+        Record<string, unknown>
+      >
+    ).find((row) => row['currency'] === 'EUR');
+    assert.equal(eur?.['available'], 5760);
+  } finally {
+    await api.close();
+  }
+});

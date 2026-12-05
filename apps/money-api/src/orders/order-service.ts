@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
   ConcurrencyConflictError,
   GuardFailedError,
+  HeldFundsNotWithdrawableError,
   InsufficientFundsError,
   Money,
   NotFoundError,
@@ -10,6 +11,7 @@ import {
   capturePosting,
   computeFee,
   computeNet,
+  partialRefundPosting,
   payoutFailedPosting,
   payoutPaidPosting,
   payoutRequestPosting,
@@ -43,7 +45,12 @@ export interface Order {
   readonly feeMinor: number | null;
   readonly netMinor: number | null;
   readonly refundedMinor: number;
-  readonly deliverySignalSource: string | null;
+  readonly deliverySignalSource:
+    | 'CARRIER'
+    | 'BUYER'
+    | 'SELLER'
+    | 'OPS'
+    | null;
   readonly manualReview: string;
   readonly partnerChargeRef: string | null;
   readonly paidAt: string | null;
@@ -71,7 +78,7 @@ interface OrderRow {
   fee_minor: number | null;
   net_minor: number | null;
   refunded_minor: number;
-  delivery_signal_source: string | null;
+  delivery_signal_source: 'CARRIER' | 'BUYER' | 'SELLER' | 'OPS' | null;
   manual_review: string;
   partner_charge_ref: string | null;
   paid_at: string | null;
@@ -81,6 +88,17 @@ interface OrderRow {
   released_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+interface DisputeRow {
+  id: string;
+  order_id: string;
+  reason: DisputeReason;
+  status: 'OPENED' | 'DECIDED';
+  outcome: DisputeOutcome | null;
+  refund_amount_minor: number | null;
+  opened_at: string;
+  decided_at: string | null;
 }
 
 export interface CreateOrderInput {
@@ -107,6 +125,26 @@ export interface PayoutRecord {
   readonly status: 'REQUESTED' | 'PAID' | 'FAILED';
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export type DisputeReason =
+  | 'NOT_RECEIVED'
+  | 'NOT_AS_DESCRIBED'
+  | 'BROKEN'
+  | 'CHANGED_MIND'
+  | 'OTHER';
+
+export type DisputeOutcome = 'RELEASE' | 'FULL_REFUND' | 'PARTIAL_REFUND';
+
+export interface DisputeRecord {
+  readonly id: string;
+  readonly orderId: string;
+  readonly reason: DisputeReason;
+  readonly status: 'OPENED' | 'DECIDED';
+  readonly outcome: DisputeOutcome | null;
+  readonly refundAmountMinor: number | null;
+  readonly openedAt: string;
+  readonly decidedAt: string | null;
 }
 
 interface OrderChanges {
@@ -152,6 +190,19 @@ function mapOrder(row: OrderRow): Order {
     releasedAt: row.released_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+function mapDispute(row: DisputeRow): DisputeRecord {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    reason: row.reason,
+    status: row.status,
+    outcome: row.outcome,
+    refundAmountMinor: row.refund_amount_minor,
+    openedAt: row.opened_at,
+    decidedAt: row.decided_at,
   };
 }
 
@@ -672,6 +723,182 @@ export class OrderService {
   }
 
   // -------------------------------------------------------------------------
+  // Disputes (P1-025 / P1-027). P2 owns the full workflow; this is the money
+  // integration: freeze, then release, full refund or partial refund.
+  // -------------------------------------------------------------------------
+
+  openDispute(
+    orderId: string,
+    reason: DisputeReason,
+  ): { order: Order; dispute: DisputeRecord } {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const now = this.clock.now();
+      const transition = applyTransition(order.state, 'T-22', {
+        actor: 'BUYER',
+        noOpenDispute: true,
+        now,
+      });
+      const updated = this.updateOrder(order, transition, {
+        state: 'DISPUTED',
+      });
+      this.db
+        .prepare(
+          `INSERT INTO disputes
+             (id, order_id, reason, status, opened_at)
+           VALUES (?, ?, ?, 'OPENED', ?)`,
+        )
+        .run(`dsp_${randomUUID()}`, orderId, reason, now.toISOString());
+      this.timers.cancel(orderId, 'CONFIRM_WINDOW');
+      this.timers.cancel(orderId, 'DELIVERY_ASK');
+      appendRawEvent(this.db, {
+        orderId,
+        type: 'dispute.opened',
+        state: 'DISPUTED',
+        orderVersionAfter: updated.version,
+        actorType: 'BUYER',
+        occurredAt: now,
+        reasonCode: reason,
+      });
+      return { order: updated, dispute: this.requireDispute(orderId) };
+    });
+  }
+
+  decideDispute(
+    orderId: string,
+    outcome: DisputeOutcome,
+    refundAmountMinor?: number,
+  ): { order: Order; dispute: DisputeRecord } {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const dispute = this.requireDispute(orderId);
+      if (dispute.status !== 'OPENED') {
+        throw new ValidationError('this dispute is already decided');
+      }
+      const now = this.clock.now();
+      const total = Money.of(order.totalMinor, order.currency);
+      let updated: Order;
+      let decidedRefund = 0;
+
+      if (outcome === 'RELEASE') {
+        const transition = applyTransition(order.state, 'T-26', {
+          actor: 'OPS',
+          approverCount: 2,
+          deliveryEvidenceOrBuyerAck: true,
+          appealWindowElapsed: true,
+          now,
+        });
+        updated = this.updateOrder(order, transition, {
+          state: 'CONFIRMED',
+          confirmedAt: now.toISOString(),
+          deliverySignalSource: order.deliverySignalSource ?? 'OPS',
+        });
+        updated = this.releaseInternal(updated);
+      } else if (outcome === 'FULL_REFUND') {
+        const transition = applyTransition(order.state, 'T-27', {
+          actor: 'OPS',
+          approverCount: 2,
+          appealWindowElapsed: true,
+          now,
+        });
+        this.ledger.post(
+          refundHeldPosting({
+            orderId,
+            sellerId: order.sellerId,
+            amount: total,
+            effectiveAt: now,
+          }),
+          now,
+        );
+        this.ledger.post(
+          refundPaidPosting({ orderId, amount: total, effectiveAt: now }),
+          now,
+        );
+        updated = this.updateOrder(order, transition, {
+          state: 'REFUNDED',
+          refundedMinor: total.minor,
+          feeMinor: 0,
+          netMinor: 0,
+        });
+        decidedRefund = total.minor;
+      } else {
+        const refund = Money.of(refundAmountMinor ?? 0, order.currency);
+        if (!refund.isPositive() || refund.compare(total) >= 0) {
+          throw new ValidationError(
+            'a partial refund must be above zero and below the order total',
+          );
+        }
+        const retained = total.subtract(refund);
+        const fee = computeFee(retained);
+        const net = computeNet(retained);
+        const transition = applyTransition(order.state, 'T-28', {
+          actor: 'OPS',
+          approverCount: 2,
+          cumulativeRefundMinor: refund.minor,
+          orderTotalMinor: total.minor,
+          deliveryEvidenceOrBuyerAck: true,
+          appealWindowElapsed: true,
+          now,
+        });
+        this.ledger.post(
+          partialRefundPosting({
+            orderId,
+            sellerId: order.sellerId,
+            gross: total,
+            refund,
+            net,
+            fee,
+            effectiveAt: now,
+          }),
+          now,
+        );
+        this.ledger.post(
+          refundPaidPosting({ orderId, amount: refund, effectiveAt: now }),
+          now,
+        );
+        updated = this.updateOrder(order, transition, {
+          state: 'PARTIALLY_REFUNDED',
+          refundedMinor: refund.minor,
+          feeMinor: fee.minor,
+          netMinor: net.minor,
+        });
+        decidedRefund = refund.minor;
+      }
+
+      this.timers.cancel(orderId);
+      this.db
+        .prepare(
+          `UPDATE disputes
+              SET status = 'DECIDED', outcome = ?, refund_amount_minor = ?, decided_at = ?
+            WHERE order_id = ?`,
+        )
+        .run(outcome, decidedRefund, now.toISOString(), orderId);
+      appendRawEvent(this.db, {
+        orderId,
+        type: 'dispute.decided',
+        state: updated.state,
+        orderVersionAfter: updated.version,
+        actorType: 'OPS',
+        occurredAt: now,
+        reasonCode: outcome,
+        evidence: { refundAmountMinor: decidedRefund },
+      });
+      return { order: this.requireOrder(orderId), dispute: this.requireDispute(orderId) };
+    });
+  }
+
+  getDispute(orderId: string): DisputeRecord {
+    return this.requireDispute(orderId);
+  }
+
+  listDisputes(): readonly DisputeRecord[] {
+    const rows = this.db
+      .prepare('SELECT * FROM disputes ORDER BY opened_at DESC')
+      .all() as unknown as DisputeRow[];
+    return rows.map(mapDispute);
+  }
+
+  // -------------------------------------------------------------------------
   // Timer targets. Each re-checks the state; a stale timer does nothing.
   // -------------------------------------------------------------------------
 
@@ -782,6 +1009,8 @@ export class OrderService {
     }
     const available = this.ledger.getBalance('LA-202', sellerId, 'EUR');
     if (amount.compare(available) > 0) {
+      const held = this.ledger.getBalance('LA-201', sellerId, 'EUR');
+      if (held.isPositive()) throw new HeldFundsNotWithdrawableError();
       throw new InsufficientFundsError('LA-202');
     }
     return withTransaction(this.db, () => {
@@ -896,6 +1125,16 @@ export class OrderService {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
+  }
+
+  private requireDispute(orderId: string): DisputeRecord {
+    const row = this.db
+      .prepare('SELECT * FROM disputes WHERE order_id = ?')
+      .get(orderId) as DisputeRow | undefined;
+    if (row === undefined) {
+      throw new NotFoundError(`dispute for order ${orderId}`);
+    }
+    return mapDispute(row);
   }
 
   private updateOrder(

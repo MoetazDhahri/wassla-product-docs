@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GuardFailedError, Money } from '@wassla/domain';
+import { GuardFailedError, InvalidTransitionError, Money } from '@wassla/domain';
 import { openDatabase } from '../db/database.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
 import { Clock, DURATION } from '../platform/clock.js';
@@ -288,3 +288,84 @@ test('the wallet view matches the ledger', () => {
   assert.equal(eur.pendingOut, 0);
   assert.equal(Money.of(eur.available as number, 'EUR').minor, 7680);
 });
+
+function orderInDispute(orders: OrderService) {
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+  orders.signalDelivery(order.id, 'CARRIER');
+  const opened = orders.openDispute(order.id, 'BROKEN');
+  return opened.order;
+}
+
+test('a dispute freezes release; a release decision pays the seller', () => {
+  const { orders, ledger } = setup();
+  const order = orderInDispute(orders);
+  assert.equal(order.state, 'DISPUTED');
+  assert.throws(() => orders.release(order.id), InvalidTransitionError);
+  assert.equal(ledger.getBalance('LA-201', SELLER, 'EUR').minor, 8000);
+
+  const decided = orders.decideDispute(order.id, 'RELEASE');
+  assert.equal(decided.order.state, 'RELEASED');
+  assert.equal(decided.dispute.status, 'DECIDED');
+  assert.equal(decided.dispute.outcome, 'RELEASE');
+  assert.equal(ledger.getBalance('LA-201', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 7680);
+  assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 320);
+  assert.equal(ledger.integrityCheck().ok, true);
+});
+
+test('a full-refund decision returns €80 and books no fee', () => {
+  const { orders, ledger } = setup();
+  const order = orderInDispute(orders);
+  const decided = orders.decideDispute(order.id, 'FULL_REFUND');
+  assert.equal(decided.order.state, 'REFUNDED');
+  assert.equal(decided.order.refundedMinor, 8000);
+  assert.equal(decided.order.feeMinor, 0);
+  assert.equal(decided.dispute.outcome, 'FULL_REFUND');
+  assert.equal(ledger.getBalance('LA-201', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-211', undefined, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 0);
+  assert.equal(ledger.integrityCheck().ok, true);
+});
+
+test('a €20 partial-refund decision releases €60 and charges €2.40', () => {
+  const { orders, ledger } = setup();
+  const order = orderInDispute(orders);
+  const decided = orders.decideDispute(order.id, 'PARTIAL_REFUND', 2000);
+  assert.equal(decided.order.state, 'PARTIALLY_REFUNDED');
+  assert.equal(decided.order.refundedMinor, 2000);
+  assert.equal(decided.order.feeMinor, 240);
+  assert.equal(decided.order.netMinor, 5760);
+  assert.equal(decided.dispute.refundAmountMinor, 2000);
+
+  assert.equal(ledger.getBalance('LA-201', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-211', undefined, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 5760);
+  assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 240);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 6000);
+  assert.equal(ledger.integrityCheck().ok, true);
+});
+
+test('a partial refund must stay below the total and can be decided once', () => {
+  const { orders } = setup();
+  const order = orderInDispute(orders);
+  assert.throws(() => orders.decideDispute(order.id, 'PARTIAL_REFUND', 8000));
+  assert.throws(() => orders.decideDispute(order.id, 'PARTIAL_REFUND', 0));
+  orders.decideDispute(order.id, 'PARTIAL_REFUND', 2000);
+  assert.throws(() => orders.decideDispute(order.id, 'FULL_REFUND'));
+});
+
+test('money still held cannot be paid out and uses the P1-029 code', () => {
+  const { orders } = setup();
+  const order = payAndHold(orders);
+  assert.equal(order.state, 'PAID_HELD');
+  assert.throws(
+    () => orders.requestPayout(SELLER, 500),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'HELD_FUNDS_NOT_WITHDRAWABLE',
+  );
+});
+

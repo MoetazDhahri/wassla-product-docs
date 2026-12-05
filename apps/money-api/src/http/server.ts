@@ -105,6 +105,71 @@ async function handle(
     return;
   }
 
+  const orderDispute = path.match(/^\/v1\/orders\/([^/]+)\/dispute$/);
+  if (method === 'POST' && orderDispute?.[1] !== undefined) {
+    const orderId = decodeURIComponent(orderDispute[1]);
+    const reason = requireString(body, 'reason');
+    const allowed = [
+      'NOT_RECEIVED',
+      'NOT_AS_DESCRIBED',
+      'BROKEN',
+      'CHANGED_MIND',
+      'OTHER',
+    ];
+    if (!allowed.includes(reason)) {
+      throw new ValidationError(`reason must be one of ${allowed.join(', ')}`);
+    }
+    await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+      context.orders.openDispute(
+        orderId,
+        reason as
+          | 'NOT_RECEIVED'
+          | 'NOT_AS_DESCRIBED'
+          | 'BROKEN'
+          | 'CHANGED_MIND'
+          | 'OTHER',
+      ),
+    );
+    return;
+  }
+
+  const disputeDecision = path.match(
+    /^\/v1\/orders\/([^/]+)\/dispute\/decide$/,
+  );
+  if (method === 'POST' && disputeDecision?.[1] !== undefined) {
+    const orderId = decodeURIComponent(disputeDecision[1]);
+    const outcome = requireString(body, 'outcome');
+    if (
+      outcome !== 'RELEASE' &&
+      outcome !== 'FULL_REFUND' &&
+      outcome !== 'PARTIAL_REFUND'
+    ) {
+      throw new ValidationError(
+        'outcome must be RELEASE, FULL_REFUND or PARTIAL_REFUND',
+      );
+    }
+    await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+      context.orders.decideDispute(
+        orderId,
+        outcome,
+        optionalInteger(body, 'refundAmountMinor'),
+      ),
+    );
+    return;
+  }
+
+  if (method === 'GET' && orderDispute?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.orders.getDispute(decodeURIComponent(orderDispute[1])),
+    });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/disputes') {
+    sendJson(response, 200, { data: context.orders.listDisputes() });
+    return;
+  }
+
   const orderPath = path.match(/^\/v1\/orders\/([^/]+)$/);
   if (method === 'GET' && orderPath?.[1] !== undefined) {
     sendJson(response, 200, {
@@ -368,7 +433,11 @@ function sendError(response: ServerResponse, error: unknown): void {
   if (response.writableEnded) return;
   if (error instanceof DomainError) {
     sendJson(response, error.httpStatus, {
-      error: { code: error.code, message: error.message },
+      error: {
+        code: error.code,
+        messageKey: error.messageKey,
+        message: error.message,
+      },
     });
     return;
   }

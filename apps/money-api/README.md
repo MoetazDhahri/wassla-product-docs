@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 57 tests across the domain and the service
+npm test          # 63 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -63,6 +63,9 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/orders/:id/confirm` · `/release` | P1-016 |
 | POST | `/v1/orders/:id/refund` | P1-026 |
 | POST | `/v1/orders/:id/cancel` | P1-022 |
+| POST | `/v1/orders/:id/dispute` | P1-025 freeze |
+| POST | `/v1/orders/:id/dispute/decide` | P1-027 (release / full / partial) |
+| GET | `/v1/orders/:id/dispute` · `/v1/disputes` | P1-025 |
 | GET | `/v1/sellers/:id/wallet` | P1-038 (read side) |
 | POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
 | POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` | P1-004, P1-013, P1-036 |
@@ -94,14 +97,23 @@ stable machine code from `packages/domain`.
 2. **`T-29` also starts from `PAID_HELD`.** The catalog lists
    `SHIPPED`/`DELIVERED_PENDING`, but P1-026 requires a held order to end
    `REFUNDED`. The extension is recorded here as a proposed rule change.
-3. **No dispute endpoints yet.** A €20 partial refund is implemented and tested
-   at the ledger level (P-05) but the HTTP route only allows a full refund until
-   the P2 dispute decision flow exists.
+3. **Disputes are a minimal money integration.** T-22 and T-26/T-27/T-28 are
+   implemented with a `disputes` table so the freeze and the three outcomes can
+   be demonstrated. The full P2 workflow (seller response, appeal, evidence,
+   deadlines) is not built. The dispute decision endpoints stand in for it.
 4. **The sandbox adapter is synchronous.** Real partner calls need the
    two-transaction `payment_operations` pattern; the sandbox has no network
    failure to model.
 5. **Wallet is a read view.** S-08 top-up, FX conversion and auto-payout are
    Should-wave work, not in this increment.
+
+## Ticket coverage
+
+`P1-001`–`P1-004`, `P1-006`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-023`,
+`P1-025`–`P1-029`, plus the read side of `P1-038`. Not yet built: `P1-005`
+(OpenAPI), `P1-024` (Ops queue around the max-hold flag), `P1-032` (posting
+history API), `P1-033` (1,000-sequence property test), `P1-036` (full sandbox
+controls), `P1-046`/`P1-047` (chargebacks).
 
 ## Suggested next branches
 

@@ -12,6 +12,11 @@ export class DomainError extends Error {
     this.code = code;
     this.httpStatus = httpStatus;
   }
+
+  /** Stable key the three language files translate (P1-035). */
+  get messageKey(): string {
+    return `errors.${this.code.toLowerCase()}`;
+  }
 }
 
 export class CurrencyMismatchError extends DomainError {
@@ -73,6 +78,20 @@ export class InsufficientFundsError extends DomainError {
     super(
       'LEDGER_INSUFFICIENT_FUNDS',
       `Account ${account} cannot go negative.`,
+    );
+  }
+}
+
+/**
+ * P1-029: one refusal for an attempt to pay out money still held in escrow.
+ * The same code is returned by every endpoint and read by the assistant.
+ */
+export class HeldFundsNotWithdrawableError extends DomainError {
+  constructor() {
+    super(
+      'HELD_FUNDS_NOT_WITHDRAWABLE',
+      'This money is still held in escrow and cannot be withdrawn yet.',
+      409,
     );
   }
 }
