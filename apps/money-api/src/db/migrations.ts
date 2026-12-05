@@ -296,5 +296,31 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_disputes_status ON disputes (status, opened_at);
     `,
   },
+  {
+    version: 4,
+    name: 'chargebacks',
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN chargeback_status TEXT NOT NULL DEFAULT 'NONE';
+
+      CREATE TABLE chargebacks (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+        seller_id TEXT NOT NULL,
+        partner_case_ref TEXT NOT NULL UNIQUE,
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        frozen_minor INTEGER NOT NULL DEFAULT 0 CHECK (frozen_minor >= 0),
+        shortfall_minor INTEGER NOT NULL DEFAULT 0 CHECK (shortfall_minor >= 0),
+        status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','WON','LOST')),
+        opened_at TEXT NOT NULL,
+        resolved_at TEXT,
+        CHECK (frozen_minor + shortfall_minor = amount_minor)
+      );
+
+      CREATE INDEX idx_chargebacks_seller_status
+        ON chargebacks (seller_id, status);
+    `,
+  },
 ];
 

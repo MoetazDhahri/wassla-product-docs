@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 74 tests across the domain and the service
+npm test          # 76 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -66,6 +66,9 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/orders/:id/dispute` | P1-025 freeze |
 | POST | `/v1/orders/:id/dispute/decide` | P1-027 (release / full / partial) |
 | GET | `/v1/orders/:id/dispute` · `/v1/disputes` | P1-025 |
+| POST | `/v1/orders/:id/chargeback` | P1-046 |
+| POST | `/v1/chargebacks/:id/resolve` | P1-046 / P1-047 |
+| GET | `/v1/chargebacks` | P1-046 |
 | GET | `/v1/sellers/:id/wallet` | P1-038 (read side) |
 | GET | `/v1/sellers/:id/ledger` | P1-032 |
 | GET | `/v1/sellers/:id/payouts` | P1-028 |
@@ -111,6 +114,10 @@ stable machine code from `packages/domain`.
    failure to model.
 5. **Wallet is a read view.** S-08 top-up, FX conversion and auto-payout are
    Should-wave work, not in this increment.
+6. **Own cash can go negative.** `LA-111` allows a negative balance because a
+   lost chargeback makes Wassla advance the shortfall (P-09b); the next release
+   clears the receivable and sweeps the cash back (P-09d). Every seller account
+   still refuses a negative balance.
 
 ## Contract
 
@@ -123,10 +130,9 @@ every state-changing order command declares `Idempotency-Key`. See
 ## Ticket coverage
 
 `P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-029`, `P1-032`–`P1-033`,
-`P1-037`, `P1-044` (sweep and coverage), `P1-048` and the read side of
-`P1-038`. Not yet built: `P1-036` (full sandbox outcome controls),
-`P1-046`/`P1-047` (chargebacks), and the P2-owned limit/risk integrations
-(`P1-030`, `P1-031`).
+`P1-037`, `P1-044` (sweep and coverage), `P1-046`–`P1-048` and the read side of
+`P1-038`. Not yet built: `P1-036` (full sandbox outcome controls) and the
+P2-owned limit/risk integrations (`P1-030`, `P1-031`).
 
 ## Suggested next branches
 

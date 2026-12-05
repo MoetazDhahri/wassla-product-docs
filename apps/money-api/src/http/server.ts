@@ -172,6 +172,49 @@ async function handle(
     return;
   }
 
+  const chargebackOpen = path.match(
+    /^\/v1\/orders\/([^/]+)\/chargeback$/,
+  );
+  if (method === 'POST' && chargebackOpen?.[1] !== undefined) {
+    const orderId = decodeURIComponent(chargebackOpen[1]);
+    const chargeback = context.orders.openChargeback(orderId, {
+      partnerCaseRef: requireString(body, 'partnerCaseRef'),
+      amountMinor: requireInteger(body, 'amountMinor'),
+    });
+    sendJson(response, 200, { data: chargeback });
+    return;
+  }
+
+  const chargebackResolve = path.match(
+    /^\/v1\/chargebacks\/([^/]+)\/resolve$/,
+  );
+  if (method === 'POST' && chargebackResolve?.[1] !== undefined) {
+    const chargebackId = decodeURIComponent(chargebackResolve[1]);
+    const outcome = requireString(body, 'outcome');
+    if (outcome !== 'WON' && outcome !== 'LOST') {
+      throw new ValidationError('outcome must be WON or LOST');
+    }
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'CHARGEBACK',
+      chargebackId,
+      () => context.orders.resolveChargeback(chargebackId, outcome),
+    );
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/chargebacks') {
+    const sellerId = url.searchParams.get('sellerId') ?? undefined;
+    sendJson(response, 200, {
+      data: context.orders.listChargebacks(sellerId),
+    });
+    return;
+  }
+
   const orderPath = path.match(/^\/v1\/orders\/([^/]+)$/);
   if (method === 'GET' && orderPath?.[1] !== undefined) {
     sendJson(response, 200, {

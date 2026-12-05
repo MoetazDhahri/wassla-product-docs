@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  ChargebackHoldError,
+  ChargebackReceivableError,
   ConcurrencyConflictError,
   GuardFailedError,
   HeldFundsNotWithdrawableError,
@@ -9,6 +11,9 @@ import {
   ValidationError,
   applyTransition,
   capturePosting,
+  chargebackFreezePosting,
+  chargebackLostPosting,
+  chargebackWonPosting,
   computeFee,
   computeNet,
   feeSweepPosting,
@@ -16,6 +21,7 @@ import {
   payoutFailedPosting,
   payoutPaidPosting,
   payoutRequestPosting,
+  receivableRecoveryPosting,
   refundHeldPosting,
   refundPaidPosting,
   releasePosting,
@@ -54,6 +60,7 @@ export interface Order {
     | null;
   readonly manualReview: string;
   readonly partnerChargeRef: string | null;
+  readonly chargebackStatus: 'NONE' | 'OPEN' | 'WON' | 'LOST';
   readonly paidAt: string | null;
   readonly shippedAt: string | null;
   readonly deliveredAt: string | null;
@@ -82,6 +89,7 @@ interface OrderRow {
   delivery_signal_source: 'CARRIER' | 'BUYER' | 'SELLER' | 'OPS' | null;
   manual_review: string;
   partner_charge_ref: string | null;
+  chargeback_status: 'NONE' | 'OPEN' | 'WON' | 'LOST';
   paid_at: string | null;
   shipped_at: string | null;
   delivered_at: string | null;
@@ -100,6 +108,20 @@ interface DisputeRow {
   refund_amount_minor: number | null;
   opened_at: string;
   decided_at: string | null;
+}
+
+interface ChargebackRow {
+  id: string;
+  order_id: string;
+  seller_id: string;
+  partner_case_ref: string;
+  amount_minor: number;
+  currency: 'EUR' | 'TND';
+  frozen_minor: number;
+  shortfall_minor: number;
+  status: 'OPEN' | 'WON' | 'LOST';
+  opened_at: string;
+  resolved_at: string | null;
 }
 
 export interface CreateOrderInput {
@@ -148,6 +170,20 @@ export interface DisputeRecord {
   readonly decidedAt: string | null;
 }
 
+export interface ChargebackRecord {
+  readonly id: string;
+  readonly orderId: string;
+  readonly sellerId: string;
+  readonly partnerCaseRef: string;
+  readonly amountMinor: number;
+  readonly currency: 'EUR' | 'TND';
+  readonly frozenMinor: number;
+  readonly shortfallMinor: number;
+  readonly status: 'OPEN' | 'WON' | 'LOST';
+  readonly openedAt: string;
+  readonly resolvedAt: string | null;
+}
+
 interface OrderChanges {
   readonly state: OrderState;
   readonly paidAt?: string;
@@ -184,6 +220,7 @@ function mapOrder(row: OrderRow): Order {
     deliverySignalSource: row.delivery_signal_source,
     manualReview: row.manual_review,
     partnerChargeRef: row.partner_charge_ref,
+    chargebackStatus: row.chargeback_status,
     paidAt: row.paid_at,
     shippedAt: row.shipped_at,
     deliveredAt: row.delivered_at,
@@ -204,6 +241,22 @@ function mapDispute(row: DisputeRow): DisputeRecord {
     refundAmountMinor: row.refund_amount_minor,
     openedAt: row.opened_at,
     decidedAt: row.decided_at,
+  };
+}
+
+function mapChargeback(row: ChargebackRow): ChargebackRecord {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    sellerId: row.seller_id,
+    partnerCaseRef: row.partner_case_ref,
+    amountMinor: row.amount_minor,
+    currency: row.currency,
+    frozenMinor: row.frozen_minor,
+    shortfallMinor: row.shortfall_minor,
+    status: row.status,
+    openedAt: row.opened_at,
+    resolvedAt: row.resolved_at,
   };
 }
 
@@ -630,6 +683,12 @@ export class OrderService {
     const gross = Money.of(order.totalMinor, order.currency);
     const fee = computeFee(gross);
     const net = computeNet(gross);
+    const receivable = this.ledger.getBalance(
+      'LA-121',
+      order.sellerId,
+      order.currency,
+    );
+    const receivableApplied = Math.min(receivable.minor, net.minor);
     this.ledger.post(
       releasePosting({
         orderId: order.id,
@@ -637,10 +696,21 @@ export class OrderService {
         gross,
         fee,
         net,
+        ...(receivable.isPositive() ? { receivable } : {}),
         effectiveAt: now,
       }),
       now,
     );
+    if (receivableApplied > 0) {
+      this.ledger.post(
+        receivableRecoveryPosting({
+          recoveryId: `release:${order.id}`,
+          amount: Money.of(receivableApplied, order.currency),
+          effectiveAt: now,
+        }),
+        now,
+      );
+    }
     const updated = this.updateOrder(order, transition, {
       state: 'RELEASED',
       feeMinor: fee.minor,
@@ -937,6 +1007,182 @@ export class OrderService {
   }
 
   // -------------------------------------------------------------------------
+  // Chargebacks (P1-046 / P1-047). A chargeback freezes AVAILABLE, a loss can
+  // create a receivable and withdrawals stay blocked until it is cleared.
+  // -------------------------------------------------------------------------
+
+  openChargeback(
+    orderId: string,
+    input: { partnerCaseRef: string; amountMinor: number },
+  ): ChargebackRecord {
+    return withTransaction(this.db, () => {
+      const existing = this.db
+        .prepare('SELECT * FROM chargebacks WHERE partner_case_ref = ?')
+        .get(input.partnerCaseRef) as ChargebackRow | undefined;
+      if (existing !== undefined) return mapChargeback(existing);
+
+      const order = this.requireOrder(orderId);
+      if (
+        order.state !== 'RELEASED' &&
+        order.state !== 'PARTIALLY_REFUNDED'
+      ) {
+        throw new ValidationError(
+          'a chargeback applies only after the order was released',
+        );
+      }
+      const total = Money.of(order.totalMinor, order.currency);
+      const amount = Money.of(input.amountMinor, order.currency);
+      if (!amount.isPositive() || amount.compare(total) > 0) {
+        throw new ValidationError(
+          'the chargeback amount must be above zero and at most the order total',
+        );
+      }
+      const available = this.ledger.getBalance(
+        'LA-202',
+        order.sellerId,
+        order.currency,
+      );
+      const frozenMinor = Math.min(available.minor, amount.minor);
+      const shortfallMinor = amount.minor - frozenMinor;
+      const now = this.clock.now();
+      const id = `chb_${randomUUID()}`;
+      this.db
+        .prepare(
+          `INSERT INTO chargebacks
+             (id, order_id, seller_id, partner_case_ref, amount_minor, currency,
+              frozen_minor, shortfall_minor, status, opened_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)`,
+        )
+        .run(
+          id,
+          orderId,
+          order.sellerId,
+          input.partnerCaseRef,
+          amount.minor,
+          order.currency,
+          frozenMinor,
+          shortfallMinor,
+          now.toISOString(),
+        );
+      if (frozenMinor > 0) {
+        this.ledger.post(
+          chargebackFreezePosting({
+            chargebackId: id,
+            sellerId: order.sellerId,
+            amount: Money.of(frozenMinor, order.currency),
+            effectiveAt: now,
+          }),
+          now,
+        );
+      }
+      const updated = this.db
+        .prepare(
+          `UPDATE orders
+              SET chargeback_status = 'OPEN', version = version + 1, updated_at = ?
+            WHERE id = ? AND version = ?`,
+        )
+        .run(now.toISOString(), orderId, order.version);
+      if (updated.changes !== 1) {
+        throw new ConcurrencyConflictError(`order ${orderId}`);
+      }
+      appendRawEvent(this.db, {
+        orderId,
+        type: 'chargeback.opened',
+        state: order.state,
+        orderVersionAfter: order.version + 1,
+        actorType: 'PARTNER',
+        occurredAt: now,
+        reasonCode: input.partnerCaseRef,
+        evidence: {
+          amountMinor: amount.minor,
+          frozenMinor,
+          shortfallMinor,
+        },
+      });
+      return this.requireChargeback(id);
+    });
+  }
+
+  resolveChargeback(
+    chargebackId: string,
+    outcome: 'WON' | 'LOST',
+  ): ChargebackRecord {
+    return withTransaction(this.db, () => {
+      const chargeback = this.requireChargeback(chargebackId);
+      if (chargeback.status !== 'OPEN') return chargeback;
+      const now = this.clock.now();
+      const frozen = Money.of(chargeback.frozenMinor, chargeback.currency);
+      const shortfall = Money.of(
+        chargeback.shortfallMinor,
+        chargeback.currency,
+      );
+      if (outcome === 'WON') {
+        if (frozen.isPositive()) {
+          this.ledger.post(
+            chargebackWonPosting({
+              chargebackId,
+              sellerId: chargeback.sellerId,
+              amount: frozen,
+              effectiveAt: now,
+            }),
+            now,
+          );
+        }
+      } else {
+        this.ledger.post(
+          chargebackLostPosting({
+            chargebackId,
+            sellerId: chargeback.sellerId,
+            frozen,
+            shortfall,
+            effectiveAt: now,
+          }),
+          now,
+        );
+      }
+      this.db
+        .prepare(
+          `UPDATE chargebacks
+              SET status = ?, resolved_at = ?
+            WHERE id = ? AND status = 'OPEN'`,
+        )
+        .run(outcome, now.toISOString(), chargebackId);
+      this.db
+        .prepare(
+          `UPDATE orders
+              SET chargeback_status = ?, updated_at = ?
+            WHERE id = ?`,
+        )
+        .run(outcome, now.toISOString(), chargeback.orderId);
+      appendRawEvent(this.db, {
+        orderId: chargeback.orderId,
+        type: outcome === 'WON' ? 'chargeback.won' : 'chargeback.lost',
+        state: this.requireOrder(chargeback.orderId).state,
+        orderVersionAfter: this.requireOrder(chargeback.orderId).version,
+        actorType: 'PARTNER',
+        occurredAt: now,
+        reasonCode: chargeback.partnerCaseRef,
+        evidence: { outcome, chargebackId },
+      });
+      return this.requireChargeback(chargebackId);
+    });
+  }
+
+  listChargebacks(sellerId?: string): readonly ChargebackRecord[] {
+    const rows =
+      sellerId === undefined
+        ? (this.db
+            .prepare('SELECT * FROM chargebacks ORDER BY opened_at DESC')
+            .all() as unknown as ChargebackRow[])
+        : (this.db
+            .prepare(
+              'SELECT * FROM chargebacks WHERE seller_id = ? ORDER BY opened_at DESC',
+            )
+            .all(sellerId) as unknown as ChargebackRow[]);
+    return rows.map(mapChargeback);
+  }
+
+  // -------------------------------------------------------------------------
   // Timer targets. Each re-checks the state; a stale timer does nothing.
   // -------------------------------------------------------------------------
 
@@ -1101,6 +1347,14 @@ export class OrderService {
     if (amount.minor < 500) {
       throw new ValidationError('the minimum withdrawal is €5.00');
     }
+    const openChargeback = this.db
+      .prepare(
+        "SELECT id FROM chargebacks WHERE seller_id = ? AND status = 'OPEN' LIMIT 1",
+      )
+      .get(sellerId);
+    if (openChargeback !== undefined) throw new ChargebackHoldError();
+    const receivable = this.ledger.getBalance('LA-121', sellerId, 'EUR');
+    if (receivable.isPositive()) throw new ChargebackReceivableError();
     const available = this.ledger.getBalance('LA-202', sellerId, 'EUR');
     if (amount.compare(available) > 0) {
       const held = this.ledger.getBalance('LA-201', sellerId, 'EUR');
@@ -1229,6 +1483,16 @@ export class OrderService {
       throw new NotFoundError(`dispute for order ${orderId}`);
     }
     return mapDispute(row);
+  }
+
+  private requireChargeback(chargebackId: string): ChargebackRecord {
+    const row = this.db
+      .prepare('SELECT * FROM chargebacks WHERE id = ?')
+      .get(chargebackId) as ChargebackRow | undefined;
+    if (row === undefined) {
+      throw new NotFoundError(`chargeback ${chargebackId}`);
+    }
+    return mapChargeback(row);
   }
 
   private updateOrder(

@@ -396,6 +396,87 @@
         }
       }
     },
+    "/v1/orders/{orderId}/chargeback": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "openChargeback",
+        "tags": ["Disputes"],
+        "summary": "Partner chargeback: freeze AVAILABLE and record any exposure",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["partnerCaseRef", "amountMinor"],
+                "properties": {
+                  "partnerCaseRef": { "type": "string" },
+                  "amountMinor": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Chargeback OPEN", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChargebackEnvelope" } } } },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/chargebacks/{chargebackId}/resolve": {
+      "parameters": [{ "$ref": "#/components/parameters/ChargebackId" }],
+      "post": {
+        "operationId": "resolveChargeback",
+        "tags": ["Disputes"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": { "type": "string", "enum": ["WON", "LOST"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Chargeback WON or LOST", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChargebackEnvelope" } } } }
+        }
+      }
+    },
+    "/v1/chargebacks": {
+      "get": {
+        "operationId": "listChargebacks",
+        "tags": ["Disputes"],
+        "parameters": [
+          {
+            "name": "sellerId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chargeback queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Chargeback" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/disputes": {
       "get": {
         "operationId": "listDisputes",
@@ -603,6 +684,12 @@
         "in": "path",
         "required": true,
         "schema": { "type": "string" }
+      },
+      "ChargebackId": {
+        "name": "chargebackId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
       }
     },
     "responses": {
@@ -719,6 +806,23 @@
           "updatedAt": { "type": "string", "format": "date-time" }
         }
       },
+      "Chargeback": {
+        "type": "object",
+        "required": ["id", "orderId", "sellerId", "partnerCaseRef", "amountMinor", "frozenMinor", "shortfallMinor", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "orderId": { "type": "string" },
+          "sellerId": { "type": "string" },
+          "partnerCaseRef": { "type": "string" },
+          "amountMinor": { "type": "integer" },
+          "currency": { "type": "string", "enum": ["EUR", "TND"] },
+          "frozenMinor": { "type": "integer" },
+          "shortfallMinor": { "type": "integer" },
+          "status": { "type": "string", "enum": ["OPEN", "WON", "LOST"] },
+          "openedAt": { "type": "string", "format": "date-time" },
+          "resolvedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
       "Wallet": {
         "type": "object",
         "properties": {
@@ -828,6 +932,10 @@
       "PayoutEnvelope": {
         "type": "object",
         "properties": { "data": { "$ref": "#/components/schemas/Payout" } }
+      },
+      "ChargebackEnvelope": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/Chargeback" } }
       },
       "WalletEnvelope": {
         "type": "object",

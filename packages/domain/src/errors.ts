@@ -96,6 +96,28 @@ export class HeldFundsNotWithdrawableError extends DomainError {
   }
 }
 
+/** F-2: an open chargeback blocks withdrawals until it is resolved. */
+export class ChargebackHoldError extends DomainError {
+  constructor() {
+    super(
+      'CHARGEBACK_OPEN',
+      'A chargeback is open on this account, so withdrawals are paused.',
+      409,
+    );
+  }
+}
+
+/** BR-CHB-03: a receivable must be cleared before withdrawing again. */
+export class ChargebackReceivableError extends DomainError {
+  constructor() {
+    super(
+      'CHARGEBACK_RECEIVABLE',
+      'A chargeback receivable must be cleared before withdrawing again.',
+      409,
+    );
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

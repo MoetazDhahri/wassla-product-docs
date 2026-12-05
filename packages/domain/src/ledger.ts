@@ -43,7 +43,7 @@ export const CHART_OF_ACCOUNTS = {
     type: 'ASSET',
     normalSide: 'DEBIT',
     scope: 'PLATFORM',
-    allowNegative: false,
+    allowNegative: true,
   },
   'LA-121': {
     code: 'LA-121',
@@ -182,6 +182,7 @@ export type PostingKind =
   | 'P-09a'
   | 'P-09b'
   | 'P-09c'
+  | 'P-09d'
   | 'P-11a'
   | 'P-11b'
   | 'P-12'
@@ -333,13 +334,39 @@ export function releasePosting(input: {
   gross: Money;
   fee: Money;
   net: Money;
+  /** P-09d: part of the net clears an outstanding chargeback receivable first. */
+  receivable?: Money;
   idempotencyRef?: string;
   effectiveAt: Date;
 }): PostingDraft {
+  const receivableMinor = Math.min(
+    input.receivable?.minor ?? 0,
+    input.net.minor,
+  );
+  const availableMinor = input.net.minor - receivableMinor;
   const lines: PostingLine[] = [
     line('LA-201', 'DEBIT', input.gross, input.sellerId),
-    line('LA-202', 'CREDIT', input.net, input.sellerId),
   ];
+  if (receivableMinor > 0) {
+    lines.push(
+      line(
+        'LA-121',
+        'CREDIT',
+        Money.of(receivableMinor, input.net.currency),
+        input.sellerId,
+      ),
+    );
+  }
+  if (availableMinor > 0) {
+    lines.push(
+      line(
+        'LA-202',
+        'CREDIT',
+        Money.of(availableMinor, input.net.currency),
+        input.sellerId,
+      ),
+    );
+  }
   if (input.fee.isPositive()) {
     lines.push(line('LA-301', 'CREDIT', input.fee));
   }
@@ -526,6 +553,101 @@ export function topUpPosting(input: {
     [
       line('LA-101', 'DEBIT', input.amount),
       line('LA-202', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
+
+/** P-09a: a chargeback freezes part of AVAILABLE into CHARGEBACK HOLD. */
+export function chargebackFreezePosting(input: {
+  chargebackId: string;
+  sellerId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-09a',
+    {
+      idempotencyRef: `chargeback-freeze:${input.chargebackId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-202', 'DEBIT', input.amount, input.sellerId),
+      line('LA-205', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
+
+/** P-09b: a lost chargeback leaves the seller; Wassla advances any shortfall. */
+export function chargebackLostPosting(input: {
+  chargebackId: string;
+  sellerId: string;
+  frozen: Money;
+  shortfall: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  const currency = input.frozen.currency;
+  const lines: PostingLine[] = [];
+  if (input.frozen.isPositive()) {
+    lines.push(line('LA-205', 'DEBIT', input.frozen, input.sellerId));
+    lines.push(line('LA-101', 'CREDIT', input.frozen));
+  }
+  if (input.shortfall.isPositive()) {
+    lines.push(line('LA-121', 'DEBIT', input.shortfall, input.sellerId));
+    lines.push(line('LA-111', 'CREDIT', input.shortfall));
+  }
+  if (lines.length < 2) {
+    throw new UnbalancedPostingError(
+      'a lost chargeback needs a frozen amount or a shortfall',
+    );
+  }
+  return draft(
+    'P-09b',
+    {
+      idempotencyRef: `chargeback-lost:${input.chargebackId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    lines.map((postingLine) => ({ ...postingLine, amount: Money.of(postingLine.amount.minor, currency) })),
+  );
+}
+
+/** P-09c: a won chargeback returns the frozen money to AVAILABLE. */
+export function chargebackWonPosting(input: {
+  chargebackId: string;
+  sellerId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-09c',
+    {
+      idempotencyRef: `chargeback-won:${input.chargebackId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-205', 'DEBIT', input.amount, input.sellerId),
+      line('LA-202', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
+
+/**
+ * P-09d cash leg: when a later release clears a receivable, the cash Wassla
+ * advanced moves from client funds back to Wassla's own cash.
+ */
+export function receivableRecoveryPosting(input: {
+  recoveryId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-09d',
+    {
+      idempotencyRef: `receivable-recovery:${input.recoveryId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-111', 'DEBIT', input.amount),
+      line('LA-101', 'CREDIT', input.amount),
     ],
   );
 }

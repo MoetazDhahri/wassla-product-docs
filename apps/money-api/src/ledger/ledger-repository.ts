@@ -171,6 +171,23 @@ export class LedgerRepository {
     ownerId: string | undefined,
     currency: CurrencyCode,
   ): Money {
+    return Money.of(this.balanceMinor(code, ownerId, currency), currency);
+  }
+
+  /** Own-cash accounts may go negative when Wassla advances a shortfall. */
+  getSignedBalanceMinor(
+    code: AccountCode,
+    ownerId: string | undefined,
+    currency: CurrencyCode,
+  ): number {
+    return this.balanceMinor(code, ownerId, currency);
+  }
+
+  private balanceMinor(
+    code: AccountCode,
+    ownerId: string | undefined,
+    currency: CurrencyCode,
+  ): number {
     const row = this.db
       .prepare(
         `SELECT COALESCE(SUM(
@@ -187,7 +204,7 @@ export class LedgerRepository {
       .get(code, ownerId ?? '', currency) as
       | { balance_minor: number }
       | undefined;
-    return Money.of(row?.balance_minor ?? 0, currency);
+    return row?.balance_minor ?? 0;
   }
 
   balancesForSeller(sellerId: string): readonly BalanceRow[] {

@@ -407,5 +407,89 @@ test('max hold flags a shipped order after 45 simulated days', () => {
   assert.equal(orders.getOrder(order.id).releasedAt, null);
 });
 
+function releaseOrder(orders: OrderService) {
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+  orders.signalDelivery(order.id, 'CARRIER');
+  return orders.confirm(order.id, 'BUYER');
+}
+
+test('a chargeback freezes AVAILABLE; a win returns it', () => {
+  const { orders, ledger } = setup();
+  assert.throws(() =>
+    orders.openChargeback(payAndHold(orders).id, {
+      partnerCaseRef: 'cb-before-release',
+      amountMinor: 1000,
+    }),
+  );
+
+  const order = releaseOrder(orders);
+  const chargeback = orders.openChargeback(order.id, {
+    partnerCaseRef: 'cb-win',
+    amountMinor: 5000,
+  });
+  assert.equal(chargeback.status, 'OPEN');
+  assert.equal(chargeback.frozenMinor, 5000);
+  assert.equal(chargeback.shortfallMinor, 0);
+  assert.equal(orders.getOrder(order.id).chargebackStatus, 'OPEN');
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 2680);
+  assert.equal(ledger.getBalance('LA-205', SELLER, 'EUR').minor, 5000);
+
+  assert.throws(
+    () => orders.requestPayout(SELLER, 500),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'CHARGEBACK_OPEN',
+  );
+
+  const won = orders.resolveChargeback(chargeback.id, 'WON');
+  assert.equal(won.status, 'WON');
+  assert.equal(ledger.getBalance('LA-205', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 7680);
+  orders.requestPayout(SELLER, 500);
+  assert.equal(ledger.getBalance('LA-203', SELLER, 'EUR').minor, 500);
+});
+
+test('a lost chargeback creates a receivable, then the next release clears it', () => {
+  const { orders, ledger } = setup();
+  const first = releaseOrder(orders);
+  const chargeback = orders.openChargeback(first.id, {
+    partnerCaseRef: 'cb-loss',
+    amountMinor: 8000,
+  });
+  assert.equal(chargeback.frozenMinor, 7680);
+  assert.equal(chargeback.shortfallMinor, 320);
+
+  const lost = orders.resolveChargeback(chargeback.id, 'LOST');
+  assert.equal(lost.status, 'LOST');
+  assert.equal(ledger.getBalance('LA-205', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-121', SELLER, 'EUR').minor, 320);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 320);
+  assert.equal(ledger.getSignedBalanceMinor('LA-111', undefined, 'EUR'), -320);
+
+  assert.throws(
+    () => orders.requestPayout(SELLER, 500),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'CHARGEBACK_RECEIVABLE',
+  );
+
+  const second = releaseOrder(orders);
+  assert.equal(second.state, 'RELEASED');
+  assert.equal(ledger.getBalance('LA-121', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 7360);
+  assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 640);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 8000);
+  assert.equal(ledger.getSignedBalanceMinor('LA-111', undefined, 'EUR'), 0);
+  assert.equal(ledger.integrityCheck().ok, true);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+
+  orders.requestPayout(SELLER, 500);
+  assert.equal(ledger.getBalance('LA-203', SELLER, 'EUR').minor, 500);
+});
+
+
 
 
