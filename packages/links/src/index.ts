@@ -26,6 +26,22 @@ export {
 } from './link.ts';
 
 export type { CheckLinkOptions, CreateLinkInput } from './link.ts';
+
+export {
+  DEFAULT_PROHIBITED_GOODS,
+  canActivateLink,
+  collectLinkIssues,
+  findProhibitedGoods,
+  primaryIssueReason,
+} from './validation.ts';
+
+export type {
+  LinkIssue,
+  LinkIssueCode,
+  LinkValidationContext,
+  ProhibitedGoodsRule,
+  SellerEligibility,
+} from './validation.ts';
 export type {
   CreatedVia,
   DestinationCountry,
