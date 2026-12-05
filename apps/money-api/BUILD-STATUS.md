@@ -26,7 +26,6 @@ Status is about this repository, not about merging to `main`.
 
 | Ticket | Gap |
 |---|---|
-| `P1-018` | 5-minute webhook timestamp window |
 | `P1-041` | Release is not held at the cap |
 | `P1-044` | Real partner statement file |
 | `P1-053` | In-app 3-D Secure approval |
@@ -69,3 +68,4 @@ The work is a stack of feature branches (no merge to `main`):
 21. `feat/p1-047-reserve`
 22. `feat/p1-037-seed-all-states`
 23. `feat/p1-011-hosted-payment`
+24. `feat/p1-018-webhook-timestamp`

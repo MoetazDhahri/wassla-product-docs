@@ -166,6 +166,7 @@ test('HTTP: idempotent create, pay, capture, ship, deliver, confirm, wallet', as
         signature: payment['signature'],
         amountMinor: 8000,
         currency: 'EUR',
+        timestamp: payment['timestamp'],
       },
     );
     assert.equal(captured.status, 200);
@@ -286,6 +287,7 @@ test('HTTP: dispute freeze then partial-refund decision', async () => {
       signature: payment['signature'],
       amountMinor: 8000,
       currency: 'EUR',
+      timestamp: payment['timestamp'],
     });
     await api.call(
       'POST',
@@ -382,6 +384,7 @@ async function createDeliveredOrder(api: Api): Promise<string> {
     signature: payment['signature'],
     amountMinor: 8000,
     currency: 'EUR',
+    timestamp: payment['timestamp'],
   });
   await api.call(
     'POST',
@@ -906,6 +909,7 @@ test('HTTP: review verdict holds the release until Ops clears the risk', async (
       signature: payment['signature'],
       amountMinor: 120_000,
       currency: 'EUR',
+      timestamp: payment['timestamp'],
     });
     await api.call(
       'POST',

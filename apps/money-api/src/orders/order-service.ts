@@ -14,6 +14,7 @@ import {
   RiskBlockedError,
   RiskReviewHoldError,
   ValidationError,
+  WebhookTimestampError,
   applyTransition,
   capturePosting,
   chargebackFreezePosting,
@@ -37,6 +38,7 @@ import {
 import { withTransaction, type Db } from '../db/database.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import { DAY_MS, DURATION, type Clock } from '../platform/clock.js';
+import { APP_CONFIG } from '../platform/config.js';
 import type { LimitChecker } from '../platform/limits.js';
 import type { PartnerAdapter } from '../platform/partner-adapter.js';
 import type { RiskAssessor } from '../platform/risk.js';
@@ -471,6 +473,7 @@ export class OrderService {
       signature: string;
       amountMinor: number;
       currency: 'EUR' | 'TND';
+      timestamp: string;
     };
   } {
     return withTransaction(this.db, () => {
@@ -519,6 +522,7 @@ export class OrderService {
           signature: payment.signature,
           amountMinor: payment.amountMinor,
           currency: payment.currency,
+          timestamp: now.toISOString(),
         },
       };
     });
@@ -531,19 +535,35 @@ export class OrderService {
       signature: string;
       amountMinor: number;
       currency: 'EUR' | 'TND';
+      timestamp?: string;
     },
   ): Order {
+    const preflight = this.requireOrder(orderId);
+    if (!this.adapter.verifyChargeSignature(input.chargeRef, input.signature)) {
+      this.recordWebhookRejection(orderId, 'signature');
+      throw new GuardFailedError('partner_signature_valid');
+    }
+    if (input.timestamp !== undefined) {
+      const timestamp = Date.parse(input.timestamp);
+      if (
+        !Number.isFinite(timestamp) ||
+        Math.abs(this.clock.now().getTime() - timestamp) >
+          APP_CONFIG.webhookToleranceMs
+      ) {
+        this.recordWebhookRejection(orderId, 'timestamp');
+        throw new WebhookTimestampError();
+      }
+    }
+    if (
+      input.amountMinor !== preflight.totalMinor ||
+      input.currency !== preflight.currency
+    ) {
+      this.recordWebhookRejection(orderId, 'amount_mismatch');
+      throw new GuardFailedError('amount_and_currency_match');
+    }
+
     return withTransaction(this.db, () => {
       const order = this.requireOrder(orderId);
-      if (!this.adapter.verifyChargeSignature(input.chargeRef, input.signature)) {
-        throw new GuardFailedError('partner_signature_valid');
-      }
-      if (
-        input.amountMinor !== order.totalMinor ||
-        input.currency !== order.currency
-      ) {
-        throw new GuardFailedError('amount_and_currency_match');
-      }
       const reused = this.db
         .prepare(
           'SELECT id FROM orders WHERE partner_charge_ref = ? AND id <> ?',
@@ -1585,6 +1605,17 @@ export class OrderService {
 
   private requireOrder(id: string): Order {
     return this.getOrder(id);
+  }
+
+  private recordWebhookRejection(orderId: string, reason: string): void {
+    emitOutbox(this.db, {
+      eventType: 'partner.webhook.rejected',
+      aggregateType: 'ORDER',
+      aggregateId: orderId,
+      aggregateVersion: 0,
+      payload: { orderId, reason },
+      occurredAt: this.clock.now(),
+    });
   }
 
   private requirePayout(id: string): PayoutRecord {

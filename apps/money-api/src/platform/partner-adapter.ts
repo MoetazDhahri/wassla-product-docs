@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { APP_CONFIG } from './config.js';
 
 /**
  * The sandbox partner adapter (P1-003, P1-011, ADR-009).
@@ -49,11 +50,13 @@ export interface PartnerAdapter {
   }): OperationResult;
 }
 
-const SANDBOX_SECRET = 'wassla-sandbox-webhook-secret';
+const SANDBOX_SECRET = APP_CONFIG.partnerWebhookSecret;
 
 export class SandboxPartnerAdapter implements PartnerAdapter {
   private sequence = 0;
   private readonly forced = new Map<PartnerOperation, ForcedOutcome>();
+
+  constructor(private readonly secret = SANDBOX_SECRET) {}
 
   /** Sandbox control: force the next outcome for one operation. */
   force(operation: PartnerOperation, outcome: ForcedOutcome): void {
@@ -85,7 +88,7 @@ export class SandboxPartnerAdapter implements PartnerAdapter {
   }
 
   expectedSignature(chargeRef: string): string {
-    return createHmac('sha256', SANDBOX_SECRET)
+    return createHmac('sha256', this.secret)
       .update(chargeRef)
       .digest('hex')
       .slice(0, 32);

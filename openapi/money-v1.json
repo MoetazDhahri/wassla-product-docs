@@ -1758,12 +1758,13 @@
       },
       "CaptureRequest": {
         "type": "object",
-        "required": ["chargeRef", "signature", "amountMinor", "currency"],
+        "required": ["chargeRef", "signature", "amountMinor", "currency", "timestamp"],
         "properties": {
           "chargeRef": { "type": "string" },
           "signature": { "type": "string" },
           "amountMinor": { "type": "integer" },
-          "currency": { "type": "string", "enum": ["EUR", "TND"] }
+          "currency": { "type": "string", "enum": ["EUR", "TND"] },
+          "timestamp": { "type": "string", "format": "date-time", "description": "Partner event time; must be within five minutes" }
         }
       },
       "Error": {
@@ -1802,6 +1803,7 @@
           "RISK_BLOCKED",
           "RISK_REVIEW_HOLD",
           "TOKENIZATION_UNAVAILABLE",
+          "WEBHOOK_TIMESTAMP_INVALID",
           "PASSPORT_NOT_ELIGIBLE",
           "VALIDATION_FAILED",
           "NOT_FOUND",

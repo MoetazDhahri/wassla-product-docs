@@ -217,6 +217,17 @@ export class TokenizationUnavailableError extends DomainError {
   }
 }
 
+/** P1-018 / BR-SEC-09: a webhook outside the five-minute window. */
+export class WebhookTimestampError extends DomainError {
+  constructor() {
+    super(
+      'WEBHOOK_TIMESTAMP_INVALID',
+      'The partner webhook timestamp is invalid or older than five minutes.',
+      422,
+    );
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

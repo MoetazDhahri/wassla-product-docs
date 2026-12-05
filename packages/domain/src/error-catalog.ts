@@ -35,6 +35,7 @@ const ENTRIES: ReadonlyArray<readonly [string, number]> = [
   ['RISK_BLOCKED', 422],
   ['RISK_REVIEW_HOLD', 409],
   ['TOKENIZATION_UNAVAILABLE', 501],
+  ['WEBHOOK_TIMESTAMP_INVALID', 422],
   ['PASSPORT_NOT_ELIGIBLE', 422],
   ['VALIDATION_FAILED', 400],
   ['NOT_FOUND', 404],

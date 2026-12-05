@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GuardFailedError, InvalidTransitionError, Money } from '@wassla/domain';
-import { openDatabase } from '../db/database.js';
+import {
+  GuardFailedError,
+  InvalidTransitionError,
+  Money,
+  WebhookTimestampError,
+} from '@wassla/domain';import { openDatabase } from '../db/database.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
 import { Clock, DURATION } from '../platform/clock.js';
 import { IdempotencyStore, requestFingerprint } from '../platform/idempotency.js';
@@ -144,8 +148,65 @@ test('a non-zero reserve withholds part of the release', () => {
   assert.equal(ledger.coverageCheck('EUR').ok, true);
 });
 
-test('shipping requires the four proof items', () => {
-  const { orders } = setup();
+test('a stale webhook timestamp is rejected and audited', () => {
+  const { orders, ledger, db } = setup();
+  const order = createOrder(orders);
+  const started = orders.startPayment(order.id);
+  assert.throws(
+    () =>
+      orders.capture(order.id, {
+        chargeRef: started.payment.chargeRef,
+        signature: started.payment.signature,
+        amountMinor: 8000,
+        currency: 'EUR',
+        timestamp: '2026-12-05T09:00:00.000Z',
+      }),
+    WebhookTimestampError,
+  );
+  assert.equal(orders.getOrder(order.id).state, 'AWAITING_PAYMENT');
+  assert.equal(ledger.countPostings(), 0);
+  const events = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'partner.webhook.rejected'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(events.length, 1);
+  assert.equal(
+    (JSON.parse(events[0]!.payload_json) as Record<string, unknown>)['reason'],
+    'timestamp',
+  );
+});
+
+test('a bad webhook signature is rejected and audited', () => {
+  const { orders, ledger, db } = setup();
+  const order = createOrder(orders);
+  const started = orders.startPayment(order.id);
+  assert.throws(
+    () =>
+      orders.capture(order.id, {
+        chargeRef: started.payment.chargeRef,
+        signature: 'wrong',
+        amountMinor: 8000,
+        currency: 'EUR',
+        timestamp: '2026-12-05T10:00:00.000Z',
+      }),
+    GuardFailedError,
+  );
+  assert.equal(orders.getOrder(order.id).state, 'AWAITING_PAYMENT');
+  assert.equal(ledger.countPostings(), 0);
+  const events = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'partner.webhook.rejected'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(events.length, 1);
+  assert.equal(
+    (JSON.parse(events[0]!.payload_json) as Record<string, unknown>)['reason'],
+    'signature',
+  );
+});
+
+test('shipping requires the four proof items', () => {  const { orders } = setup();
   const order = payAndHold(orders);
   assert.throws(
     () =>

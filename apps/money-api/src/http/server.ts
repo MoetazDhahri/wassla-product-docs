@@ -404,6 +404,7 @@ async function handle(
       signature: requireString(body, 'signature'),
       amountMinor: requireInteger(body, 'amountMinor'),
       currency,
+      timestamp: requireString(body, 'timestamp'),
     });
     sendJson(response, 200, { data: order });
     return;
