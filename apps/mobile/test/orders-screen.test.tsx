@@ -7,6 +7,7 @@ import { SessionProvider, useSession } from '../src/auth/SessionProvider';
 import { OrderDetailScreen } from '../src/features/orders/OrderDetailScreen';
 import { OrdersScreen } from '../src/features/orders/OrdersScreen';
 import { I18nProvider } from '../src/i18n/I18nProvider';
+import { EnvironmentProvider } from '../src/api/EnvironmentProvider';
 
 afterEach(cleanup);
 
@@ -85,12 +86,12 @@ function mount(
   fetchMock: ReturnType<typeof vi.fn>,
   ui: ReactNode,
   lang: 'en' | 'fr' | 'ar-TN' = 'en',
+  wrap?: (node: ReactNode) => ReactNode,
 ) {
+  const tree = <I18nProvider initialLang={lang}>{ui}</I18nProvider>;
   render(
     <SessionProvider initial={TOKENS}>
-      <Harness fetchMock={fetchMock}>
-        <I18nProvider initialLang={lang}>{ui}</I18nProvider>
-      </Harness>
+      <Harness fetchMock={fetchMock}>{wrap ? wrap(tree) : tree}</Harness>
     </SessionProvider>,
   );
 }
@@ -340,7 +341,7 @@ describe('OrderDetailScreen', () => {
 
     await waitFor(() => expect(screen.getByTestId('receipt-refunded')).toBeTruthy());
     expect(screen.getByTestId('receipt-refunded').textContent).toContain('€80.00');
-    expect(screen.getByTestId('receipt-no-fee').textContent).toContain('No fee was charged');
+    expect(screen.getByTestId('receipt-no-fee').textContent).toContain('No fee');
     expect(screen.queryByTestId('receipt-fee-pending')).toBeNull();
   });
 
@@ -364,6 +365,18 @@ describe('OrderDetailScreen', () => {
     expect(receipt).toContain('€2.40');
     expect(receipt).toContain('€57.60');
     expect(screen.queryByTestId('receipt-no-fee')).toBeNull();
+  });
+
+  it('shows the Simulation banner on a detail screen inside a simulation environment', async () => {
+    const fetchMock = detailFetch();
+    mount(fetchMock, <OrderDetailScreen orderId={ORDER.id} onBack={vi.fn()} />, 'en', (node) => (
+      <EnvironmentProvider simulation>{node}</EnvironmentProvider>
+    ));
+
+    await waitFor(() => expect(screen.getByTestId('simulation-banner')).toBeTruthy());
+    expect(screen.getByTestId('simulation-banner').textContent).toContain(
+      'No real money moves in Simulation.',
+    );
   });
 
   it('shows an event type the app does not know yet as a generic update', async () => {

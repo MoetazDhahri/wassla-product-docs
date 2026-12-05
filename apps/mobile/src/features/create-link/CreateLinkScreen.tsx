@@ -4,6 +4,7 @@ import { FEE_RATE_PERCENT, MIN_ORDER_TOTAL_MINOR, previewSellerAmounts } from '@
 import { Button, Screen, Text, TextField, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatEuro, parseMoneyInput, parseWholeNumber } from '../../lib/money-input';
@@ -97,6 +98,7 @@ export function CreateLinkScreen({ onViewLinks }: { onViewLinks?: () => void } =
   if (created) {
     return (
       <Screen>
+        <SimulationNotice />
         <Text variant="title-l">{t('createLink.ready.title')}</Text>
         <Text tone="secondary">{t('createLink.ready.body')}</Text>
         <ShareLinkCard url={created.share_url} title={created.title} />
@@ -114,6 +116,7 @@ export function CreateLinkScreen({ onViewLinks }: { onViewLinks?: () => void } =
 
   return (
     <Screen>
+      <SimulationNotice />
       {onViewLinks ? (
         <Button
           label={t('createLink.ready.viewLinks')}

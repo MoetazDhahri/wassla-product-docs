@@ -4,6 +4,7 @@ import { Button, Screen, Text, TextField, color, radius, space } from '@wassla/u
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { normalizeCode, normalizePhone } from './phone';
@@ -116,6 +117,7 @@ export function SignInScreen() {
   if (step.kind === 'phone') {
     return (
       <Screen>
+        <SimulationNotice />
         <Text variant="title-l">{t('signIn.title')}</Text>
         <Text tone="secondary">{t('signIn.phone.intro')}</Text>
         <TextField
@@ -149,6 +151,7 @@ export function SignInScreen() {
 
   return (
     <Screen>
+      <SimulationNotice />
       <Text variant="title-l">{t('signIn.title')}</Text>
       <Text tone="secondary" testID="code-intro">
         {t('signIn.code.intro', { phone: step.phone })}
