@@ -1061,8 +1061,25 @@ test('HTTP: card issue, authorization, settlement and secret session', async () 
     );
     assert.equal(reuse.status, 401);
 
+    const replaced = await api.call(
+      'POST',
+      `/v1/cards/${String(card['id'])}/replace`,
+      {},
+      nextKey('card-replace'),
+    );
+    assert.equal(replaced.status, 200);
+    const replacedData = replaced.body['data'] as Record<string, unknown>;
+    assert.equal(
+      (replacedData['replaced'] as Record<string, unknown>)['status'],
+      'FROZEN',
+    );
+    assert.equal(
+      (replacedData['card'] as Record<string, unknown>)['status'],
+      'ACTIVE',
+    );
+
     const cards = await api.call('GET', '/v1/sellers/seller-hamdi/cards');
-    assert.equal((cards.body['data'] as unknown[]).length, 1);
+    assert.equal((cards.body['data'] as unknown[]).length, 2);
   } finally {
     await api.close();
   }

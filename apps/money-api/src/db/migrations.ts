@@ -639,5 +639,15 @@ export const MIGRATIONS: readonly Migration[] = [
         ON order_timers (due_at) WHERE status = 'PENDING';
     `,
   },
+  {
+    version: 20,
+    name: 'one_active_card',
+    sql: `
+      DROP INDEX IF EXISTS idx_cards_one_open;
+      CREATE UNIQUE INDEX idx_cards_one_active
+        ON cards (seller_id, currency)
+        WHERE status = 'ACTIVE';
+    `,
+  },
 ];
 

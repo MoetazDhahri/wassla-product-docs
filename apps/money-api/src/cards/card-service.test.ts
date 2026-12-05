@@ -181,6 +181,25 @@ test('terminating a card expires open holds', () => {
   assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 50_000);
 });
 
+test('replacing a lost card freezes it and issues a new one', () => {
+  const { cards } = setup();
+  const old = cards.issueCard(SELLER, 'EUR');
+  const result = cards.replace(old.id);
+
+  assert.equal(result.replaced.status, 'FROZEN');
+  assert.equal(result.card.status, 'ACTIVE');
+  assert.notEqual(result.card.id, old.id);
+  assert.equal(result.card.currency, 'EUR');
+  assert.equal(cards.listCards(SELLER).length, 2);
+
+  const declined = cards.authorize(old.id, {
+    amountMinor: 1000,
+    merchantCategory: 'GROCERY',
+  });
+  assert.equal(declined.status, 'DECLINED');
+  assert.equal(declined.declineReason, 'card_not_active');
+});
+
 test('the secret session needs a single-use CARD_REVEAL step-up', () => {
   const { cards, stepUp } = setup();
   const card = cards.issueCard(SELLER, 'EUR');

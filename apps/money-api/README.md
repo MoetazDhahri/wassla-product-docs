@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 177 tests across the domain and the service
+npm test          # 178 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -87,7 +87,7 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/sandbox/reconciliation/mismatch` | P1-044 |
 | POST | `/v1/ops/orders/:id/clear-risk` | P1-031 |
 | GET | `/v1/sellers/:id/cards` · POST | C-01 |
-| POST | `/v1/cards/:id/freeze` · `/unfreeze` · `/terminate` | P1-051 |
+| POST | `/v1/cards/:id/freeze` · `/unfreeze` · `/terminate` · `/replace` | P1-051 |
 | POST | `/v1/cards/:id/authorize` · `/cards/authorizations/:id/settle` · `/expire` | P1-053 |
 | POST | `/v1/cards/:id/secret-session` | P1-054 |
 | POST | `/v1/sellers/:id/passports` · GET | S-13 |

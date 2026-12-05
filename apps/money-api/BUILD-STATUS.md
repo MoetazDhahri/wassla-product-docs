@@ -47,6 +47,7 @@ Status is about this repository, not about merging to `main`.
 | `P1-058` review | `SECURITY-REVIEW.md` refreshed for the step-up, timestamp and Ops-token changes; the stale timestamp item is closed. |
 | `P1-060` staged | A test proves the seeded `DELIVERED_PENDING` order auto-releases after 5 accelerated minutes (5 real minutes in `ACCELERATED` mode) and the ledger stays intact. |
 | `P1-036` gate | Every `/v1/sandbox/*` control is refused when `simulation` is false; the HTML hosted-payment page under `/sandbox/pay` is unaffected. |
+| `P1-051` replace | `POST /v1/cards/:id/replace` freezes the lost card and issues a new ACTIVE card in one transaction. The uniqueness rule is now one **ACTIVE** card per currency, so the frozen old card can coexist. |
 
 ## Partial
 
@@ -142,3 +143,4 @@ The work is a stack of feature branches (no merge to `main`):
 36. `feat/p1-metrics-webhooks`
 37. `feat/p1-staged-release`
 38. `feat/p1-sandbox-simulation-gate`
+39. `feat/p1-card-replace`

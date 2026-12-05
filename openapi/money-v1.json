@@ -1014,6 +1014,16 @@
         "responses": { "200": { "description": "Card TERMINATED; holds expired" } }
       }
     },
+    "/v1/cards/{cardId}/replace": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "replaceCard",
+        "tags": ["Wallet"],
+        "summary": "P1-051 freeze the lost card and issue a replacement",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "The frozen old card and the new ACTIVE card" } }
+      }
+    },
     "/v1/cards/{cardId}/secret-session": {
       "parameters": [{ "$ref": "#/components/parameters/CardId" }],
       "post": {

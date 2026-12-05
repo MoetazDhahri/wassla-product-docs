@@ -194,7 +194,11 @@ export class CardService {
     private readonly stepUp: StepUpVerifier,
   ) {}
 
-  issueCard(sellerId: string, currency: CurrencyCode): CardRecord {
+  issueCard(
+    sellerId: string,
+    currency: CurrencyCode,
+    options: { readonly replacing?: string } = {},
+  ): CardRecord {
     const level = this.level(sellerId);
     const limits = CARD_LIMITS[level];
     if (limits === undefined) {
@@ -205,10 +209,13 @@ export class CardService {
     }
     const existing = this.db
       .prepare(
-        "SELECT id FROM cards WHERE seller_id = ? AND currency = ? AND status IN ('ACTIVE','FROZEN')",
+        "SELECT id FROM cards WHERE seller_id = ? AND currency = ? AND status = 'ACTIVE'",
       )
-      .get(sellerId, currency);
-    if (existing !== undefined) {
+      .get(sellerId, currency) as { id: string } | undefined;
+    if (
+      existing !== undefined &&
+      existing.id !== options.replacing
+    ) {
       throw new ValidationError(
         'one active virtual card per currency is allowed',
       );
@@ -265,6 +272,44 @@ export class CardService {
 
   unfreeze(cardId: string): CardRecord {
     return this.changeStatus(cardId, 'ACTIVE');
+  }
+
+  replace(cardId: string): {
+    replaced: CardRecord;
+    card: CardRecord;
+  } {
+    return withTransaction(this.db, () => {
+      const old = this.requireCard(cardId);
+      if (old.status === 'TERMINATED') {
+        throw new ValidationError('this card is already terminated');
+      }
+      const now = this.clock.now();
+      this.db
+        .prepare(
+          "UPDATE cards SET status = 'FROZEN', updated_at = ? WHERE id = ?",
+        )
+        .run(now.toISOString(), cardId);
+      emitOutbox(this.db, {
+        eventType: 'card.state.changed',
+        aggregateType: 'CARD',
+        aggregateId: cardId,
+        aggregateVersion: 0,
+        payload: { status: 'FROZEN', reason: 'replaced' },
+        occurredAt: now,
+      });
+      const card = this.issueCard(old.seller_id, old.currency, {
+        replacing: cardId,
+      });
+      emitOutbox(this.db, {
+        eventType: 'card.replaced',
+        aggregateType: 'CARD',
+        aggregateId: card.id,
+        aggregateVersion: 0,
+        payload: { oldCardId: cardId, newCardId: card.id },
+        occurredAt: now,
+      });
+      return { replaced: this.getCard(cardId), card };
+    });
   }
 
   terminate(cardId: string): CardRecord {

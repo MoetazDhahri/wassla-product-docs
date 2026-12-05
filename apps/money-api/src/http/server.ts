@@ -787,7 +787,7 @@ async function handle(
   }
 
   const cardAction = path.match(
-    /^\/v1\/cards\/([^/]+)\/(freeze|unfreeze|terminate|secret-session|authorize|tokenize)$/,
+    /^\/v1\/cards\/([^/]+)\/(freeze|unfreeze|terminate|replace|secret-session|authorize|tokenize)$/,
   );
   if (
     method === 'POST' &&
@@ -812,6 +812,8 @@ async function handle(
           return context.cards.unfreeze(cardId);
         case 'terminate':
           return context.cards.terminate(cardId);
+        case 'replace':
+          return context.cards.replace(cardId);
         case 'tokenize':
           return context.cards.tokenize(cardId);
         default:
