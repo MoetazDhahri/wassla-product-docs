@@ -31,6 +31,7 @@ packages/
   observability/  Structured logs, traces and error tracking (P2-006)
   risk/           Risk verdict contract and allow-all v0 stub (P2-015)
   storage/        Private documents, signed links and scan quarantine (P2-014)
+  profile/        Seller profile read/update and KYC name guard (P2-012)
   ui/             Shared UI slot (P3)
   voice/          Darija voice backend (P4)
 openapi/
@@ -203,6 +204,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-014` | shared `@wassla/storage`; private `ObjectStore` with SigV4 signed links capped at 10 minutes; per-kind MIME/size policy and magic-byte sniffing; SHA-256 checksum; quarantine until scanned; infected uploads rejected; Ops read audited before the link is returned; local MinIO service; integration tests |
 | `P2-015` | shared domain limit and risk types; `checkLimits` enforces the catalog for L0-L3 with EUR/TND at the planning rate, a reason code and remaining amounts; `assessRisk` v0 always allows with a frozen signature; OpenAPI `internal` operations; table-driven tests |
 | `P2-016` | Ops shell: phone OTP plus TOTP second factor, 15-minute idle lock with a one-minute warning, role-filtered sidebar from the permission matrix, non-dismissible simulation banner on every page, OP-xx layout and no seller data until a case is opened; unit tests |
+| `P2-012` | shared `@wassla/profile`; read/update of name, activity, governorate, language, currency and notification preferences; enum defaults; KYC name-change re-verification guard; audited updates; integration tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -215,6 +217,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - KYC and document storage are backend services in this slice. The protected seller/Ops HTTP routes and the review screen are `P2-019`; the API layer can already create uploads and issue signed links through `@wassla/kyc` and `@wassla/storage`.
 - The Ops console ships the shell and policy layer. The in-memory demo gateway is sandbox-only; the API OTP/MFA adapter, the real queues and the production web framework arrive with `P2-017`, `P2-019` and `P2-030`.
 - `checkLimits` v0 covers the catalog table for all levels and both currencies at the planning rate; live partner FX, per-entry-point usage aggregation and the full rules engine are `P2-022`, `P2-033` and `P2-034`. The internal OpenAPI operations are documented but not yet mounted in the API runtime.
+- The seller profile service exists; the protected `GET/PATCH /v1/me` and `GET /v1/limits` HTTP wiring is still owned by the protected API layer. The mobile settings screen already consumes the OpenAPI shapes.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.

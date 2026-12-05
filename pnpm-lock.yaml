@@ -496,6 +496,19 @@ importers:
         specifier: 10.4.0
         version: 10.4.0
 
+  packages/profile:
+    dependencies:
+      '@wassla/audit':
+        specifier: workspace:*
+        version: link:../audit
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
   packages/read-model:
     dependencies:
       '@wassla/domain':
