@@ -54,6 +54,7 @@ const EXPECTED_PATHS = [
   '/v1/disputes',
   '/v1/sellers/{sellerId}/wallet',
   '/v1/sellers/{sellerId}/wallet/history',
+  '/v1/sellers/{sellerId}/wallet/statements/{month}',
   '/v1/sellers/{sellerId}/ledger',
   '/v1/sellers/{sellerId}/balances',
   '/v1/sellers/{sellerId}/settings',

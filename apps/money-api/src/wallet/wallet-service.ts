@@ -5,6 +5,7 @@ import {
   NotFoundError,
   PLANNING_RATE_EUR_TND,
   ValidationError,
+  accountDefinition,
   conversionPostings,
   convert,
   suspenseCreditPosting,
@@ -12,6 +13,7 @@ import {
   tndToEur,
   topUpPosting,
   topUpSuspensePosting,
+  type AccountCode,
   type CurrencyCode,
 } from '@wassla/domain';
 import { withTransaction, type Db } from '../db/database.js';
@@ -622,6 +624,75 @@ export class WalletService {
       orderId: line.orderId,
       effectiveAt: line.effectiveAt,
     }));
+  }
+
+  /**
+   * P1-045: a month of lines plus opening and closing balances per currency.
+   * `month` is `YYYY-MM` in UTC. The line sum must reproduce the closing figure.
+   */
+  monthlyStatement(sellerId: string, month: string): Record<string, unknown> {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      throw new ValidationError('month must be YYYY-MM');
+    }
+    const start = new Date(`${month}-01T00:00:00.000Z`);
+    const end = new Date(
+      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1),
+    );
+    const from = start.toISOString();
+    const to = end.toISOString();
+
+    const statement = this.ledger.statementForSeller(sellerId);
+    const lines = statement.lines.filter(
+      (line) => line.effectiveAt >= from && line.effectiveAt < to,
+    );
+    const opening = this.ledger.balancesForSellerAt(sellerId, from);
+    const closing = this.ledger.balancesForSellerAt(sellerId, to);
+
+    const currencies = new Set<string>();
+    for (const row of [...opening, ...closing, ...lines]) {
+      currencies.add(row.currency);
+    }
+    const reconcile = [...currencies].sort().map((currency) => {
+      const openingMinor = opening
+        .filter((row) => row.currency === currency)
+        .reduce((total, row) => total + row.balance.minor, 0);
+      const closingMinor = closing
+        .filter((row) => row.currency === currency)
+        .reduce((total, row) => total + row.balance.minor, 0);
+      const netMinor = lines
+        .filter((line) => line.currency === currency)
+        .reduce((total, line) => {
+          const normalSide = accountDefinition(line.code as AccountCode)?.normalSide;
+          const delta =
+            line.direction === normalSide
+              ? line.amountMinor
+              : -line.amountMinor;
+          return total + delta;
+        }, 0);
+      return {
+        currency,
+        openingMinor,
+        closingMinor,
+        netMinor,
+        reconciles: openingMinor + netMinor === closingMinor,
+      };
+    });
+
+    return {
+      sellerId,
+      month,
+      period: { from, to },
+      lines: lines.map((line) => ({
+        type: line.kind,
+        postingId: line.postingId,
+        direction: line.direction,
+        amountMinor: line.amountMinor,
+        currency: line.currency,
+        orderId: line.orderId,
+        effectiveAt: line.effectiveAt,
+      })),
+      currencies: reconcile,
+    };
   }
 
   /**

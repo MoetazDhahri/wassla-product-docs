@@ -440,6 +440,23 @@ async function handle(
     return;
   }
 
+  const statementPath = path.match(
+    /^\/v1\/sellers\/([^/]+)\/wallet\/statements\/(\d{4}-\d{2})$/,
+  );
+  if (
+    method === 'GET' &&
+    statementPath?.[1] !== undefined &&
+    statementPath[2] !== undefined
+  ) {
+    sendJson(response, 200, {
+      data: context.wallet.monthlyStatement(
+        decodeURIComponent(statementPath[1]),
+        statementPath[2],
+      ),
+    });
+    return;
+  }
+
   const linkedAccountVerify = path.match(
     /^\/v1\/linked-accounts\/([^/]+)\/(verify|reject)$/,
   );

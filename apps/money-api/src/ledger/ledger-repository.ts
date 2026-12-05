@@ -227,6 +227,14 @@ export class LedgerRepository {
   }
 
   balancesForSeller(sellerId: string): readonly BalanceRow[] {
+    return this.balancesForSellerAt(sellerId);
+  }
+
+  /** P1-045: point-in-time balances for opening/closing statement figures. */
+  balancesForSellerAt(
+    sellerId: string,
+    beforeExclusive?: string,
+  ): readonly BalanceRow[] {
     const rows = this.db
       .prepare(
         `SELECT a.code, a.currency, COALESCE(SUM(
@@ -237,11 +245,17 @@ export class LedgerRepository {
                 ), 0) AS balance_minor
            FROM ledger_accounts a
            LEFT JOIN ledger_lines l ON l.account_id = a.id
+           LEFT JOIN ledger_postings p ON p.id = l.posting_id
           WHERE a.owner_type = 'SELLER' AND a.owner_id = ?
+            ${beforeExclusive === undefined ? '' : 'AND p.effective_at < ?'}
           GROUP BY a.id
           ORDER BY a.currency, a.code`,
       )
-      .all(sellerId) as Array<{
+      .all(
+        ...(beforeExclusive === undefined
+          ? [sellerId]
+          : [sellerId, beforeExclusive]),
+      ) as Array<{
       code: string;
       currency: string;
       balance_minor: number;

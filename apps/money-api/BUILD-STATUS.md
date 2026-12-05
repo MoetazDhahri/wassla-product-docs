@@ -35,6 +35,7 @@ Status is about this repository, not about merging to `main`.
 | `P1-054` reveal | Card secret session requires a verified, single-use `CARD_REVEAL` step-up. Replaying the proof returns `STEP_UP_REQUIRED`; each reveal emits `card.secret.session.opened` and the response never contains secrets. |
 | `P1-043` enable | Turning auto-payout on requires a verified, single-use `PAYOUT` step-up. Turning it off does not. |
 | `P1-032` paging | `GET /v1/sellers/:id/ledger` accepts `limit` (1–200) and an opaque `cursor`; ordering by `ledger_seq, line_no` is stable while new postings append. `GET /v1/sellers/:id/balances` returns integer minor units and currency only. |
+| `P1-045` statement | `GET /v1/sellers/:id/wallet/statements/:month` (`YYYY-MM`) returns the month's lines plus opening, net and closing per currency, and proves opening + net = closing. |
 
 ## Partial
 

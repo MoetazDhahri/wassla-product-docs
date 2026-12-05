@@ -49,6 +49,35 @@ test('wallet defaults to L1 and refuses a top-up until L2', () => {
   );
 });
 
+test('a monthly statement reconciles opening plus lines to closing', () => {
+  const { wallet, clock } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 20_000, ownName: true });
+  clock.advanceDomain(DURATION.days(31));
+  wallet.topUp(SELLER, { amountMinor: 5_000, ownName: true });
+
+  const december = wallet.monthlyStatement(SELLER, '2026-12');
+  const decemberEur = (
+    december['currencies'] as Array<Record<string, unknown>>
+  ).find((row) => row['currency'] === 'EUR');
+  assert.equal(decemberEur?.['openingMinor'], 0);
+  assert.equal(decemberEur?.['closingMinor'], 20_000);
+  assert.equal(decemberEur?.['reconciles'], true);
+
+  const january = wallet.monthlyStatement(SELLER, '2027-01');
+  const januaryEur = (
+    january['currencies'] as Array<Record<string, unknown>>
+  ).find((row) => row['currency'] === 'EUR');
+  assert.equal(januaryEur?.['openingMinor'], 20_000);
+  assert.equal(januaryEur?.['closingMinor'], 25_000);
+  assert.equal(januaryEur?.['reconciles'], true);
+  assert.equal((january['lines'] as unknown[]).length, 1);
+  assert.throws(
+    () => wallet.monthlyStatement(SELLER, '2026-13'),
+    /YYYY-MM/,
+  );
+});
+
 test('an L2 own-name top-up credits AVAILABLE; a mismatch is held', () => {
   const { wallet, ledger } = setup();
   wallet.setKycLevel(SELLER, 'L2');
