@@ -68,6 +68,29 @@ const rotated = await sessions.refresh(tokens.refreshToken);
 await sessions.logoutAll(user.id);
 ```
 
+## Device binding (`P2-041`)
+
+`DeviceBindingService` supports biometric re-login after the first OTP sign-in:
+
+```ts
+const bound = await devices.bind({ userId, name: "iPhone", platform: "ios" });
+// Return bound.deviceKey once; the client stores it in secure storage.
+const verified = await devices.verify(deviceKey);
+const list = await devices.list(userId);
+await devices.revoke({
+  userId,
+  deviceId: bound.deviceId,
+  revokedBy: userId,
+  actorType: "seller",
+});
+```
+
+- Only a SHA-256 hash of the device key is stored.
+- A revoked or unknown key fails with `device_not_found`; the caller falls back
+  to OTP.
+- Sellers can list and revoke their own devices; staff can revoke any device.
+- Bind and revoke actions are audited.
+
 ## Access control
 
 `P2-011` adds the least-privilege matrix and ownership helpers:

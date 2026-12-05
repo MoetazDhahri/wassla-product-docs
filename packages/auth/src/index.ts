@@ -30,6 +30,19 @@ export {
   type TokenErrorCode,
 } from './sessions.js';
 export {
+  DeviceBindingService,
+  DeviceError,
+  type BindDeviceInput,
+  type BindDeviceResult,
+  type DeviceActorType,
+  type DeviceErrorCode,
+  type DeviceServiceOptions,
+  type DeviceStatus,
+  type DeviceSummary,
+  type RevokeDeviceInput,
+  type VerifiedDevice,
+} from './devices.js';
+export {
   STEP_UP_ACTIONS,
   StepUpError,
   StepUpService,
