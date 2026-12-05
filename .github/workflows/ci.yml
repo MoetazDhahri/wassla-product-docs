@@ -138,6 +138,9 @@ jobs:
       - name: Build the API and its dependencies
         run: pnpm --filter "@wassla/api..." build
 
+      - name: Build the ops console and its dependencies
+        run: pnpm --filter "@wassla/ops-console..." build
+
       - name: Run migrations
         run: pnpm --filter @wassla/api db:migrate
 
@@ -164,6 +167,9 @@ jobs:
 
       - name: Seller profile integration (fields, KYC name guard, audit)
         run: pnpm --filter @wassla/profile test:integration
+
+      - name: Ops order queue integration (filters, timeline, audit, 1k orders)
+        run: pnpm --filter @wassla/ops-console test:integration
 
   # GitHub Advanced Security is required for dependency review. The repository
   # is private and GHAS is not enabled yet, so this job is opt-in through the

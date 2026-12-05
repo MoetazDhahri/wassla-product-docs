@@ -61,3 +61,65 @@ export {
   type SimulationBanner,
 } from './simulation.js';
 export { generateTotp, verifyTotp, type TotpOptions } from './totp.js';
+export * from './orders/types.js';
+export {
+  filterOrders,
+  matchesOrderFilter,
+  parseOrderFilter,
+  parsePage,
+  sortOrders,
+} from './orders/filter.js';
+export { actorLabel, orderTimeline, transitionLabel } from './orders/timeline.js';
+export {
+  InMemoryOpsOrderRepository,
+  MemoryOpsAuditWriter,
+  type OpsAuditWriter,
+  type OpsOrderRepository,
+  type OpsOrderSeed,
+  type SeededLedgerPosting,
+  type SeededOrderEvent,
+} from './orders/repository.js';
+export { PgOpsOrderRepository } from './orders/postgres-repository.js';
+export {
+  renderOrderDetailPage,
+  renderOrderFilters,
+  renderOrderQueuePage,
+} from './orders/render.js';
+export {
+  KYC_APPROVAL_REASONS,
+  KYC_REASON_LABELS,
+  KYC_REJECTION_REASONS,
+  KYC_SLA_MS,
+  KycReviewError,
+  isApprovalReason,
+  isReasonForDecision,
+  reasonCodesFor,
+  type KycApprovalReason,
+  type KycCaseDetail,
+  type KycCaseStatus,
+  type KycDecision,
+  type KycDocumentView,
+  type KycQueueItem,
+  type KycReasonCode,
+  type KycRejectionReason,
+} from './kyc/types.js';
+export {
+  MemorySellerNotifier,
+  type SellerNotification,
+  type SellerNotifier,
+} from './kyc/notifier.js';
+export {
+  ageMsAt,
+  canApproveL1,
+  isOverdue,
+  missingRequiredDocuments,
+  remainingSlaMs,
+  sortKycQueue,
+} from './kyc/queue.js';
+export { OpsKycService, type OpsKycQueryable, type OpsKycServiceOptions } from './kyc/service.js';
+export {
+  formatAge,
+  handleKycReviewAction,
+  renderKycCasePage,
+  renderKycQueuePage,
+} from './kyc/render.js';

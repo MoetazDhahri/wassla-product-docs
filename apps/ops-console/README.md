@@ -54,11 +54,42 @@ const html = renderOpsSectionPage({
 
 ```bash
 pnpm --filter @wassla/ops-console test
+pnpm --filter @wassla/ops-console test:integration
 pnpm --filter @wassla/ops-console typecheck
 ```
 
 The tests cover the idle policy, role navigation, the two-step login, the
-banner, forbidden sections and the no-seller-data rule.
+banner, forbidden sections and the no-seller-data rule. The order suite adds
+filters, timeline ordering, ledger postings, the audited detail read and a
+1,000-order query under two seconds.
+
+## Order queue and detail (`P2-017`)
+
+- `PgOpsOrderRepository` reads `money.orders`, `money.order_events` and the
+  ledger postings; the in-memory repository is for the shell and tests.
+- Filters: state, seller id, min/max total and a date range. The page is
+  newest-first, 25 per page by default and capped at 100.
+- `getDetail()` writes `ops.order.viewed` **before** returning the timeline, so
+  an Ops read is never unaudited. A missing order returns `null` and writes
+  nothing.
+- The timeline is ordered by `occurredAt` then `orderSeq`; each row shows the
+  actor, the transition and the reason code when present.
+
+
+## KYC review (`P2-019`)
+
+- `OpsKycService` lists open cases oldest-first with the age timer; `overdue`
+  is true at 24 hours (`BR-KYC-01`) and the row/header is highlighted.
+- Document images are only rendered from `@wassla/storage` signed links; a
+  quarantined document shows a "not available" message instead. Every link is
+  a 10-minute URL and every view writes an audit entry.
+- `reviewDocument()` requires an approval (`A01`–`A03`) or rejection (`R01`–`R10`)
+  reason code; both are audited with the code.
+- `approveCase()` grants L1 only when all four required documents are approved,
+  writes `kyc.case.approved` and `ops.kyc.case.approved`, and calls the
+  `SellerNotifier` port (`kyc.approved.seller`).
+- `handleKycReviewAction()` is the server action used by the HTML forms and
+  returns a safe success/error message.
 
 ## Not in this slice
 
