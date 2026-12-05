@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Shared Wassla UI components. Placeholder until P3 lands the shell and component library.",
+  "description": "Shared Wassla UI components (React Native, LTR and RTL) built on the design tokens.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -22,5 +22,14 @@
   },
   "dependencies": {
     "@wassla/design-tokens": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-native": "0.88.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
   }
 }

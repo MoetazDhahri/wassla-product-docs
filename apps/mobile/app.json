@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Wassla",
+    "slug": "wassla",
+    "scheme": "wassla",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router", "expo-status-bar"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
