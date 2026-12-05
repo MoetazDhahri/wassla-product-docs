@@ -206,6 +206,17 @@ export class RiskReviewHoldError extends DomainError {
   }
 }
 
+/** C-13: the partner sandbox does not expose wallet-pay tokenization. */
+export class TokenizationUnavailableError extends DomainError {
+  constructor() {
+    super(
+      'TOKENIZATION_UNAVAILABLE',
+      'Wallet-pay tokenization is not available in the partner sandbox.',
+      501,
+    );
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

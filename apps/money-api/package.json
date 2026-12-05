@@ -11,7 +11,9 @@
     "test": "npm run build && node --no-warnings --test \"dist/**/*.test.js\"",
     "start": "node --no-warnings dist/main.js",
     "dev": "npm run build && node --no-warnings dist/main.js",
-    "demo:reset": "npm run build && node --no-warnings dist/cli/demo-reset.js"
+    "demo:reset": "npm run build && node --no-warnings dist/cli/demo-reset.js",
+    "demo:snapshot": "npm run build && node --no-warnings dist/cli/demo-snapshot.js snapshot",
+    "demo:restore": "npm run build && node --no-warnings dist/cli/demo-snapshot.js restore"
   },
   "dependencies": {
     "@wassla/domain": "0.0.0"

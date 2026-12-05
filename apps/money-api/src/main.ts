@@ -2,6 +2,8 @@ import { openDatabase } from './db/database.js';
 import { createAppServer } from './http/server.js';
 import { CardService } from './cards/card-service.js';
 import { LedgerRepository } from './ledger/ledger-repository.js';
+import { LinkedAccountService } from './linked-accounts/linked-account-service.js';
+import { QrPaymentService } from './qr/qr-payment-service.js';
 import { ReconciliationService } from './ledger/reconciliation-service.js';
 import { MetricsService } from './metrics/metrics-service.js';
 import { OrderService } from './orders/order-service.js';
@@ -46,6 +48,8 @@ const timers = new TimerService(db, clock, timerStore, orders);
 const wallet = new WalletService(db, ledger, clock, orders);
 const cards = new CardService(db, ledger, clock);
 const passports = new PassportService(db, clock);
+const linkedAccounts = new LinkedAccountService(db, clock);
+const qrPayments = new QrPaymentService(db, ledger, clock);
 const idempotency = new IdempotencyStore(db);
 
 seedDemo(orders);
@@ -59,6 +63,8 @@ const server = createAppServer({
   wallet,
   cards,
   passports,
+  linkedAccounts,
+  qrPayments,
   adapter,
   stepUp,
   idempotency,

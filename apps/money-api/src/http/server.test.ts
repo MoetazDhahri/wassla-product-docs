@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { openDatabase } from '../db/database.js';
 import { CardService } from '../cards/card-service.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
+import { LinkedAccountService } from '../linked-accounts/linked-account-service.js';
+import { QrPaymentService } from '../qr/qr-payment-service.js';
 import { ReconciliationService } from '../ledger/reconciliation-service.js';
 import { MetricsService } from '../metrics/metrics-service.js';
 import { OrderService } from '../orders/order-service.js';
@@ -56,6 +58,8 @@ async function startApi(
   const wallet = new WalletService(db, ledger, clock, orders);
   const cards = new CardService(db, ledger, clock);
   const passports = new PassportService(db, clock);
+  const linkedAccounts = new LinkedAccountService(db, clock);
+  const qrPayments = new QrPaymentService(db, ledger, clock);
   const server = createAppServer({
     orders,
     ledger,
@@ -65,6 +69,8 @@ async function startApi(
     wallet,
     cards,
     passports,
+    linkedAccounts,
+    qrPayments,
     adapter,
     stepUp,
     idempotency: new IdempotencyStore(db),
@@ -1008,6 +1014,107 @@ test('HTTP: Passport generation, public verification and withdrawal', async () =
       (after.body['data'] as Record<string, unknown>)['status'],
       'WITHDRAWN',
     );
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: linked account, QR payment and tokenization unavailability', async () => {
+  const api = await startApi();
+  try {
+    await api.call(
+      'POST',
+      '/v1/sandbox/sellers/seller-hamdi/level',
+      { level: 'L2' },
+      nextKey('level-linked'),
+    );
+    await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/topups',
+      { amountMinor: 20_000, ownName: true },
+      nextKey('topup-linked'),
+    );
+
+    const linked = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/linked-accounts',
+      {
+        bankName: 'BIAT',
+        rib: 'TN59 1234 5678 9012 3456 7890',
+        holderName: 'Hamdi Ben Ali',
+      },
+      nextKey('linked-add'),
+    );
+    assert.equal(linked.status, 200);
+    const account = linked.body['data'] as Record<string, unknown>;
+    assert.equal(account['ribLast4'], '7890');
+
+    const verified = await api.call(
+      'POST',
+      `/v1/linked-accounts/${String(account['id'])}/verify`,
+      { nameMatch: 'MATCH' },
+      nextKey('linked-verify'),
+    );
+    assert.equal(
+      (verified.body['data'] as Record<string, unknown>)['status'],
+      'VERIFIED',
+    );
+
+    const qr = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/qr-payments',
+      { amountMinor: 5000, reference: 'POS-1' },
+      nextKey('qr-create'),
+    );
+    assert.equal(qr.status, 200);
+    const qrData = qr.body['data'] as Record<string, unknown>;
+    assert.equal(qrData['status'], 'PENDING');
+
+    const paid = await api.call(
+      'POST',
+      `/v1/qr-payments/${String(qrData['id'])}/pay`,
+      {},
+      nextKey('qr-pay'),
+    );
+    assert.equal(
+      (paid.body['data'] as Record<string, unknown>)['status'],
+      'PAID',
+    );
+
+    const wallet = await api.call('GET', '/v1/sellers/seller-hamdi/wallet');
+    const eur = (
+      (wallet.body['data'] as Record<string, unknown>)['currencies'] as Array<
+        Record<string, unknown>
+      >
+    ).find((row) => row['currency'] === 'EUR');
+    assert.equal(eur?.['available'], 25_000);
+
+    const card = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/cards',
+      { currency: 'EUR' },
+      nextKey('card-for-token'),
+    );
+    const cardData = card.body['data'] as Record<string, unknown>;
+    const tokenize = await api.call(
+      'POST',
+      `/v1/cards/${String(cardData['id'])}/tokenize`,
+      {},
+      nextKey('tokenize'),
+    );
+    assert.equal(tokenize.status, 501);
+    assert.equal(
+      (tokenize.body['error'] as Record<string, unknown>)['code'],
+      'TOKENIZATION_UNAVAILABLE',
+    );
+
+    const config = await api.call('GET', '/v1/config');
+    const features = (config.body['data'] as Record<string, unknown>)[
+      'features'
+    ] as Record<string, unknown>;
+    assert.equal(features['qrPayments'], true);
+    assert.equal(features['tokenization'], false);
+    assert.equal(features['realWallets'], false);
   } finally {
     await api.close();
   }

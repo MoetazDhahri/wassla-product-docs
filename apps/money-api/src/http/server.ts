@@ -7,8 +7,10 @@ import {
 import { DomainError, ValidationError } from '@wassla/domain';
 import type { CardService } from '../cards/card-service.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
+import type { LinkedAccountService } from '../linked-accounts/linked-account-service.js';
 import type { ReconciliationService } from '../ledger/reconciliation-service.js';
 import type { MetricsService } from '../metrics/metrics-service.js';
+import type { QrPaymentService } from '../qr/qr-payment-service.js';
 import type { OrderService } from '../orders/order-service.js';
 import type { TimerService } from '../orders/timers.js';
 import type { PassportService } from '../passport/passport-service.js';
@@ -30,6 +32,8 @@ export interface AppContext {
   readonly wallet: WalletService;
   readonly cards: CardService;
   readonly passports: PassportService;
+  readonly linkedAccounts: LinkedAccountService;
+  readonly qrPayments: QrPaymentService;
   readonly adapter: SandboxPartnerAdapter;
   readonly stepUp: StepUpService;
   readonly idempotency: IdempotencyStore;
@@ -81,6 +85,12 @@ async function handle(
         simulation: context.simulation,
         clock: { mode: context.clock.mode, now: context.clock.now().toISOString() },
         currencies: ['EUR', 'TND'],
+        features: {
+          qrPayments: true,
+          linkedAccounts: true,
+          tokenization: false,
+          realWallets: false,
+        },
       },
     });
     return;
@@ -342,8 +352,140 @@ async function handle(
     return;
   }
 
-  const passportVerify = path.match(/^\/v1\/passports\/verify\/([^/]+)$/);
-  if (method === 'GET' && passportVerify?.[1] !== undefined) {
+  const linkedAccountVerify = path.match(
+    /^\/v1\/linked-accounts\/([^/]+)\/(verify|reject)$/,
+  );
+  if (
+    method === 'POST' &&
+    linkedAccountVerify?.[1] !== undefined &&
+    linkedAccountVerify[2] !== undefined
+  ) {
+    const id = decodeURIComponent(linkedAccountVerify[1]);
+    const action = linkedAccountVerify[2];
+    const nameMatch = optionalString(body, 'nameMatch') ?? 'MATCH';
+    if (!['MATCH', 'MISMATCH', 'MANUAL_OK'].includes(nameMatch)) {
+      throw new ValidationError('nameMatch must be MATCH, MISMATCH or MANUAL_OK');
+    }
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'LINKED_ACCOUNT',
+      id,
+      () =>
+        action === 'verify'
+          ? context.linkedAccounts.verify(
+              id,
+              nameMatch as 'MATCH' | 'MISMATCH' | 'MANUAL_OK',
+            )
+          : context.linkedAccounts.reject(id),
+    );
+    return;
+  }
+
+  const sellerLinkedAccounts = path.match(
+    /^\/v1\/sellers\/([^/]+)\/linked-accounts$/,
+  );
+  if (method === 'GET' && sellerLinkedAccounts?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.linkedAccounts.list(
+        decodeURIComponent(sellerLinkedAccounts[1]),
+      ),
+    });
+    return;
+  }
+  if (method === 'POST' && sellerLinkedAccounts?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(sellerLinkedAccounts[1]);
+    const currency = optionalString(body, 'currency') ?? 'EUR';
+    if (currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'SELLER',
+      sellerId,
+      () =>
+        context.linkedAccounts.add(sellerId, {
+          bankName: requireString(body, 'bankName'),
+          rib: requireString(body, 'rib'),
+          holderName: requireString(body, 'holderName'),
+          currency,
+        }),
+    );
+    return;
+  }
+
+  const sellerQrPayments = path.match(
+    /^\/v1\/sellers\/([^/]+)\/qr-payments$/,
+  );
+  if (method === 'GET' && sellerQrPayments?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.qrPayments.list(
+        decodeURIComponent(sellerQrPayments[1]),
+      ),
+    });
+    return;
+  }
+  if (method === 'POST' && sellerQrPayments?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(sellerQrPayments[1]);
+    const reference = optionalString(body, 'reference');
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'SELLER',
+      sellerId,
+      () =>
+        context.qrPayments.create(sellerId, {
+          amountMinor: requireInteger(body, 'amountMinor'),
+          ...(reference === undefined ? {} : { reference }),
+        }),
+    );
+    return;
+  }
+
+  const qrPaymentAction = path.match(
+    /^\/v1\/qr-payments\/([^/]+)\/(pay|cancel)$/,
+  );
+  if (
+    method === 'POST' &&
+    qrPaymentAction?.[1] !== undefined &&
+    qrPaymentAction[2] !== undefined
+  ) {
+    const id = decodeURIComponent(qrPaymentAction[1]);
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'QR_PAYMENT',
+      id,
+      () =>
+        qrPaymentAction[2] === 'pay'
+          ? context.qrPayments.pay(id)
+          : context.qrPayments.cancel(id),
+    );
+    return;
+  }
+
+  const qrPaymentGet = path.match(/^\/v1\/qr-payments\/([^/]+)$/);
+  if (method === 'GET' && qrPaymentGet?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.qrPayments.get(decodeURIComponent(qrPaymentGet[1])),
+    });
+    return;
+  }
+
+  const passportVerify = path.match(/^\/v1\/passports\/verify\/([^/]+)$/);  if (method === 'GET' && passportVerify?.[1] !== undefined) {
     sendJson(response, 200, {
       data: context.passports.verify(decodeURIComponent(passportVerify[1])),
     });
@@ -463,7 +605,7 @@ async function handle(
   }
 
   const cardAction = path.match(
-    /^\/v1\/cards\/([^/]+)\/(freeze|unfreeze|terminate|secret-session|authorize)$/,
+    /^\/v1\/cards\/([^/]+)\/(freeze|unfreeze|terminate|secret-session|authorize|tokenize)$/,
   );
   if (
     method === 'POST' &&
@@ -488,6 +630,8 @@ async function handle(
           return context.cards.unfreeze(cardId);
         case 'terminate':
           return context.cards.terminate(cardId);
+        case 'tokenize':
+          return context.cards.tokenize(cardId);
         default:
           return context.cards.secretSession(cardId);
       }

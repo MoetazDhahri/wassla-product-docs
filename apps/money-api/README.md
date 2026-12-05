@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 123 tests across the domain and the service
+npm test          # 134 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -91,6 +91,11 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | GET | `/v1/passports/:id` · `/document` · `/verify/:code` | S-13 |
 | POST | `/v1/passports/:id/withdraw` | S-13 |
 | POST | `/v1/sandbox/sellers/:id/passports` | S-13 demo control |
+| GET | `/v1/sellers/:id/linked-accounts` · POST | S-21 |
+| POST | `/v1/linked-accounts/:id/verify` · `/reject` | S-21 |
+| GET | `/v1/sellers/:id/qr-payments` · POST | C-04 |
+| POST | `/v1/qr-payments/:id/pay` · `/cancel` | C-04 |
+| POST | `/v1/cards/:id/tokenize` | C-13 (fails closed) |
 | GET | `/v1/sellers/:id/payouts` | P1-028 / P1-039 |
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
 | GET | `/v1/metrics` | P1-059 |
@@ -169,6 +174,13 @@ stable machine code from `packages/domain`.
     payments, timer lag, outbox lag, reconciliation status, open chargebacks and
     requested payouts. P2's dashboard/alerts consume it; no seller or buyer data
     is included.
+14. **Linked accounts store only the last four RIB characters.** S-21 is the
+    backlog gap ticket; the full RIB stays in P2's payout-account module.
+15. **QR payments are delivery-free wallet credits.** C-04 uses the per-order
+    limit at L2+; P3 still owns the QR display/scan screens.
+16. **Tokenization is a documented 501.** C-13 needs the partner tokenization
+    API; the route fails closed with `TOKENIZATION_UNAVAILABLE`. C-15 real
+    wallets are reported as unavailable by `/v1/config`.
 
 ## Contract
 
@@ -196,9 +208,10 @@ the staged order.
 ## Ticket coverage
 
 `P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-049`,
-`P1-050`–`P1-055`, `P1-059`, `P1-060`, `S-13`. Every P1 Must and Should ticket,
-the C-01 card core, the Passport backend and the metrics backend are represented.
-Not built: `P1-058`, `P1-061`–`P1-064`, `S-21`, `C-04`, `C-13`, `C-15`.
+`P1-050`–`P1-055`, `P1-059`, `P1-060`, `S-13`, `S-21`, `C-04`. The C-13 route
+fails closed and C-15 is a false feature flag. Delivery evidence:
+`SECURITY-REVIEW.md`, `ACCEPTANCE-RUN.md`, `BUILD-STATUS.md`,
+`DEMO-FALLBACK.md`; snapshot/restore is `demo:snapshot` / `demo:restore`.
 
 ## Suggested next branches
 

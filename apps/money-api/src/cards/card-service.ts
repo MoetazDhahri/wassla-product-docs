@@ -3,6 +3,7 @@ import {
   LimitExceededError,
   Money,
   NotFoundError,
+  TokenizationUnavailableError,
   ValidationError,
   cardExpirePosting,
   cardHoldPosting,
@@ -422,8 +423,7 @@ export class CardService {
     cardId: string;
     widgetUrl: string;
     expiresAt: string;
-  } {
-    const card = this.requireCard(cardId);
+  } {    const card = this.requireCard(cardId);
     if (card.status === 'TERMINATED') {
       throw new ValidationError('this card is terminated');
     }
@@ -442,6 +442,12 @@ export class CardService {
       widgetUrl: `https://sandbox.partner.example/card/${card.partner_card_ref}/secrets`,
       expiresAt,
     };
+  }
+
+  /** C-13: the partner sandbox has no tokenization API. Fail closed. */
+  tokenize(cardId: string): never {
+    this.requireCard(cardId);
+    throw new TokenizationUnavailableError();
   }
 
   private changeStatus(cardId: string, status: CardStatus): CardRecord {

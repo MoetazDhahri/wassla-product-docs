@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LimitExceededError } from '@wassla/domain';
+import { LimitExceededError, TokenizationUnavailableError } from '@wassla/domain';
 import { CardService } from './card-service.js';
 import { openDatabase } from '../db/database.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
@@ -173,4 +173,13 @@ test('the secret session points at the partner and stores no secrets', () => {
   assert.match(session.widgetUrl, /^https:\/\/sandbox\.partner\.example\//);
   assert.equal('pan' in session, false);
   assert.equal('cvv' in session, false);
+});
+
+test('wallet-pay tokenization fails closed in the sandbox', () => {
+  const { cards } = setup();
+  const card = cards.issueCard(SELLER, 'EUR');
+  assert.throws(
+    () => cards.tokenize(card.id),
+    TokenizationUnavailableError,
+  );
 });

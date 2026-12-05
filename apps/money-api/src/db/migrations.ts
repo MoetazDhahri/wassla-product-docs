@@ -484,5 +484,46 @@ export const MIGRATIONS: readonly Migration[] = [
         ON passports (seller_id, version_no DESC);
     `,
   },
+  {
+    version: 11,
+    name: 'linked_accounts',
+    sql: `
+      CREATE TABLE linked_accounts (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        bank_name TEXT NOT NULL,
+        rib_last4 TEXT NOT NULL,
+        holder_name TEXT NOT NULL,
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','VERIFIED','REJECTED')),
+        name_match TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (name_match IN ('UNKNOWN','MATCH','MISMATCH','MANUAL_OK')),
+        created_at TEXT NOT NULL,
+        verified_at TEXT
+      );
+
+      CREATE INDEX idx_linked_accounts_seller
+        ON linked_accounts (seller_id, status);
+    `,
+  },
+  {
+    version: 12,
+    name: 'qr_payments',
+    sql: `
+      CREATE TABLE qr_payments (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        reference TEXT,
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','PAID','CANCELLED')),
+        qr_payload TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        paid_at TEXT
+      );
+
+      CREATE INDEX idx_qr_payments_seller
+        ON qr_payments (seller_id, status, created_at DESC);
+    `,
+  },
 ];
 

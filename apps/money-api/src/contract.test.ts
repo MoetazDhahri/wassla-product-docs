@@ -93,6 +93,14 @@ const EXPECTED_PATHS = [
   '/v1/passports/{passportId}/withdraw',
   '/v1/passports/verify/{code}',
   '/v1/sandbox/sellers/{sellerId}/passports',
+  '/v1/sellers/{sellerId}/linked-accounts',
+  '/v1/linked-accounts/{linkedAccountId}/verify',
+  '/v1/linked-accounts/{linkedAccountId}/reject',
+  '/v1/sellers/{sellerId}/qr-payments',
+  '/v1/qr-payments/{qrPaymentId}',
+  '/v1/qr-payments/{qrPaymentId}/pay',
+  '/v1/qr-payments/{qrPaymentId}/cancel',
+  '/v1/cards/{cardId}/tokenize',
 ];
 
 test('the contract is OpenAPI 3.1 and covers every implemented route', () => {
@@ -143,6 +151,13 @@ test('every state-changing order command declares Idempotency-Key', () => {
     '/v1/sellers/{sellerId}/passports',
     '/v1/passports/{passportId}/withdraw',
     '/v1/sandbox/sellers/{sellerId}/passports',
+    '/v1/sellers/{sellerId}/linked-accounts',
+    '/v1/linked-accounts/{linkedAccountId}/verify',
+    '/v1/linked-accounts/{linkedAccountId}/reject',
+    '/v1/sellers/{sellerId}/qr-payments',
+    '/v1/qr-payments/{qrPaymentId}/pay',
+    '/v1/qr-payments/{qrPaymentId}/cancel',
+    '/v1/cards/{cardId}/tokenize',
     '/v1/sellers/{sellerId}/payouts',
     '/v1/payouts/{payoutId}/settle',
     '/v1/payouts/{payoutId}/fail',

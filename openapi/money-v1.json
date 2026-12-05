@@ -1002,6 +1002,123 @@
         "responses": { "200": { "description": "Passport created" } }
       }
     },
+    "/v1/sellers/{sellerId}/linked-accounts": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "listLinkedAccounts",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Linked accounts for the seller" } }
+      },
+      "post": {
+        "operationId": "addLinkedAccount",
+        "tags": ["Wallet"],
+        "summary": "S-21 store only the last four RIB characters",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["bankName", "rib", "holderName"],
+                "properties": {
+                  "bankName": { "type": "string" },
+                  "rib": { "type": "string" },
+                  "holderName": { "type": "string" },
+                  "currency": { "type": "string", "enum": ["EUR", "TND"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Linked account PENDING" } }
+      }
+    },
+    "/v1/linked-accounts/{linkedAccountId}/verify": {
+      "parameters": [{ "$ref": "#/components/parameters/LinkedAccountId" }],
+      "post": {
+        "operationId": "verifyLinkedAccount",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "VERIFIED or REJECTED by name match" } }
+      }
+    },
+    "/v1/linked-accounts/{linkedAccountId}/reject": {
+      "parameters": [{ "$ref": "#/components/parameters/LinkedAccountId" }],
+      "post": {
+        "operationId": "rejectLinkedAccount",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "REJECTED" } }
+      }
+    },
+    "/v1/sellers/{sellerId}/qr-payments": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "listQrPayments",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "QR payments for the seller" } }
+      },
+      "post": {
+        "operationId": "createQrPayment",
+        "tags": ["Wallet"],
+        "summary": "C-04 create a QR payment payload",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amountMinor"],
+                "properties": {
+                  "amountMinor": { "type": "integer", "minimum": 100 },
+                  "reference": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "QR payment PENDING" } }
+      }
+    },
+    "/v1/qr-payments/{qrPaymentId}": {
+      "parameters": [{ "$ref": "#/components/parameters/QrPaymentId" }],
+      "get": {
+        "operationId": "getQrPayment",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "One QR payment" } }
+      }
+    },
+    "/v1/qr-payments/{qrPaymentId}/pay": {
+      "parameters": [{ "$ref": "#/components/parameters/QrPaymentId" }],
+      "post": {
+        "operationId": "payQrPayment",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "PAID and credited to AVAILABLE" } }
+      }
+    },
+    "/v1/qr-payments/{qrPaymentId}/cancel": {
+      "parameters": [{ "$ref": "#/components/parameters/QrPaymentId" }],
+      "post": {
+        "operationId": "cancelQrPayment",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "CANCELLED" } }
+      }
+    },
+    "/v1/cards/{cardId}/tokenize": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "tokenizeCard",
+        "tags": ["Wallet"],
+        "summary": "C-13 fails closed; partner sandbox has no tokenization API",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "501": { "description": "TOKENIZATION_UNAVAILABLE" } }
+      }
+    },
     "/v1/sandbox/clock": {
       "post": {
         "operationId": "setSandboxClockMode",
@@ -1281,6 +1398,18 @@
       },
       "VerificationCode": {
         "name": "code",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "LinkedAccountId": {
+        "name": "linkedAccountId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "QrPaymentId": {
+        "name": "qrPaymentId",
         "in": "path",
         "required": true,
         "schema": { "type": "string" }
