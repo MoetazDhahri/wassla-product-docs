@@ -35,8 +35,19 @@ export type {
   SecretStore,
 } from './channels.ts';
 
-export { NotificationDispatcher } from './dispatcher.ts';
-export type { DispatchOutcome, DispatchTarget, DispatcherOptions } from './dispatcher.ts';
+export {
+  NotificationDispatcher,
+  DEFAULT_CRITICAL_FALLBACK,
+  DEFAULT_RETRY_POLICY,
+} from './dispatcher.ts';
+export type {
+  DeliverySummary,
+  DispatchOutcome,
+  DispatchTarget,
+  DispatcherOptions,
+  FallbackMap,
+  RetryPolicy,
+} from './dispatcher.ts';
 
 export { FALLBACK_LOCALE, LOCALES } from './types.ts';
 export type {
