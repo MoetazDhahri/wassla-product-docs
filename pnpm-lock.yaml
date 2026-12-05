@@ -396,7 +396,11 @@ importers:
 
   packages/links: {}
 
-  packages/notifications: {}
+  packages/notifications:
+    dependencies:
+      '@wassla/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/observability:
     dependencies:
