@@ -20,6 +20,8 @@ export interface SellerEligibility {
   level: 'L0' | 'L1' | 'L2' | 'L3';
   /** Per-order limit for the level, in EUR cents (`BR-KYC-04`). Inclusive. */
   perOrderLimitMinor: number;
+  /** P2-025: a suspended seller cannot publish or create links. */
+  suspended?: boolean;
 }
 
 /** One prohibited-goods rule. `terms` are matched against title and description. */
@@ -121,7 +123,11 @@ export const DEFAULT_PROHIBITED_GOODS: readonly ProhibitedGoodsRule[] = [
 
 /** The codes a link screen can act on. */
 export type LinkIssueCode =
-  'SELLER_NOT_ELIGIBLE' | 'LIMIT_ORDER' | 'PROHIBITED_GOODS' | 'COUNTRY_NOT_SERVED';
+  | 'SELLER_NOT_ELIGIBLE'
+  | 'SELLER_SUSPENDED'
+  | 'LIMIT_ORDER'
+  | 'PROHIBITED_GOODS'
+  | 'COUNTRY_NOT_SERVED';
 
 export interface LinkIssue {
   code: LinkIssueCode;
@@ -204,6 +210,14 @@ export function collectLinkIssues(link: PaymentLink, context: LinkValidationCont
   }
 
   const total = linkTotalMinor(link);
+  if (eligibility.suspended) {
+    issues.push({
+      code: 'SELLER_SUSPENDED',
+      field: 'level',
+      messageKey: 'error.seller_suspended',
+      reason: 'This account is suspended; new payment links cannot be published.',
+    });
+  }
   if (total > eligibility.perOrderLimitMinor) {
     issues.push({
       code: 'LIMIT_ORDER',

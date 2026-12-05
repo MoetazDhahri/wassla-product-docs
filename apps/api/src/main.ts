@@ -92,10 +92,14 @@ const server = createApiServer({
     service: links,
     // CP-1: the seller's level and per-order limit at the moment of the call.
     eligibility: async (sellerId) => {
-      const status = await kyc.getStatus(sellerId);
+      const [status, account] = await Promise.all([
+        kyc.getStatus(sellerId),
+        kyc.getSellerStatus(sellerId),
+      ]);
       return {
         level: status.level,
         perOrderLimitMinor: KYC_LEVEL_CONFIG[status.level].perOrderMinor,
+        suspended: account !== 'active',
       };
     },
   },

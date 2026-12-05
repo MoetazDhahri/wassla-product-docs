@@ -148,6 +148,22 @@ test('an L0 seller may draft but cannot publish', async () => {
   );
 });
 
+test('a suspended seller cannot publish a link', async () => {
+  const svc = service();
+  const view = await create(svc, { unitPriceMinor: 7_000, shippingMinor: 1_000 });
+
+  await assert.rejects(
+    svc.activate('seller-1', view.link.id, {
+      level: 'L1',
+      perOrderLimitMinor: 30_000,
+      suspended: true,
+    }),
+    (error: unknown) =>
+      error instanceof LinkStateError &&
+      error.issues.some((issue) => issue.code === 'SELLER_SUSPENDED'),
+  );
+});
+
 test('a link above the per-order limit cannot be saved at all', async () => {
   const svc = service();
 
