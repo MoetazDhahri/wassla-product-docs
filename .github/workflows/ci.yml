@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: AI and backend packages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Test @wassla/ai
+        run: node --test packages/ai/test/*.test.ts
+
+      - name: Test @wassla/voice
+        run: node --test packages/voice/test/*.test.ts
+
+      - name: Test @wassla/bill-payments-sim
+        run: node --test packages/bill-payments-sim/test/*.test.ts
+
+      - name: Test @wassla/agents
+        run: node --test packages/agents/test/*.test.ts
+
+      - name: Build design tokens
+        run: node packages/design-tokens/scripts/build.mjs
+
+      - name: Check design-token contrast
+        run: node packages/design-tokens/scripts/check-contrast.mjs
