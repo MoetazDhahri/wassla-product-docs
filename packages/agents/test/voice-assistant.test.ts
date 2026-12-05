@@ -6,7 +6,7 @@ import {
   VoiceAssistant
 } from "../src/index.ts";
 import type { AssistantBackend, FeeQuote, LinkDraftInput } from "../src/index.ts";
-import { ProposalGate } from "../../ai/src/index.ts";
+import { MemoryStore, ProposalGate } from "../../ai/src/index.ts";
 import {
   DisabledSpeechProvider,
   FakeSpeechProvider,
@@ -162,4 +162,23 @@ test("voice assistant returns unavailable when speech is down or missing", async
     outcome: "unavailable",
     reason: "speech"
   });
+});
+
+test("voice assistant refuses clearly off-topic requests", () => {
+  const { assistant } = setup();
+  const voice = new VoiceAssistant(assistant, undefined, { now });
+  const result = voice.handleText("seller-1", "what is the weather in Paris?");
+  assert.equal(result.outcome, "off_topic");
+  if (result.outcome === "off_topic") assert.match(result.message, /Wassla/);
+});
+
+test("voice assistant keeps conversation memory when enabled", () => {
+  const { assistant } = setup();
+  const memory = new MemoryStore({ now: () => now });
+  const voice = new VoiceAssistant(assistant, undefined, { now }, memory);
+  voice.handleText("seller-1", "record a sale of 150 dinars to Ali");
+  const context = voice.context("seller-1");
+  assert.equal(context.turns.length, 2);
+  assert.match(context.turns[0]?.text ?? "", /record a sale/);
+  assert.match(context.turns[1]?.text ?? "", /Prepared a log_income draft/);
 });

@@ -354,10 +354,10 @@ test("prompt registry has three locales for every agent and a hash", () => {
     for (const locale of ["ar-TN", "fr", "en"] as const) {
       const prompt = getPrompt(agent, locale);
       assert.equal(prompt.locale, locale);
-      assert.equal(prompt.version, 2);
-      assert.equal(prompt.styleVersion, "2");
+      assert.equal(prompt.version, 3);
+      assert.equal(prompt.styleVersion, "3");
       assert.equal(prompt.hash.length, 64);
-      assert.match(prompt.content, /conversation style v2/);
+      assert.match(prompt.content, /conversation style v3/);
       assert.match(prompt.content, /voice-first virtual assistant/);
     }
   }

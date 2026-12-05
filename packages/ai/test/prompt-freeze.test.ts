@@ -45,8 +45,8 @@ test("prompt freeze matches the live prompt registry", () => {
   }
 });
 
-test("prompt freeze has no duplicate IDs and only v2 prompts", () => {
+test("prompt freeze has no duplicate IDs and only v3 prompts", () => {
   assert.equal(new Set(freeze.prompts.map((prompt) => prompt.id)).size, 18);
-  assert.ok(freeze.prompts.every((prompt) => prompt.version === 2));
-  assert.ok(freeze.prompts.every((prompt) => prompt.styleVersion === "2"));
+  assert.ok(freeze.prompts.every((prompt) => prompt.version === 3));
+  assert.ok(freeze.prompts.every((prompt) => prompt.styleVersion === "3"));
 });

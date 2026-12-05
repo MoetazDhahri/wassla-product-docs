@@ -3,7 +3,7 @@
 **Purpose:** the non-UI voice backend foundation for the virtual assistant: a speech-provider port, a Tunisian Darija number and date normalizer, an intent parser, a fallback router and typed fallback signals.
 **Owner:** Moetaz (AI runtime), with Hajer (AI UX and Darija review)
 **Tickets:** `P4-031` speech-to-text service foundation · `P4-033` intent, amount and date parsing
-**Related:** [AI architecture](../../02-architecture/07-ai-architecture.md) · [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [AI conversation style and voice persona](../../03-design/09-ai-conversation-style.md) · [Darija speech ADR](../../04-decisions/ADR-011-darija-speech-strategy.md) · [Voice persona ADR](../../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md) · [P4 backlog](../../06-workstreams/p4-business-intelligence-backlog.md) · [AI module](../ai/README.md) · [Darija benchmark](../../06-workstreams/assignments/moetaz/P4-014-darija-benchmark/README.md)
+**Related:** [AI architecture](../../02-architecture/07-ai-architecture.md) · [Provider and voice decision](../../04-decisions/ADR-024-glm-elevenlabs-memory-and-on-topic-assistant.md) · [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [AI conversation style and voice persona](../../03-design/09-ai-conversation-style.md) · [Darija speech ADR](../../04-decisions/ADR-011-darija-speech-strategy.md) · [Voice persona ADR](../../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md) · [P4 backlog](../../06-workstreams/p4-business-intelligence-backlog.md) · [AI module](../ai/README.md) · [Darija benchmark](../../06-workstreams/assignments/moetaz/P4-014-darija-benchmark/README.md)
 
 ---
 
@@ -17,7 +17,8 @@
 | Normalizer | `src/normalizer.ts` | Arabic-Indic digits, Tunisian number words, common phrases, minor-unit conversion |
 | Parser | `src/parser.ts` | Intent, amount, currency, quantity, unit, product, category, date, country, shipping, order reference, counterparty, missing fields and confidence |
 | Pipeline | `src/pipeline.ts` | Transcribe → normalize → parse; safe result when speech is unavailable |
-| Tests | `test/voice.test.ts` | 14 voice, normalizer and parser tests |
+| TTS | `src/tts.ts`, `src/voicePersonas.ts` | ElevenLabs `eleven_flash_v2_5`, Yasmine/Adam, opposite switch, env key |
+| Tests | `test/voice.test.ts`, `test/tts.test.ts` | 20 voice, normalizer, parser and TTS tests |
 
 ## 2. What the parser covers
 
@@ -90,13 +91,26 @@ For production, swap the fake provider for the chosen speech provider behind the
 | Number words and dates understood | Normalizer and date tests |
 | Low confidence asks, not guesses | `missing` and `confidence` fields |
 
-## 6. What is not included
+## 7. ElevenLabs voice
+
+The voice output uses ElevenLabs `eleven_flash_v2_5`.
+
+- Key: `ELEVENLABS_API_KEY` from `.env`, which is gitignored.
+- Endpoint: `https://api.elevenlabs.io/v1/text-to-speech/{voice_id}`.
+- Personas: **Yasmine** (female) and **Adam** (male). The seller can switch to the opposite persona; the assistant identity stays “Wassla assistant”.
+- Voice IDs: `ELEVENLABS_VOICE_ID_FEMALE` and `ELEVENLABS_VOICE_ID_MALE`; the public fallback IDs are `[CONFIRM]`.
+- No audio is stored; the returned bytes are handed to the caller.
+- Tests use a fake fetch and never call the real API or spend credits.
+
+## 8. What is not included
 
 - The chosen STT provider, real audio streaming and provider cost.
 - The full 100-sentence benchmark and native Darija review.
 - The voice capture/transcript screen (UI — frozen).
 - The model-backed parser; this is a deterministic foundation for the demo patterns.
 - Audio storage, deletion jobs and the private bucket.
+- A real ElevenLabs call or credit spend; tests use a fake fetch.
+- Approved voice IDs and native voice QA for Darija.
 - The confirmation gate and assistant tools; those live in `@wassla/ai`.
 
 ## Open questions
@@ -107,4 +121,8 @@ For production, swap the fake provider for the chosen speech provider behind the
 4. Does the parser stay deterministic, or move to the fast model after the benchmark?
 5. What is the exact audio retention window and deletion job?
 6. Does the app need partial transcripts for barge-in, or only final transcripts?
+7. Which ElevenLabs voice IDs are approved for Darija, French and English?
+8. Does `eleven_flash_v2_5` pronounce Darija well enough, or is another model needed?
+9. Which voice is the default: Yasmine or Adam?
+10. Who approves the voice in a native listening test?
 7. Who reviews the Darija examples before the demo?
