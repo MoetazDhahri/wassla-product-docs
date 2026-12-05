@@ -4,6 +4,7 @@ import { Button, Screen, StatusChip, Text, TextField, color, radius, space } fro
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatDate, formatEuro } from '../../lib/money-input';
@@ -128,6 +129,7 @@ export function LinkDetailScreen({ linkId, onBack }: { linkId: string; onBack: (
 
   return (
     <Screen>
+      <SimulationNotice />
       <Button
         label={t('linkDetail.back')}
         variant="quiet"

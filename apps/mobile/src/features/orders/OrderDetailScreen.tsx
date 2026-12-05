@@ -4,6 +4,7 @@ import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime, formatEuro } from '../../lib/money-input';
 import { fetchOrder, type Order, type OrderEvent } from './fetch-orders';
@@ -45,6 +46,7 @@ export function OrderDetailScreen({ orderId, onBack }: { orderId: string; onBack
 
   return (
     <Screen>
+      <SimulationNotice />
       <Button
         label={t('orders.detail.back')}
         variant="quiet"
