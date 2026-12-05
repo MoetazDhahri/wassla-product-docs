@@ -22,6 +22,8 @@
     "@wassla/config": "workspace:*",
     "@wassla/crowdfunding": "workspace:*",
     "@wassla/domain": "workspace:*",
+    "@wassla/kyc": "workspace:*",
+    "@wassla/links": "workspace:*",
     "@wassla/observability": "workspace:*",
     "bullmq": "6.7.12",
     "ioredis": "6.1.1",

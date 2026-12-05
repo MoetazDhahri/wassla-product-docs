@@ -18,4 +18,5 @@ export {
   type ReviewStatus,
   type SubmitCaseResult,
 } from './kyc.js';
+export { amountInEurMinor, checkLimits } from './limits.js';
 export { PgKycDatabase, type KycDatabase, type KycQueryable } from './database.js';

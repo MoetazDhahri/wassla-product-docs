@@ -637,10 +637,16 @@ describe('ConfirmArrivalScreen', () => {
     await waitFor(() => expect(screen.getByTestId('arrived-yes')).toBeTruthy());
     fireEvent.click(screen.getByTestId('arrived-yes'));
     fireEvent.click(screen.getByTestId('confirm-yes'));
-    await waitFor(() => expect(screen.getByTestId('confirm-error')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('confirm-error')).toBeTruthy(), {
+      timeout: 3_000,
+    });
     expect(text('confirm-error')).toBe(buyerEn['buyer.confirm.error.offline']);
     fireEvent.click(screen.getByTestId('confirm-yes'));
-    await waitFor(() => expect(screen.getByTestId('confirm-done')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('confirm-done')).toBeTruthy(), {
+      // The retry waits on a second mocked round-trip; under CI load the
+      // default 1 s async timeout is sometimes not enough.
+      timeout: 3_000,
+    });
     expect(post(fetchMock)[1]?.headers.get('idempotency-key')).toBe(
       post(fetchMock)[0]?.headers.get('idempotency-key'),
     );

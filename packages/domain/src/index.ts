@@ -62,4 +62,6 @@ export { PLANNING_RATE_EUR_TND, convertMoney, eurToTnd, formatRate, tndToEur } f
 export * from './currency.ts';
 export * from './errors.ts';
 export * from './ledger.ts';
+export * from './limits.ts';
 export * from './order-state.ts';
+export * from './risk.ts';

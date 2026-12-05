@@ -236,6 +236,12 @@ importers:
       '@wassla/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@wassla/kyc':
+        specifier: workspace:*
+        version: link:../../packages/kyc
+      '@wassla/links':
+        specifier: workspace:*
+        version: link:../../packages/links
       '@wassla/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -447,6 +453,9 @@ importers:
       '@wassla/audit':
         specifier: workspace:*
         version: link:../audit
+      '@wassla/domain':
+        specifier: workspace:*
+        version: link:../domain
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -488,6 +497,12 @@ importers:
         version: 10.4.0
 
   packages/read-model:
+    dependencies:
+      '@wassla/domain':
+        specifier: workspace:*
+        version: link:../domain
+
+  packages/risk:
     dependencies:
       '@wassla/domain':
         specifier: workspace:*

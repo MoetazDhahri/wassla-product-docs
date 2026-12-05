@@ -50,3 +50,26 @@ pnpm --filter @wassla/kyc test:integration
 
 The integration suite covers full L1 approval, level history, readable document
 rejection, missing documents and quarantined documents.
+
+## Limits (`P2-015`)
+
+```ts
+import { checkLimits } from "@wassla/kyc";
+
+const verdict = checkLimits({
+  level: "L1",
+  amountMinor: 30_000,
+  usedThisMonthMinor: 8_000,
+  currency: "EUR",
+});
+// allowed, reasonCode: null, remainingThisMonthMinor: 62_000
+```
+
+- L0 is refused for any positive payment (`kyc_level_too_low`).
+- L1/L2/L3 use the catalog table: per-order and monthly limits.
+- Refusals carry `per_order_limit_exceeded` or `monthly_limit_exceeded` plus the
+  remaining per-order and monthly amounts.
+- TND amounts are compared at the planning rate (`BR-FX-06`) and the result is
+  expressed back in the seller's currency.
+- The OpenAPI internal contract is `POST /v1/internal/limits/check`.
+
