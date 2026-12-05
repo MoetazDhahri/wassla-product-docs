@@ -631,6 +631,34 @@ test('fee sweep moves earned fees to own cash exactly once', () => {
   assert.equal(ledger.integrityCheck().ok, true);
 });
 
+test('21 days without a signal asks the buyer, then 5 more queues manual review', () => {
+  const { orders, clock, timers } = setup();
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+
+  clock.advanceDomain(DURATION.days(21));
+  const asked = timers.runDue();
+  assert.deepEqual(asked.failed, []);
+  assert.equal(orders.getOrder(order.id).state, 'SHIPPED');
+  assert.ok(
+    orders
+      .getEvents(order.id)
+      .some(
+        (event) =>
+          event['type'] === 'order.reminder.due' &&
+          event['reason_code'] === 'delivery_signal_missing',
+      ),
+  );
+
+  clock.advanceDomain(DURATION.days(5));
+  const reviewed = timers.runDue();
+  assert.equal(reviewed.failed.length, 0);
+  const flagged = orders.getOrder(order.id);
+  assert.equal(flagged.state, 'SHIPPED');
+  assert.equal(flagged.manualReview, 'NO_DELIVERY_SIGNAL');
+  assert.ok(orders.opsQueue().some((row) => row.id === order.id));
+});
+
 test('max hold flags a shipped order after 45 simulated days', () => {
   const { orders, clock, timers } = setup();
   const order = payAndHold(orders);

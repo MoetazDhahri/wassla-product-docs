@@ -610,5 +610,34 @@ export const MIGRATIONS: readonly Migration[] = [
         ON reserve_holds (released_at, created_at);
     `,
   },
+  {
+    version: 19,
+    name: 'delivery_review_timer',
+    sql: `
+      DROP INDEX IF EXISTS idx_order_timers_pending;
+      DROP INDEX IF EXISTS idx_order_timers_due;
+      ALTER TABLE order_timers RENAME TO order_timers_old;
+      CREATE TABLE order_timers (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+        kind TEXT NOT NULL CHECK (kind IN (
+          'LINK_EXPIRY','PAYMENT_ABANDON','BUYER_CANCEL','AUTO_CANCEL',
+          'CONFIRM_WINDOW','DELIVERY_ASK','DELIVERY_REVIEW','MAX_HOLD'
+        )),
+        due_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','FIRED','CANCELLED','FAILED')),
+        fired_at TEXT,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO order_timers (id, order_id, kind, due_at, status, fired_at, created_at)
+        SELECT id, order_id, kind, due_at, status, fired_at, created_at
+          FROM order_timers_old;
+      DROP TABLE order_timers_old;
+      CREATE UNIQUE INDEX idx_order_timers_pending
+        ON order_timers (order_id, kind) WHERE status = 'PENDING';
+      CREATE INDEX idx_order_timers_due
+        ON order_timers (due_at) WHERE status = 'PENDING';
+    `,
+  },
 ];
 

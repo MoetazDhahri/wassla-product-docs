@@ -10,6 +10,7 @@ export type TimerKind =
   | 'AUTO_CANCEL'
   | 'CONFIRM_WINDOW'
   | 'DELIVERY_ASK'
+  | 'DELIVERY_REVIEW'
   | 'MAX_HOLD';
 
 export interface TimerRow {
@@ -146,6 +147,14 @@ export class TimerService {
         break;
       case 'DELIVERY_ASK':
         this.orders.emitReminder(orderId, 'delivery_signal_missing', now);
+        this.store.schedule(
+          orderId,
+          'DELIVERY_REVIEW',
+          new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000),
+        );
+        break;
+      case 'DELIVERY_REVIEW':
+        this.orders.markNoDeliverySignal(orderId, now);
         break;
       case 'MAX_HOLD':
         this.orders.markMaxHold(orderId, now);

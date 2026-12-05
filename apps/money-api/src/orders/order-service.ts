@@ -658,6 +658,7 @@ export class OrderService {
       });
       this.timers.cancel(orderId, 'BUYER_CANCEL');
       this.timers.cancel(orderId, 'AUTO_CANCEL');
+      this.timers.cancel(orderId, 'DELIVERY_REVIEW');
       this.timers.schedule(
         orderId,
         'DELIVERY_ASK',
@@ -709,6 +710,7 @@ export class OrderService {
         deliveredAt: now.toISOString(),
       });
       this.timers.cancel(orderId, 'DELIVERY_ASK');
+      this.timers.cancel(orderId, 'DELIVERY_REVIEW');
       this.timers.schedule(
         orderId,
         'CONFIRM_WINDOW',
@@ -773,6 +775,8 @@ export class OrderService {
 
       this.updateOrder(order, transition, changes);
       this.timers.cancel(orderId, 'CONFIRM_WINDOW');
+      this.timers.cancel(orderId, 'DELIVERY_ASK');
+      this.timers.cancel(orderId, 'DELIVERY_REVIEW');
       return this.requireOrder(orderId);
     });
 
@@ -1091,6 +1095,7 @@ export class OrderService {
         .run(`dsp_${randomUUID()}`, orderId, reason, now.toISOString());
       this.timers.cancel(orderId, 'CONFIRM_WINDOW');
       this.timers.cancel(orderId, 'DELIVERY_ASK');
+      this.timers.cancel(orderId, 'DELIVERY_REVIEW');
       appendRawEvent(this.db, {
         orderId,
         type: 'dispute.opened',
@@ -1468,6 +1473,33 @@ export class OrderService {
     const order = this.requireOrder(orderId);
     if (order.state !== 'DELIVERED_PENDING') return order;
     return this.confirm(orderId, 'SYSTEM', true);
+  }
+
+  markNoDeliverySignal(orderId: string, now: Date): Order {
+    const order = this.requireOrder(orderId);
+    if (order.state !== 'SHIPPED') return order;
+    return withTransaction(this.db, () => {
+      const updated = this.db
+        .prepare(
+          `UPDATE orders
+              SET manual_review = 'NO_DELIVERY_SIGNAL', version = version + 1, updated_at = ?
+            WHERE id = ? AND version = ?`,
+        )
+        .run(now.toISOString(), orderId, order.version);
+      if (updated.changes !== 1) {
+        throw new ConcurrencyConflictError(`order ${orderId}`);
+      }
+      appendRawEvent(this.db, {
+        orderId,
+        type: 'order.manual.review.required',
+        state: order.state,
+        orderVersionAfter: order.version + 1,
+        actorType: 'SYSTEM',
+        occurredAt: now,
+        reasonCode: 'no_delivery_signal',
+      });
+      return this.requireOrder(orderId);
+    });
   }
 
   markMaxHold(orderId: string, now: Date): Order {
