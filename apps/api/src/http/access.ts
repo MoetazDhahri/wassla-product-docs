@@ -35,6 +35,10 @@ export const API_ROUTE_ACCESS = {
   'crowdfunding.delivery': { kind: 'seller' },
   'crowdfunding.release': { kind: 'seller' },
   'crowdfunding.refund': { kind: 'seller' },
+  'links.create': { kind: 'seller' },
+  'links.list': { kind: 'seller' },
+  'links.get': { kind: 'seller' },
+  'links.disable': { kind: 'seller' },
 } as const satisfies Record<string, RouteAccess>;
 
 export type ApiRouteName = keyof typeof API_ROUTE_ACCESS;

@@ -204,7 +204,7 @@ export function createPaymentLink(input: CreateLinkInput): PaymentLink {
     sellerId: input.sellerId,
     slug: input.slug,
     title,
-    description,
+    ...(description === undefined ? {} : { description }),
     imageFileIds,
     goodsCategory: input.goodsCategory,
     unitPriceMinor,
@@ -214,11 +214,11 @@ export function createPaymentLink(input: CreateLinkInput): PaymentLink {
     allowedCountries: countries,
     quantityTotal,
     quantityRemaining: quantityTotal,
-    refundPolicyText,
+    ...(refundPolicyText === undefined ? {} : { refundPolicyText }),
     status: 'DRAFT',
     expiresAt: new Date(expiresAt.getTime()),
     createdVia: input.createdVia ?? 'APP',
-    agentRunId: input.agentRunId,
+    ...(input.agentRunId === undefined ? {} : { agentRunId: input.agentRunId }),
     pricingVersion: input.pricingVersion,
     createdAt: new Date(now.getTime()),
     updatedAt: new Date(now.getTime()),
@@ -304,7 +304,7 @@ export function checkLink(link: PaymentLink | undefined, options: CheckLinkOptio
 
 /** True when a buyer could pay the link right now. */
 export function isPayable(link: PaymentLink, now: Date, country?: DestinationCountry): boolean {
-  return checkLink(link, { now, country }) === 'OK';
+  return checkLink(link, { now, ...(country === undefined ? {} : { country }) }) === 'OK';
 }
 
 /**

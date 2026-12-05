@@ -5,6 +5,18 @@ import { SessionError, type SessionsService } from '@wassla/auth';
 import type { CrowdfundingService } from '../money/crowdfunding/crowdfunding-service.js';
 import type { OrderService, Order } from '../money/orders/order-service.js';
 import type { TimerService } from '../money/orders/timers.js';
+import {
+  IdempotencyConflictError,
+  LinkNotFoundError,
+  LinkStateError,
+  LinkValidationError,
+  availableQuantity,
+  type CreateLinkRequest,
+  type LinkService,
+  type LinkStatus,
+  type PaymentLink,
+  type SellerEligibility,
+} from '@wassla/links';
 import { API_ROUTE_ACCESS, type ApiRouteName, type RouteAccess } from './access.js';
 
 export interface ApiRuntimeOptions {
@@ -22,6 +34,11 @@ export interface ApiRuntimeOptions {
     orders: OrderService;
     crowdfunding: CrowdfundingService;
     timers: TimerService;
+  };
+  links?: {
+    service: LinkService;
+    /** The seller's KYC level and per-order limit (`P4-008`). */
+    eligibility: (sellerId: string) => Promise<SellerEligibility>;
   };
 }
 
@@ -82,6 +99,10 @@ export const API_ROUTE_NAMES = [
   'crowdfunding.delivery',
   'crowdfunding.release',
   'crowdfunding.refund',
+  'links.create',
+  'links.list',
+  'links.get',
+  'links.disable',
 ] as const satisfies readonly ApiRouteName[];
 
 function sendJson(response: ServerResponse, status: number, body: Record<string, unknown>): void {
@@ -112,6 +133,49 @@ function sendProblem(
 
 function route(name: ApiRouteName, handle: RouteMatch['handle']): RouteMatch {
   return { name, access: API_ROUTE_ACCESS[name], handle };
+}
+
+const ALL_SERVED_COUNTRIES = ['FR', 'IT', 'DE'] as const;
+
+/** The contract's `Link` shape, exactly (`additionalProperties: false`). */
+function linkView(link: PaymentLink, shareUrl: string): Record<string, unknown> {
+  return {
+    id: link.id,
+    slug: link.slug,
+    title: link.title,
+    amount_minor: link.unitPriceMinor,
+    currency: link.currency,
+    shipping_minor: link.shippingMinor,
+    quantity_available: availableQuantity(link),
+    status: link.status,
+    created_at: link.createdAt.toISOString(),
+    expires_at: link.expiresAt.toISOString(),
+    share_url: shareUrl,
+  };
+}
+
+/** Maps the contract body to the service request, defaulting the countries. */
+function createLinkRequest(body: Record<string, unknown>): CreateLinkRequest {
+  const description = optionalString(body, 'description');
+  const shippingMinor = optionalInteger(body, 'shipping_minor');
+  const quantityTotal = optionalInteger(body, 'quantity');
+  const receiveCurrency = optionalString(body, 'receive_currency');
+  const countries = Array.isArray(body.allowed_countries) ? body.allowed_countries : [];
+  const allowed = countries.filter(
+    (country): country is (typeof ALL_SERVED_COUNTRIES)[number] =>
+      country === 'FR' || country === 'IT' || country === 'DE',
+  );
+
+  return {
+    title: requireString(body, 'title'),
+    goodsCategory: optionalString(body, 'goods_category') ?? 'other',
+    unitPriceMinor: requireInteger(body, 'amount_minor'),
+    ...(description === undefined ? {} : { description }),
+    ...(shippingMinor === undefined ? {} : { shippingMinor }),
+    ...(quantityTotal === undefined ? {} : { quantityTotal }),
+    ...(receiveCurrency === 'TND' ? { receiveCurrency: 'TND' as const } : {}),
+    allowedCountries: allowed.length > 0 ? allowed : [...ALL_SERVED_COUNTRIES],
+  };
 }
 
 function orderView(order: Order): Record<string, unknown> {
@@ -303,6 +367,83 @@ function matchRoute(
     return route('telemetry.error', () => {
       throw new Error('telemetry probe for +21620000000 and document 12345678');
     });
+  }
+
+  const links = options.links;
+  if (links !== undefined) {
+    if (method === 'POST' && path === '/v1/links') {
+      return route('links.create', async ({ actorId, body, request }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        const header = request.headers['idempotency-key'];
+        const idempotencyKey = Array.isArray(header) ? header[0] : header;
+        if (!idempotencyKey) {
+          throw new HttpError(
+            400,
+            'idempotency_key_required',
+            'Send an Idempotency-Key header with every link creation.',
+          );
+        }
+
+        const eligibility = await links.eligibility(actorId);
+        const created = await links.service.create({
+          sellerId: actorId,
+          request: createLinkRequest(body),
+          eligibility,
+          idempotencyKey,
+        });
+
+        // A replay returns the stored link, which may already be active.
+        if (created.link.status === 'ACTIVE') {
+          return { status: 200, body: linkView(created.link, created.publicUrl) };
+        }
+
+        const active = await links.service.activate(actorId, created.link.id, eligibility);
+        return { status: 201, body: linkView(active.link, active.publicUrl) };
+      });
+    }
+
+    if (method === 'GET' && path === '/v1/links') {
+      return route('links.list', async ({ actorId, url }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        const limit = Number(url.searchParams.get('limit') ?? '25');
+        const cursor = url.searchParams.get('cursor');
+        const status = url.searchParams.get('status');
+
+        const page = await links.service.list(actorId, {
+          ...(Number.isSafeInteger(limit) ? { limit } : {}),
+          ...(cursor ? { cursor } : {}),
+          ...(status ? { status: status as LinkStatus } : {}),
+        });
+
+        return {
+          status: 200,
+          body: {
+            items: page.items.map((view) => linkView(view.link, view.publicUrl)),
+            next_cursor: page.nextCursor,
+          },
+        };
+      });
+    }
+
+    const linkPath = path.match(/^\/v1\/links\/([^/]+)$/);
+    if (method === 'GET' && linkPath?.[1] !== undefined) {
+      const linkId = decodeURIComponent(linkPath[1]);
+      return route('links.get', async ({ actorId }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        const view = await links.service.get(actorId, linkId);
+        return { status: 200, body: linkView(view.link, view.publicUrl) };
+      });
+    }
+
+    const disablePath = path.match(/^\/v1\/links\/([^/]+)\/disable$/);
+    if (method === 'POST' && disablePath?.[1] !== undefined) {
+      const linkId = decodeURIComponent(disablePath[1]);
+      return route('links.disable', async ({ actorId }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        const view = await links.service.cancel(actorId, linkId);
+        return { status: 200, body: linkView(view.link, view.publicUrl) };
+      });
+    }
   }
 
   const money = options.money;
@@ -615,6 +756,33 @@ function errorResponse(error: unknown): {
   }
   if (error instanceof SessionError) {
     return { status: error.status, code: error.code, detail: error.message };
+  }
+  if (error instanceof LinkNotFoundError) {
+    return { status: 404, code: 'not_found', detail: 'The requested resource was not found.' };
+  }
+  if (error instanceof IdempotencyConflictError) {
+    return {
+      status: 409,
+      code: 'idempotency_conflict',
+      detail: 'This idempotency key was already used with a different request.',
+    };
+  }
+  if (error instanceof LinkStateError) {
+    return {
+      status: 422,
+      code: 'link_not_creatable',
+      detail:
+        error.issues.length > 0
+          ? error.issues.map((issue) => `${issue.messageKey}: ${issue.reason}`).join('; ')
+          : error.message,
+    };
+  }
+  if (error instanceof LinkValidationError) {
+    return {
+      status: 400,
+      code: 'validation_failed',
+      detail: `${error.field}: ${error.message}`,
+    };
   }
   return {
     status: 500,

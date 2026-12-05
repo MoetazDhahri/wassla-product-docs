@@ -13,6 +13,7 @@ export const MIGRATION_MODULES = [
   'kyc',
   'risk',
   'money',
+  'links',
   'disputes',
   'documents',
   'audit',
