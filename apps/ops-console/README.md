@@ -96,3 +96,14 @@ filters, timeline ordering, ledger postings, the audited detail read and a
 The real OTP/MFA gateway, the queues (OP-03 to OP-11) and the production web
 framework are later tickets (`P2-017`, `P2-019`, `P2-030`). This package is the
 shell and its policy layer.
+
+## Disputes (`P2-024`)
+
+- `OpsDisputeService.listOpen()` shows open disputes oldest-first with the
+  five-working-day deadline and an overdue marker.
+- `getDetail()` audits `ops.dispute.viewed`; the page shows the reason, text,
+  buyer contact and the order timeline.
+- A decision requires `disputes:decide` and a reason code (`D01`–`D05`).
+  `RELEASE`, `FULL_REFUND` and `PARTIAL_REFUND` call the P1 order action inside
+  the same transaction, then write `dispute.decided`.
+- Partial refunds must be above zero and below the order total.
