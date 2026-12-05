@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AppLogger, ErrorTracker, Tracing } from '@wassla/observability';
 import { DomainError } from '@wassla/domain';
 import { SessionError, type SessionsService } from '@wassla/auth';
+import { KycError, type KycService, type SellerLimits } from '@wassla/kyc';
 import type { CrowdfundingService } from '../money/crowdfunding/crowdfunding-service.js';
 import type { OrderService, Order } from '../money/orders/order-service.js';
 import type { TimerService } from '../money/orders/timers.js';
@@ -38,6 +39,9 @@ export interface ApiRuntimeOptions {
   auth?: { sessions: SessionsService };
   profile?: {
     service: ProfileService;
+  };
+  limits?: {
+    service: Pick<KycService, 'getLimits'>;
   };
   money?: {
     orders: OrderService;
@@ -87,6 +91,7 @@ export const API_ROUTE_NAMES = [
   'telemetry.error',
   'profile.get',
   'profile.update',
+  'profile.limits',
   'orders.list',
   'orders.create',
   'orders.get',
@@ -175,6 +180,18 @@ function profileView(profile: SellerProfile): Record<string, unknown> {
     currency: profile.currency,
     kyc_level: profile.kycLevel,
     notification_preferences: profile.notificationPreferences,
+  };
+}
+
+function limitsView(limits: SellerLimits): Record<string, unknown> {
+  return {
+    level: limits.level,
+    per_order_minor: limits.perOrderMinor,
+    monthly_minor: limits.monthlyMinor,
+    used_this_month_minor: limits.usedThisMonthMinor,
+    remaining_this_month_minor: limits.remainingThisMonthMinor,
+    currency: limits.currency,
+    resets_at: limits.resetsAt.toISOString(),
   };
 }
 
@@ -483,6 +500,16 @@ function matchRoute(
         if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
         const updated = await profile.service.updateProfile(actorId, profileUpdateRequest(body));
         return { status: 200, body: profileView(updated) };
+      });
+    }
+  }
+
+  const limits = options.limits;
+  if (limits !== undefined) {
+    if (method === 'GET' && path === '/v1/limits') {
+      return route('profile.limits', async ({ actorId }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        return { status: 200, body: limitsView(await limits.service.getLimits(actorId)) };
       });
     }
   }
@@ -876,6 +903,9 @@ function errorResponse(error: unknown): {
     return { status: error.status, code: error.code, detail: error.message };
   }
   if (error instanceof ProfileError) {
+    return { status: error.status, code: error.code, detail: error.message };
+  }
+  if (error instanceof KycError) {
     return { status: error.status, code: error.code, detail: error.message };
   }
   if (error instanceof LinkNotFoundError) {

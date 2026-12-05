@@ -25,14 +25,32 @@ describe.skipIf(!hasDatabase)('KYC integration', () => {
     await pool.end();
   });
 
-  async function createSeller(): Promise<string> {
+  async function createSeller(level: 'L0' | 'L1' = 'L0'): Promise<string> {
     const id = randomUUID();
     await pool.query(
       `INSERT INTO auth.users (id, phone_e164, kyc_level)
-       VALUES ($1, $2, 'L0')`,
-      [id, phone()],
+       VALUES ($1, $2, $3)`,
+      [id, phone(), level],
     );
     return id;
+  }
+
+  async function createOrder(
+    sellerId: string,
+    totalMinor: number,
+    state: 'RELEASED' | 'CANCELLED',
+    createdAt: Date,
+  ): Promise<void> {
+    const id = randomUUID();
+    await pool.query(
+      `INSERT INTO money.orders
+         (id, public_ref, seller_id, state, version, item_title, unit_price_minor,
+          quantity, shipping_minor, total_minor, currency, refunded_minor,
+          manual_review, risk_verdict, risk_reasons, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, 1, 'Limit usage fixture', $5, 1, 0, $5, 'EUR', 0,
+               'NONE', 'ALLOW', '[]'::jsonb, $6, $6)`,
+      [id, `it-${id}`, sellerId, state, totalMinor, createdAt],
+    );
   }
 
   async function createDocument(
@@ -131,5 +149,24 @@ describe.skipIf(!hasDatabase)('KYC integration', () => {
         decision: 'APPROVED',
       }),
     ).rejects.toMatchObject({ code: 'document_not_ready' });
+  });
+
+  it('reports usage for the Africa/Tunis month and excludes cancelled orders', async () => {
+    const sellerId = await createSeller('L1');
+    await createOrder(sellerId, 8_000, 'RELEASED', new Date('2026-12-15T10:00:00Z'));
+    await createOrder(sellerId, 5_000, 'CANCELLED', new Date('2026-12-16T10:00:00Z'));
+    await createOrder(sellerId, 1_000, 'RELEASED', new Date('2026-11-15T10:00:00Z'));
+
+    const limits = await service.getLimits(sellerId, new Date('2026-12-20T12:00:00Z'));
+
+    expect(limits).toMatchObject({
+      level: 'L1',
+      perOrderMinor: 30_000,
+      monthlyMinor: 100_000,
+      usedThisMonthMinor: 8_000,
+      remainingThisMonthMinor: 92_000,
+      currency: 'EUR',
+    });
+    expect(limits.resetsAt.toISOString()).toBe('2026-12-31T23:00:00.000Z');
   });
 });

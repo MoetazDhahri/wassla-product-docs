@@ -74,6 +74,27 @@ describe('KycService', () => {
     });
   });
 
+  it('reports the level limits and usage in the Africa/Tunis month', async () => {
+    const database = new ScriptedDatabase();
+    database.push([{ kyc_level: 'L1' }]);
+    database.push([{ used_this_month_minor: '8000' }]);
+    const service = new KycService(database);
+
+    const limits = await service.getLimits('seller-1', new Date('2026-12-15T12:00:00Z'));
+
+    expect(limits).toMatchObject({
+      level: 'L1',
+      perOrderMinor: 30_000,
+      monthlyMinor: 100_000,
+      usedThisMonthMinor: 8_000,
+      remainingThisMonthMinor: 92_000,
+      currency: 'EUR',
+    });
+    expect(limits.resetsAt.toISOString()).toBe('2026-12-31T23:00:00.000Z');
+    expect(database.calls[1]?.values?.[1]).toBe('2026-11-30T23:00:00.000Z');
+    expect(database.calls[1]?.values?.[2]).toBe('2026-12-31T23:00:00.000Z');
+  });
+
   it('requires a reason when rejecting a document', async () => {
     const service = new KycService(new ScriptedDatabase());
     await expect(

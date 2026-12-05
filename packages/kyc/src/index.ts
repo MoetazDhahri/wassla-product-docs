@@ -16,6 +16,7 @@ export {
   type KycStatus,
   type ReviewDocumentInput,
   type ReviewStatus,
+  type SellerLimits,
   type SubmitCaseResult,
 } from './kyc.js';
 export { amountInEurMinor, checkLimits } from './limits.js';

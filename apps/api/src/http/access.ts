@@ -14,6 +14,7 @@ export const API_ROUTE_ACCESS = {
   'telemetry.error': { kind: 'public' },
   'profile.get': { kind: 'seller' },
   'profile.update': { kind: 'seller' },
+  'profile.limits': { kind: 'seller' },
   'orders.list': { kind: 'seller' },
   'orders.create': { kind: 'seller' },
   'orders.get': { kind: 'seller' },
