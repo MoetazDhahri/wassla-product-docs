@@ -12,6 +12,8 @@ export const API_ROUTE_ACCESS = {
   'meta.health': { kind: 'public' },
   'meta.environment': { kind: 'public' },
   'telemetry.error': { kind: 'public' },
+  'profile.get': { kind: 'seller' },
+  'profile.update': { kind: 'seller' },
   'orders.list': { kind: 'seller' },
   'orders.create': { kind: 'seller' },
   'orders.get': { kind: 'seller' },

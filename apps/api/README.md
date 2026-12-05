@@ -18,6 +18,8 @@ The server exposes:
 |---|---|---|
 | GET | `/v1/meta/health` | Liveness and version |
 | GET | `/v1/meta/environment` | Environment, simulation flag and clock mode |
+| GET | `/v1/me` | Signed-in seller profile and notification settings |
+| PATCH | `/v1/me` | Update the seller profile with the KYC name-change guard |
 
 Every response carries `X-Trace-Id` and `X-Environment`. The same trace id is in
 the JSON log line, the error report and the error response.
@@ -26,8 +28,9 @@ the JSON log line, the error report and the error response.
 
 `src/http/access.ts` is the route access manifest. The server route names are
 typed from it, and the unit test fails if a route is missing an access rule.
-Current routes are public meta/telemetry probes; seller and staff routes added
-later must add an entry and use `@wassla/auth` permission/ownership guards.
+Public routes cover meta and telemetry. Seller routes use the `@wassla/auth`
+session token and ownership guard; staff routes must also name a permission from
+the access matrix.
 
 ## Telemetry
 
