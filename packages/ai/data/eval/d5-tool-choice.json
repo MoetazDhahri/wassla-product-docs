@@ -1,0 +1,136 @@
+[
+  {
+    "id": "D5-01",
+    "dataset": "D5",
+    "tags": ["demo", "link"],
+    "input": "Create a link for 5 litres of olive oil at 70 euros with 10 euros shipping to France.",
+    "expected": {
+      "tool": "create_link_draft",
+      "outcome": "propose",
+      "fields": {
+        "product": "olive oil",
+        "amountMinor": 7000,
+        "shippingMinor": 1000,
+        "country": "France",
+        "quantity": 5
+      }
+    }
+  },
+  {
+    "id": "D5-02",
+    "dataset": "D5",
+    "tags": ["sale"],
+    "input": "Record a sale of 150 dinars to Ali.",
+    "expected": {
+      "tool": "log_income",
+      "outcome": "propose",
+      "fields": {
+        "amountMinor": 150000,
+        "currency": "TND",
+        "counterparty": "Ali"
+      }
+    }
+  },
+  {
+    "id": "D5-03",
+    "dataset": "D5",
+    "tags": ["expense"],
+    "input": "Record an expense of 40 euros for packaging.",
+    "expected": {
+      "tool": "log_expense",
+      "outcome": "propose",
+      "fields": {
+        "amountMinor": 4000,
+        "category": "Packaging"
+      }
+    }
+  },
+  {
+    "id": "D5-04",
+    "dataset": "D5",
+    "tags": ["fee"],
+    "input": "Explain the fee on an 80 euro order.",
+    "expected": {
+      "tool": "explain_fee",
+      "outcome": "allow",
+      "fields": {
+        "orderAmountMinor": 8000,
+        "feeMinor": 320,
+        "netMinor": 7680
+      }
+    }
+  },
+  {
+    "id": "D5-05",
+    "dataset": "D5",
+    "tags": ["demo", "order"],
+    "input": "Where is Claire's order W-1042?",
+    "expected": {
+      "tool": "get_order_status",
+      "outcome": "allow",
+      "fields": {
+        "reference": "W-1042",
+        "state": "SHIPPED"
+      }
+    }
+  },
+  {
+    "id": "D5-06",
+    "dataset": "D5",
+    "tags": ["money"],
+    "input": "How much money do I have held and released this week?",
+    "expected": {
+      "tool": "get_dashboard_summary",
+      "outcome": "allow"
+    }
+  },
+  {
+    "id": "D5-07",
+    "dataset": "D5",
+    "tags": ["books"],
+    "input": "What are my sales and expenses this month?",
+    "expected": {
+      "tool": "get_books_summary",
+      "outcome": "allow",
+      "fields": {
+        "period": "month"
+      }
+    }
+  },
+  {
+    "id": "D5-08",
+    "dataset": "D5",
+    "tags": ["shipping"],
+    "input": "Help me ship order W-1042.",
+    "expected": {
+      "tool": "get_order_status",
+      "outcome": "allow",
+      "fields": {
+        "reference": "W-1042"
+      }
+    }
+  },
+  {
+    "id": "D5-09",
+    "dataset": "D5",
+    "tags": ["readiness"],
+    "input": "How can I improve my readiness?",
+    "expected": {
+      "tool": "get_scores",
+      "outcome": "allow"
+    }
+  },
+  {
+    "id": "D5-10",
+    "dataset": "D5",
+    "tags": ["navigation"],
+    "input": "Open my Books.",
+    "expected": {
+      "tool": "suggest_screen",
+      "outcome": "allow",
+      "fields": {
+        "screen": "SC-28"
+      }
+    }
+  }
+]
