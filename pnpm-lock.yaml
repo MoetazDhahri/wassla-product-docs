@@ -361,6 +361,12 @@ importers:
       '@wassla/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@wassla/kyc':
+        specifier: workspace:*
+        version: link:../../packages/kyc
+      '@wassla/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@wassla/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -16,6 +16,8 @@
     "@wassla/audit": "workspace:*",
     "@wassla/auth": "workspace:*",
     "@wassla/design-tokens": "workspace:*",
+    "@wassla/kyc": "workspace:*",
+    "@wassla/storage": "workspace:*",
     "@wassla/ui": "workspace:*",
     "pg": "8.23.1"
   },

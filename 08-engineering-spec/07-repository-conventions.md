@@ -14,7 +14,7 @@ apps/
   api/            API runtime, telemetry, database and queues (P2-006, P2-007, P2-030)
   mobile/         Expo seller app slot (P3-003)
   checkout-web/   Next.js buyer checkout slot (P3-007)
-  ops-console/    Ops shell, order queue and order detail (P2-016, P2-017)
+  ops-console/    Ops shell, order queue, KYC review queue and detail (P2-016, P2-017, P2-019)
 packages/
   agents/         Agent backends (P4, already on main)
   ai/             AI runtime foundation (P4, already on main)
@@ -207,6 +207,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-016` | Ops shell: phone OTP plus TOTP second factor, 15-minute idle lock with a one-minute warning, role-filtered sidebar from the permission matrix, non-dismissible simulation banner on every page, OP-xx layout and no seller data until a case is opened; unit tests |
 | `P2-016` | Ops shell: phone OTP plus TOTP second factor, 15-minute idle lock with a one-minute warning, role-filtered sidebar from the permission matrix, non-dismissible simulation banner on every page, OP-xx layout and no seller data until a case is opened; unit tests |
 | `P2-017` | Ops order queue and detail: state/seller/amount/date filters, paginated newest-first list, full event timeline with actor and time, ledger postings, an audited detail read, and a 1,000-order query under two seconds; unit and integration tests |
+| `P2-019` | Ops KYC review: oldest-first queue with a 24-hour age timer and overdue highlight, document images through 10-minute signed links, reason codes required for approve and reject, audited document/case reads and decisions, L1 grant and seller notification; unit and integration tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -217,7 +218,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - OTP and session issuance are backend services in this slice. The `/auth/otp/*` and `/auth/token/*` HTTP routes, secure mobile storage and the OTP-to-session HTTP flow are wiring work still owned by `P2-010`/P3; the SMS/WhatsApp adapter is `P4-010` and must never log a code.
 - The access policy and route-access manifest exist, but the API currently exposes only public meta routes. Seller/staff routes added by later tickets must use `assertOwnership`/`assertPermission` and add their access rule; the manifest test is the build gate.
 - KYC and document storage are backend services in this slice. The protected seller/Ops HTTP routes and the review screen are `P2-019`; the API layer can already create uploads and issue signed links through `@wassla/kyc` and `@wassla/storage`.
-- The Ops console ships the shell and the read-only order queue and detail. The in-memory demo gateway is sandbox-only; the API OTP/MFA adapter, Ops actions (notes, flags, refunds) and the production web framework arrive with `P2-019`, `P2-025` and `P2-030`.
+- The Ops console ships the shell, the read-only order queue/detail and the KYC review path. The in-memory demo gateway is sandbox-only; the API OTP/MFA adapter, Ops actions (notes, flags, refunds), the HTTP route adapter and the production web framework arrive with `P2-025`, `P2-030` and later Ops tickets. KYC notification delivery stays with the notifications module (`P4-010`).
 - `checkLimits` v0 covers the catalog table for all levels and both currencies at the planning rate; live partner FX, per-entry-point usage aggregation and the full rules engine are `P2-022`, `P2-033` and `P2-034`. The internal OpenAPI operations are documented but not yet mounted in the API runtime.
 - The seller profile service exists; the protected `GET/PATCH /v1/me` and `GET /v1/limits` HTTP wiring is still owned by the protected API layer. The mobile settings screen already consumes the OpenAPI shapes.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.

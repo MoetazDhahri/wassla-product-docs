@@ -76,6 +76,21 @@ filters, timeline ordering, ledger postings, the audited detail read and a
   actor, the transition and the reason code when present.
 
 
+## KYC review (`P2-019`)
+
+- `OpsKycService` lists open cases oldest-first with the age timer; `overdue`
+  is true at 24 hours (`BR-KYC-01`) and the row/header is highlighted.
+- Document images are only rendered from `@wassla/storage` signed links; a
+  quarantined document shows a "not available" message instead. Every link is
+  a 10-minute URL and every view writes an audit entry.
+- `reviewDocument()` requires an approval (`A01`–`A03`) or rejection (`R01`–`R10`)
+  reason code; both are audited with the code.
+- `approveCase()` grants L1 only when all four required documents are approved,
+  writes `kyc.case.approved` and `ops.kyc.case.approved`, and calls the
+  `SellerNotifier` port (`kyc.approved.seller`).
+- `handleKycReviewAction()` is the server action used by the HTML forms and
+  returns a safe success/error message.
+
 ## Not in this slice
 
 The real OTP/MFA gateway, the queues (OP-03 to OP-11) and the production web

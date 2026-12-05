@@ -44,6 +44,15 @@ const STYLES = `
   button { margin-top:16px; padding:10px 16px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:650; cursor:pointer; }
   .error { margin-top:14px; padding:10px 12px; border-radius:8px; background:#fbe9e9; color:var(--danger); }
   .warning { margin-top:14px; padding:10px 12px; border-radius:8px; background:#fff3cd; color:#5a4500; }
+  tr.overdue { background:#fbe9e9; }
+  .card.overdue { border-color:#d58b8b; }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin:16px 0; background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .filters label { margin:0; font-size:13px; }
+  .filters input, .filters select { width:auto; min-width:120px; }
+  table { border-collapse:collapse; width:100%; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  th, td { text-align:start; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .timeline { list-style:none; padding:0; }
+  .timeline li { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
   .chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   .chip { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:13px; color:var(--muted); }
   .step { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }

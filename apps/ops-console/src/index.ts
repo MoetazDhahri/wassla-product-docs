@@ -85,3 +85,41 @@ export {
   renderOrderFilters,
   renderOrderQueuePage,
 } from './orders/render.js';
+export {
+  KYC_APPROVAL_REASONS,
+  KYC_REASON_LABELS,
+  KYC_REJECTION_REASONS,
+  KYC_SLA_MS,
+  KycReviewError,
+  isApprovalReason,
+  isReasonForDecision,
+  reasonCodesFor,
+  type KycApprovalReason,
+  type KycCaseDetail,
+  type KycCaseStatus,
+  type KycDecision,
+  type KycDocumentView,
+  type KycQueueItem,
+  type KycReasonCode,
+  type KycRejectionReason,
+} from './kyc/types.js';
+export {
+  MemorySellerNotifier,
+  type SellerNotification,
+  type SellerNotifier,
+} from './kyc/notifier.js';
+export {
+  ageMsAt,
+  canApproveL1,
+  isOverdue,
+  missingRequiredDocuments,
+  remainingSlaMs,
+  sortKycQueue,
+} from './kyc/queue.js';
+export { OpsKycService, type OpsKycQueryable, type OpsKycServiceOptions } from './kyc/service.js';
+export {
+  formatAge,
+  handleKycReviewAction,
+  renderKycCasePage,
+  renderKycQueuePage,
+} from './kyc/render.js';
