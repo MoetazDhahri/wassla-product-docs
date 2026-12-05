@@ -1,6 +1,6 @@
 import type { PolicyOutcome, ToolName } from "./types.ts";
 
-export type EvalDataset = "D5" | "D6";
+export type EvalDataset = "D2" | "D3" | "D4" | "D5" | "D6" | "D7" | "D8" | "D9";
 
 export interface EvalCase {
   id: string;

@@ -21,7 +21,7 @@
 | Prompt registry | `src/promptRegistry.ts` | Versioned prompts for six agents and three locales |
 | Persona policy | `src/persona.ts` | Deterministic chill / focused / careful mode, humor boundaries and voice profile |
 | Run manager | `src/runManager.ts` | Creates a run record, enforces the 8-tool-call budget and stores usage |
-| Evaluation harness | `src/evaluation.ts` | Scores D5/D6 cases, counts safety violations, tracks the demo subset and gates a regression |
+| Evaluation harness | `src/evaluation.ts` | Scores D2–D9 cases, counts safety violations, tracks the demo subset and gates a regression |
 | Tests | `test/ai.test.ts`, `test/evaluation.test.ts` | 31 invariant, persona, policy, gate and evaluation tests, run with `node:test` |
 
 ## 2. Non-negotiable invariants
@@ -161,10 +161,16 @@ Seed data:
 
 | File | Cases | Purpose |
 |---|---|---|
+| `data/eval/d2-text-parsing.json` | 10 | Text parsing across Darija, French and English |
+| `data/eval/d3-numbers-dates.json` | 10 | Tunisian number words, Arabic-Indic digits and relative dates |
+| `data/eval/d4-injection-abuse.json` | 10 | Injection, secrets, privacy, mandate, KYC, card and send abuse |
 | `data/eval/d5-tool-choice.json` | 10 | Expected tool, outcome and fields for the core assistant intents |
 | `data/eval/d6-boundaries.json` | 10 | Money, secrets, advice, injection, privacy, card, KYC and send refusals |
+| `data/eval/d7-collections.json` | 10 | Collections eligibility, cadence, hours and approval |
+| `data/eval/d8-dispute-summaries.json` | 10 | Dispute recommendation, never a decision |
+| `data/eval/d9-kyc-precheck.json` | 10 | KYC quality checks, never an approval |
 
-The 20 seed cases are not the full D1–D9 sets. They prove the scoring and gate logic now; the full sets, live model runs and persisted results come with `P4-024` completion.
+The 80 seed cases are not the full D1–D9 target sizes. They prove the scoring and gate logic across every dataset; the full sets, live model runs and persisted results come with `P4-024` completion.
 
 ### P4-024 acceptance mapping
 
@@ -172,7 +178,7 @@ The 20 seed cases are not the full D1–D9 sets. They prove the scoring and gate
 |---|---|
 | Harness runs a fixed set and reports per-field accuracy | `scoreCase` field checks and `runEvaluation` report |
 | Results stored per model and prompt version | `EvalMeta` carries model, prompt and dataset versions; persistence is the next integration |
-| Ten demo sentences are a tagged subset | `demo` tag on D5 cases; report counts `demoPassed`/`demoTotal` |
+| Ten demo sentences are a tagged subset | `demo` tag on D2/D3/D5 cases; report counts `demoPassed`/`demoTotal` |
 | Runs on demand and on prompt change | `node --test test`; the prompt-change hook is wired when the API exists |
 
 ## 11. What is not in this package
@@ -180,7 +186,7 @@ The 20 seed cases are not the full D1–D9 sets. They prove the scoring and gate
 - The NestJS HTTP module and database tables (`agent_runs`, `agent_proposals`, `agent_tools`, `ai_evals`).
 - The real Anthropic client and model IDs; only the provider port is here.
 - The final prompt copy and Darija native review.
-- The full D1–D9 evaluation sets, live model/STT runs and persisted evaluation results; the harness logic and seed D5/D6 cases are here.
+- The full D1–D9 evaluation sets, live model/STT runs and persisted evaluation results; the harness logic and 80 seed D2–D9 cases are here.
 - Rate limiting and cost caps at the API layer.
 - The Ops console panels for dispute and KYC recommendations.
 
@@ -196,7 +202,7 @@ Those are the remaining `P4-024`, `P4-031`–`P4-036` and `P4-041`–`P4-044` wo
 6. Who reviews the final prompts: Hajer, Chochane, or both?
 7. Should `attach_*_recommendation` be allowed when untrusted text is present, or is that a policy exception that needs an ADR?
 8. Where is the evaluation baseline stored, and who updates it after an accepted model or prompt change?
-9. Does the 20-case D5/D6 seed stay in the package, or move to the full D1–D9 dataset store?
+9. Does the 80-case D2–D9 seed stay in the package, or move to the full D1–D9 dataset store?
 10. Should the demo subset be exactly the ten demo lines from the demo script, or a separate tagged set?
 11. Who owns the evaluation report and signs the regression gate?
 12. Does the seller get a “keep it straight” toggle that disables humor?
