@@ -3,6 +3,7 @@ import { createAppServer } from './http/server.js';
 import { CardService } from './cards/card-service.js';
 import { LedgerRepository } from './ledger/ledger-repository.js';
 import { ReconciliationService } from './ledger/reconciliation-service.js';
+import { MetricsService } from './metrics/metrics-service.js';
 import { OrderService } from './orders/order-service.js';
 import { TimerService, TimerStore } from './orders/timers.js';
 import { PassportService } from './passport/passport-service.js';
@@ -25,6 +26,7 @@ const db = openDatabase(databasePath);
 const clock = new Clock(clockMode);
 const ledger = new LedgerRepository(db);
 const reconciliation = new ReconciliationService(db, ledger, clock);
+const metrics = new MetricsService(db, ledger, reconciliation, clock);
 const adapter = new SandboxPartnerAdapter();
 const timerStore = new TimerStore(db);
 const stepUp = new StepUpService(db, clock);
@@ -52,6 +54,7 @@ const server = createAppServer({
   orders,
   ledger,
   reconciliation,
+  metrics,
   timers,
   wallet,
   cards,

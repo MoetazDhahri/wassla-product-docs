@@ -8,6 +8,7 @@ import { DomainError, ValidationError } from '@wassla/domain';
 import type { CardService } from '../cards/card-service.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import type { ReconciliationService } from '../ledger/reconciliation-service.js';
+import type { MetricsService } from '../metrics/metrics-service.js';
 import type { OrderService } from '../orders/order-service.js';
 import type { TimerService } from '../orders/timers.js';
 import type { PassportService } from '../passport/passport-service.js';
@@ -24,6 +25,7 @@ export interface AppContext {
   readonly orders: OrderService;
   readonly ledger: LedgerRepository;
   readonly reconciliation: ReconciliationService;
+  readonly metrics: MetricsService;
   readonly timers: TimerService;
   readonly wallet: WalletService;
   readonly cards: CardService;
@@ -683,6 +685,11 @@ async function handle(
 
   if (method === 'GET' && path === '/v1/ledger/integrity') {
     sendJson(response, 200, { data: context.ledger.integrityCheck() });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/metrics') {
+    sendJson(response, 200, { data: context.metrics.snapshot() });
     return;
   }
 

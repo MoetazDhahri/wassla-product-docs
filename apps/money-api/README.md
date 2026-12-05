@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 120 tests across the domain and the service
+npm test          # 123 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -93,6 +93,7 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/sandbox/sellers/:id/passports` | S-13 demo control |
 | GET | `/v1/sellers/:id/payouts` | P1-028 / P1-039 |
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
+| GET | `/v1/metrics` | P1-059 |
 | GET | `/v1/ops/orders` | P1-024 |
 | POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
 | POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` · `/v1/sandbox/fee-sweep` · `/v1/sandbox/dormant-scan` | P1-004, P1-013, P1-036, P1-044, P1-049 |
@@ -164,6 +165,10 @@ stable machine code from `packages/domain`.
     PDF/QR rendering and the BHS/FRS scores are separate: scores belong to P4,
     and Chromium PDF rendering is not wired. The sandbox `force` route can
     generate a sample before 8 weeks / 30 transactions.
+13. **Metrics are JSON counts.** `/v1/metrics` exposes stuck orders, overdue
+    payments, timer lag, outbox lag, reconciliation status, open chargebacks and
+    requested payouts. P2's dashboard/alerts consume it; no seller or buyer data
+    is included.
 
 ## Contract
 
@@ -191,9 +196,9 @@ the staged order.
 ## Ticket coverage
 
 `P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-049`,
-`P1-050`–`P1-055`, `P1-060`, `S-13`. Every P1 Must and Should ticket, the C-01
-card core and the Passport backend are represented. Not built: `P1-058` /
-`P1-059`, `P1-061`–`P1-064`, `S-21`, `C-04`, `C-13`, `C-15`.
+`P1-050`–`P1-055`, `P1-059`, `P1-060`, `S-13`. Every P1 Must and Should ticket,
+the C-01 card core, the Passport backend and the metrics backend are represented.
+Not built: `P1-058`, `P1-061`–`P1-064`, `S-21`, `C-04`, `C-13`, `C-15`.
 
 ## Suggested next branches
 

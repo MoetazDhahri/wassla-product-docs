@@ -75,6 +75,7 @@ const EXPECTED_PATHS = [
   '/v1/sandbox/reconciliation/mismatch',
   '/v1/sandbox/partner-outcomes',
   '/v1/ledger/coverage',
+  '/v1/metrics',
   '/v1/ops/orders',
   '/v1/ops/orders/{orderId}/clear-risk',
   '/v1/sellers/{sellerId}/cards',

@@ -5,6 +5,7 @@ import { openDatabase } from '../db/database.js';
 import { CardService } from '../cards/card-service.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
 import { ReconciliationService } from '../ledger/reconciliation-service.js';
+import { MetricsService } from '../metrics/metrics-service.js';
 import { OrderService } from '../orders/order-service.js';
 import { TimerService, TimerStore } from '../orders/timers.js';
 import { PassportService } from '../passport/passport-service.js';
@@ -37,6 +38,7 @@ async function startApi(
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00.000Z'));
   const ledger = new LedgerRepository(db);
   const reconciliation = new ReconciliationService(db, ledger, clock);
+  const metrics = new MetricsService(db, ledger, reconciliation, clock);
   const adapter = new SandboxPartnerAdapter();
   const store = new TimerStore(db);
   const stepUp = new StepUpService(db, clock);
@@ -58,6 +60,7 @@ async function startApi(
     orders,
     ledger,
     reconciliation,
+    metrics,
     timers,
     wallet,
     cards,

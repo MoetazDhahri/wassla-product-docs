@@ -1165,6 +1165,14 @@
         "responses": { "200": { "description": "Balanced postings, complete lines and non-negative accounts" } }
       }
     },
+    "/v1/metrics": {
+      "get": {
+        "operationId": "moneyMetrics",
+        "tags": ["Ops"],
+        "summary": "P1-059 counts for stuck orders, timers, outbox and reconciliation",
+        "responses": { "200": { "description": "Money metrics; counts only, no PII" } }
+      }
+    },
     "/v1/ledger/coverage": {
       "get": {
         "operationId": "ledgerCoverage",
