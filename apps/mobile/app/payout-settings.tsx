@@ -1,11 +1,12 @@
+import { useRouter } from 'expo-router';
 import { AuthGate } from '../src/auth/AuthGate';
 import { PayoutSettingsScreen } from '../src/features/wallet/PayoutSettingsScreen';
 
 export default function PayoutSettings() {
-  // "Change bank account" opens the bank account screen (SC-08); the orchestrator wires `onChangeBank`.
+  const router = useRouter();
   return (
     <AuthGate>
-      <PayoutSettingsScreen onChangeBank={() => undefined} />
+      <PayoutSettingsScreen onChangeBank={() => router.push('/verification/bank')} />
     </AuthGate>
   );
 }

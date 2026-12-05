@@ -11,6 +11,7 @@ export default function Index() {
         onCreate={() => router.push('/links/new')}
         onSeeAll={() => router.push('/transactions')}
         onNavigate={(section) => router.replace(sectionPath(section))}
+        onOpen={(path) => router.push(path)}
       />
     </AuthGate>
   );

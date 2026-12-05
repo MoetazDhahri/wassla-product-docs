@@ -12,6 +12,8 @@ export default function Wallet() {
         onSeeAll={() => router.push('/transactions')}
         onOpenReceipt={(id) => router.push({ pathname: '/receipts/[id]', params: { id } })}
         onOpenPayoutSettings={() => router.push('/payout-settings')}
+        onOpenCard={() => router.push('/cards')}
+        onVerify={() => router.push('/verification')}
       />
     </AuthGate>
   );

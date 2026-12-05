@@ -10,7 +10,7 @@ export default function Withdraw() {
         onDone={(id) =>
           router.replace({ pathname: '/receipts/[id]', params: { id, kind: 'payout' } })
         }
-        onAddBank={() => router.push('/payout-settings')}
+        onAddBank={() => router.push('/verification/bank')}
       />
     </AuthGate>
   );

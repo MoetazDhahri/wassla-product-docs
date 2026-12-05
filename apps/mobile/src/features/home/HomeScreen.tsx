@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from '../money/money-api';
 import { orderStateLook } from '../orders/look';
+import { HomeTools } from './HomeTools';
 import { TransactionRow } from '../transactions/TransactionRow';
 
 const RECENT_COUNT = 5;
@@ -22,10 +23,13 @@ export function HomeScreen({
   onCreate,
   onSeeAll,
   onNavigate,
+  onOpen,
 }: {
   onCreate: () => void;
   onSeeAll: () => void;
   onNavigate?: (section: Section) => void;
+  /** Opens a shortcut (wallet, assistant, books and the other tools). Hidden when absent. */
+  onOpen?: (path: string) => void;
 }) {
   const client = useApi();
   const { t, lang } = useI18n();
@@ -68,6 +72,8 @@ export function HomeScreen({
       {dashboard.state.kind === 'ready' ? <Money dashboard={dashboard.state.value} /> : null}
 
       <Button label={t('home.action.newLink')} onPress={onCreate} testID="home-new-link" />
+
+      {onOpen ? <HomeTools onOpen={onOpen} /> : null}
 
       <Text variant="heading">{t('home.recent.title')}</Text>
       {recent.state.kind === 'loading' ? (
