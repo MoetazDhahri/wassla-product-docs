@@ -1,11 +1,16 @@
 import { tokens } from '@wassla/design-tokens';
 
-/**
- * UI package placeholder. Owner: P3 Experience.
- *
- * P3-002 adds the first components. The package is wired to the design tokens
- * now so a component cannot introduce a second source of colour or spacing.
- */
 export const UI_PACKAGE = '@wassla/ui' as const;
 
 export const designTokenVersion = tokens.meta.version;
+
+export { LocaleProvider, useLang } from './locale.js';
+export { Text } from './Text.js';
+export type { TextProps, TextTone } from './Text.js';
+export { Button } from './Button.js';
+export type { ButtonProps, ButtonVariant } from './Button.js';
+export { TextField } from './TextField.js';
+export type { TextFieldProps } from './TextField.js';
+export { Screen } from './Screen.js';
+export { color, space, radius, size, isRtl, fontFamily, textMetrics } from './theme.js';
+export type { Lang, TextVariant } from './theme.js';
