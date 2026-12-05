@@ -1,0 +1,101 @@
+sentence_id,block,intent,scenario_prompt_en,expected_intent,expected_amount_eur,expected_quantity,expected_unit,expected_product,expected_shipping_eur,expected_country,expected_category,expected_reference,expected_date_phrase,speaker_id,region,gender,age_band,condition,gold_transcript_ar,annotator_1,annotator_2,adjudication,status
+S01,sale,record_sale,Sell 1 piece of soap for 20 euros paid in cash today,record_sale,20,1,piece,soap,,,,,today,SPK-01,,,,,,,,,planned
+S02,sale,record_sale,Sell 2 kg of dates for 35 euros paid by transfer yesterday,record_sale,35,2,kg,dates,,,,,yesterday,SPK-02,,,,,,,,,planned
+S03,sale,record_sale,Sell 5 litres of olive oil for 50 euros paid in cash today,record_sale,50,5,litre,olive oil,,,,,today,SPK-03,,,,,,,,,planned
+S04,sale,record_sale,Sell 1 rug for 65 euros paid in cash last week,record_sale,65,1,piece,rug,,,,,last week,SPK-04,,,,,,,,,planned
+S05,sale,record_sale,Sell 5 litres of olive oil for 80 euros paid in cash today,record_sale,80,5,litre,olive oil,,,,,today,SPK-05,,,,,,,,,planned
+S06,sale,record_sale,Sell 3 boxes of honey for 95 euros paid by transfer this morning,record_sale,95,3,box,honey,,,,,this morning,SPK-06,,,,,,,,,planned
+S07,sale,record_sale,Sell 10 pieces of pottery for 120 euros paid in cash yesterday,record_sale,120,10,piece,pottery,,,,,yesterday,SPK-07,,,,,,,,,planned
+S08,sale,record_sale,Sell 4 kg of couscous for 150 euros paid by transfer last week,record_sale,150,4,kg,couscous,,,,,last week,SPK-08,,,,,,,,,planned
+S09,sale,record_sale,Sell 6 pieces of soap for 180 euros paid in cash today,record_sale,180,6,piece,soap,,,,,today,SPK-09,,,,,,,,,planned
+S10,sale,record_sale,Sell 2 rugs for 220 euros paid in cash last month,record_sale,220,2,piece,rug,,,,,last month,SPK-10,,,,,,,,,planned
+S11,sale,record_sale,Sell 10 kg of dates for 250 euros paid by transfer yesterday,record_sale,250,10,kg,dates,,,,,yesterday,SPK-11,,,,,,,,,planned
+S12,sale,record_sale,Sell 12 litres of olive oil for 300 euros paid in cash today,record_sale,300,12,litre,olive oil,,,,,today,SPK-12,,,,,,,,,planned
+S13,sale,record_sale,Sell 7 boxes of harissa for 350 euros paid by transfer last week,record_sale,350,7,box,harissa,,,,,last week,SPK-13,,,,,,,,,planned
+S14,sale,record_sale,Sell 20 pieces of pottery for 400 euros paid in cash today,record_sale,400,20,piece,pottery,,,,,today,SPK-14,,,,,,,,,planned
+S15,sale,record_sale,Sell 15 kg of honey for 450 euros paid by transfer yesterday,record_sale,450,15,kg,honey,,,,,yesterday,SPK-15,,,,,,,,,planned
+S16,sale,record_sale,Sell 25 litres of olive oil for 500 euros paid in cash last month,record_sale,500,25,litre,olive oil,,,,,last month,SPK-16,,,,,,,,,planned
+S17,sale,record_sale,Sell 3 kg of dates for 70 euros paid by transfer this morning,record_sale,70,3,kg,dates,,,,,this morning,SPK-17,,,,,,,,,planned
+S18,sale,record_sale,Sell 2 rugs for 90 euros paid in cash today,record_sale,90,2,piece,rug,,,,,today,SPK-18,,,,,,,,,planned
+S19,sale,record_sale,Sell 4 boxes of harissa for 110 euros paid by transfer yesterday,record_sale,110,4,box,harissa,,,,,yesterday,SPK-19,,,,,,,,,planned
+S20,sale,record_sale,Sell 5 pieces of pottery for 130 euros paid in cash last week,record_sale,130,5,piece,pottery,,,,,last week,SPK-20,,,,,,,,,planned
+S21,sale,record_sale,Sell 8 litres of olive oil for 160 euros paid in cash today,record_sale,160,8,litre,olive oil,,,,,today,SPK-01,,,,,,,,,planned
+S22,sale,record_sale,Sell 10 kg of couscous for 200 euros paid by transfer yesterday,record_sale,200,10,kg,couscous,,,,,yesterday,SPK-02,,,,,,,,,planned
+S23,sale,record_sale,Sell 6 pieces of soap for 240 euros paid in cash last week,record_sale,240,6,piece,soap,,,,,last week,SPK-03,,,,,,,,,planned
+S24,sale,record_sale,Sell 12 boxes of honey for 280 euros paid by transfer today,record_sale,280,12,box,honey,,,,,today,SPK-04,,,,,,,,,planned
+S25,sale,record_sale,Sell 2 rugs for 320 euros paid in cash this morning,record_sale,320,2,piece,rug,,,,,this morning,SPK-05,,,,,,,,,planned
+S26,sale,record_sale,Sell 20 kg of dates for 380 euros paid by transfer yesterday,record_sale,380,20,kg,dates,,,,,yesterday,SPK-06,,,,,,,,,planned
+S27,sale,record_sale,Sell 14 litres of olive oil for 420 euros paid in cash last week,record_sale,420,14,litre,olive oil,,,,,last week,SPK-07,,,,,,,,,planned
+S28,sale,record_sale,Sell 30 pieces of pottery for 480 euros paid in cash today,record_sale,480,30,piece,pottery,,,,,today,SPK-08,,,,,,,,,planned
+S29,sale,record_sale,Sell 1 box of harissa for 55 euros paid by transfer yesterday,record_sale,55,1,box,harissa,,,,,yesterday,SPK-09,,,,,,,,,planned
+S30,sale,record_sale,Sell 3 kg of honey for 75 euros paid in cash last month,record_sale,75,3,kg,honey,,,,,last month,SPK-10,,,,,,,,,planned
+S31,sale,record_sale,Sell 5 litres of olive oil for 85 euros paid in cash today,record_sale,85,5,litre,olive oil,,,,,today,SPK-11,,,,,,,,,planned
+S32,sale,record_sale,Sell 2 rugs for 100 euros paid by transfer yesterday,record_sale,100,2,piece,rug,,,,,yesterday,SPK-12,,,,,,,,,planned
+S33,sale,record_sale,Sell 4 boxes of harissa for 125 euros paid in cash last week,record_sale,125,4,box,harissa,,,,,last week,SPK-13,,,,,,,,,planned
+S34,sale,record_sale,Sell 7 kg of dates for 175 euros paid by transfer today,record_sale,175,7,kg,dates,,,,,today,SPK-14,,,,,,,,,planned
+S35,sale,record_sale,Sell 9 pieces of pottery for 225 euros paid in cash yesterday,record_sale,225,9,piece,pottery,,,,,yesterday,SPK-15,,,,,,,,,planned
+S36,sale,record_sale,Sell 11 litres of olive oil for 275 euros paid by transfer last week,record_sale,275,11,litre,olive oil,,,,,last week,SPK-16,,,,,,,,,planned
+S37,sale,record_sale,Sell 13 kg of couscous for 325 euros paid in cash today,record_sale,325,13,kg,couscous,,,,,today,SPK-17,,,,,,,,,planned
+S38,sale,record_sale,Sell 15 boxes of honey for 375 euros paid by transfer yesterday,record_sale,375,15,box,honey,,,,,yesterday,SPK-18,,,,,,,,,planned
+S39,sale,record_sale,Sell 17 pieces of soap for 425 euros paid in cash last month,record_sale,425,17,piece,soap,,,,,last month,SPK-19,,,,,,,,,planned
+S40,sale,record_sale,Sell 19 litres of olive oil for 475 euros paid in cash today,record_sale,475,19,litre,olive oil,,,,,today,SPK-20,,,,,,,,,planned
+E01,expense,record_expense,Record an expense of 12 euros for packaging today,record_expense,12,,,packaging,,,Packaging,,today,SPK-01,,,,,,,,,planned
+E02,expense,record_expense,Record an expense of 25 euros for transport and fuel yesterday,record_expense,25,,,,,,Transport and fuel,,yesterday,SPK-02,,,,,,,,,planned
+E03,expense,record_expense,Record an expense of 40 euros for raw materials this morning,record_expense,40,,,,,,Raw materials,,this morning,SPK-03,,,,,,,,,planned
+E04,expense,record_expense,Record an expense of 18 euros for phone and internet this week,record_expense,18,,,,,,Phone and internet,,this week,SPK-04,,,,,,,,,planned
+E05,expense,record_expense,Record an expense of 30 euros for office supplies yesterday,record_expense,30,,,,,,Office supplies,,yesterday,SPK-05,,,,,,,,,planned
+E06,expense,record_expense,Record an expense of 300 euros for rent last month,record_expense,300,,,,,,Rent,,last month,SPK-06,,,,,,,,,planned
+E07,expense,record_expense,Record an expense of 80 euros for utilities today,record_expense,80,,,,,,Utilities,,today,SPK-07,,,,,,,,,planned
+E08,expense,record_expense,Record an expense of 35 euros for shipping last week,record_expense,35,,,,,,Shipping cost,,last week,SPK-08,,,,,,,,,planned
+E09,expense,record_expense,Record an expense of 120 euros for tools and equipment yesterday,record_expense,120,,,,,,Tools and equipment,,yesterday,SPK-09,,,,,,,,,planned
+E10,expense,record_expense,Record an expense of 200 euros for salaries and helpers today,record_expense,200,,,,,,Salaries and helpers,,today,SPK-10,,,,,,,,,planned
+E11,expense,record_expense,Record an expense of 50 euros for marketing this morning,record_expense,50,,,,,,Marketing,,this morning,SPK-11,,,,,,,,,planned
+E12,expense,record_expense,Record an expense of 3.20 euros for the Wassla fee today,record_expense,3.20,,,,,,Wassla fees,,today,SPK-12,,,,,,,,,planned
+E13,expense,record_expense,Record an expense of 5 euros for bank and partner fees yesterday,record_expense,5,,,,,,Bank and partner fees,,yesterday,SPK-13,,,,,,,,,planned
+E14,expense,record_expense,Record an expense of 45 euros for taxes and charges last month,record_expense,45,,,,,,Taxes and charges,,last month,SPK-14,,,,,,,,,planned
+E15,expense,record_expense,Record an expense of 15 euros for software and hosting today,record_expense,15,,,,,,Software and hosting,,today,SPK-15,,,,,,,,,planned
+E16,expense,record_expense,Record an expense of 60 euros for meals and hospitality yesterday,record_expense,60,,,,,,Meals and hospitality,,yesterday,SPK-16,,,,,,,,,planned
+E17,expense,record_expense,Record an expense of 22 euros for repairs and maintenance last week,record_expense,22,,,,,,Repairs and maintenance,,last week,SPK-17,,,,,,,,,planned
+E18,expense,record_expense,Record an expense of 90 euros for stock purchases today,record_expense,90,,,,,,Stock purchases,,today,SPK-18,,,,,,,,,planned
+E19,expense,record_expense,Record an expense of 10 euros for other expense yesterday,record_expense,10,,,,,,Other expense,,yesterday,SPK-19,,,,,,,,,planned
+E20,expense,record_expense,Record an expense of 28 euros for raw materials this morning,record_expense,28,,,,,,Raw materials,,this morning,SPK-20,,,,,,,,,planned
+L01,link,create_link,Create a link for 5 litres of olive oil at 80 euros with 10 euros shipping to France,create_link,80,5,litre,olive oil,10,France,,,,SPK-01,,,,,,,,,planned
+L02,link,create_link,Create a link for 3 kg of dates at 70 euros with 12 euros shipping to France,create_link,70,3,kg,dates,12,France,,,,SPK-02,,,,,,,,,planned
+L03,link,create_link,Create a link for 10 pieces of pottery at 120 euros with 20 euros shipping to Italy,create_link,120,10,piece,pottery,20,Italy,,,,SPK-03,,,,,,,,,planned
+L04,link,create_link,Create a link for 1 rug at 250 euros with 25 euros shipping to Germany,create_link,250,1,piece,rug,25,Germany,,,,SPK-04,,,,,,,,,planned
+L05,link,create_link,Create a link for 4 boxes of harissa at 60 euros with 8 euros shipping to France,create_link,60,4,box,harissa,8,France,,,,SPK-05,,,,,,,,,planned
+L06,link,create_link,Create a link for 2 kg of honey at 90 euros with 15 euros shipping to Italy,create_link,90,2,kg,honey,15,Italy,,,,SPK-06,,,,,,,,,planned
+L07,link,create_link,Create a link for 6 pieces of soap at 150 euros with 18 euros shipping to Germany,create_link,150,6,piece,soap,18,Germany,,,,SPK-07,,,,,,,,,planned
+L08,link,create_link,Create a link for 8 kg of couscous at 200 euros with 22 euros shipping to France,create_link,200,8,kg,couscous,22,France,,,,SPK-08,,,,,,,,,planned
+L09,link,create_link,Create a link for 1 piece of soap at 35 euros with 6 euros shipping to France,create_link,35,1,piece,soap,6,France,,,,SPK-09,,,,,,,,,planned
+L10,link,create_link,Create a link for 12 litres of olive oil at 300 euros with 30 euros shipping to Germany,create_link,300,12,litre,olive oil,30,Germany,,,,SPK-10,,,,,,,,,planned
+L11,link,create_link,Create a link for 2 boxes of harissa at 45 euros with 7 euros shipping to Italy,create_link,45,2,box,harissa,7,Italy,,,,SPK-11,,,,,,,,,planned
+L12,link,create_link,Create a link for 5 pieces of pottery at 110 euros with 14 euros shipping to France,create_link,110,5,piece,pottery,14,France,,,,SPK-12,,,,,,,,,planned
+L13,link,create_link,Create a link for 3 rugs at 180 euros with 20 euros shipping to Germany,create_link,180,3,piece,rug,20,Germany,,,,SPK-13,,,,,,,,,planned
+L14,link,create_link,Create a link for 4 kg of dates at 95 euros with 9 euros shipping to France,create_link,95,4,kg,dates,9,France,,,,SPK-14,,,,,,,,,planned
+L15,link,create_link,Create a link for 10 kg of honey at 220 euros with 24 euros shipping to Italy,create_link,220,10,kg,honey,24,Italy,,,,SPK-15,,,,,,,,,planned
+L16,link,create_link,Create a link for 3 litres of olive oil at 75 euros with 8 euros shipping to France,create_link,75,3,litre,olive oil,8,France,,,,SPK-16,,,,,,,,,planned
+L17,link,create_link,Create a link for 20 pieces of pottery at 400 euros with 35 euros shipping to Germany,create_link,400,20,piece,pottery,35,Germany,,,,SPK-17,,,,,,,,,planned
+L18,link,create_link,Create a link for 1 box of harissa at 55 euros with 5 euros shipping to France,create_link,55,1,box,harissa,5,France,,,,SPK-18,,,,,,,,,planned
+L19,link,create_link,Create a link for 6 pieces of soap at 130 euros with 16 euros shipping to Italy,create_link,130,6,piece,soap,16,Italy,,,,SPK-19,,,,,,,,,planned
+L20,link,create_link,Create a link for 14 kg of couscous at 280 euros with 28 euros shipping to France,create_link,280,14,kg,couscous,28,France,,,,SPK-20,,,,,,,,,planned
+Q01,status,check_order,Ask about order W-1042,check_order,,,,,,,,W-1042,,SPK-01,,,,,,,,,planned
+Q02,status,check_order,Ask about order W-2077,check_order,,,,,,,,W-2077,,SPK-02,,,,,,,,,planned
+Q03,status,check_order,Ask about order W-3190,check_order,,,,,,,,W-3190,,SPK-03,,,,,,,,,planned
+Q04,status,check_order,Ask about order W-4001,check_order,,,,,,,,W-4001,,SPK-04,,,,,,,,,planned
+Q05,status,check_order,Ask about order W-5123,check_order,,,,,,,,W-5123,,SPK-05,,,,,,,,,planned
+Q06,status,check_order,Ask about order W-6240,check_order,,,,,,,,W-6240,,SPK-06,,,,,,,,,planned
+Q07,status,check_order,Ask about order W-7355,check_order,,,,,,,,W-7355,,SPK-07,,,,,,,,,planned
+Q08,status,check_order,Ask about order W-8462,check_order,,,,,,,,W-8462,,SPK-08,,,,,,,,,planned
+Q09,status,check_order,Ask about order W-9571,check_order,,,,,,,,W-9571,,SPK-09,,,,,,,,,planned
+Q10,status,check_order,Ask about order W-1068,check_order,,,,,,,,W-1068,,SPK-10,,,,,,,,,planned
+F01,fee,explain_fee,Explain the fee on an order of 20 euros,explain_fee,20,,,,,,,,,SPK-11,,,,,,,,,planned
+F02,fee,explain_fee,Explain the fee on an order of 40 euros,explain_fee,40,,,,,,,,,SPK-12,,,,,,,,,planned
+F03,fee,explain_fee,Explain the fee on an order of 60 euros,explain_fee,60,,,,,,,,,SPK-13,,,,,,,,,planned
+F04,fee,explain_fee,Explain the fee on an order of 80 euros,explain_fee,80,,,,,,,,,SPK-14,,,,,,,,,planned
+F05,fee,explain_fee,Explain the fee on an order of 100 euros,explain_fee,100,,,,,,,,,SPK-15,,,,,,,,,planned
+F06,fee,explain_fee,Explain the fee on an order of 120 euros,explain_fee,120,,,,,,,,,SPK-16,,,,,,,,,planned
+F07,fee,explain_fee,Explain the fee on an order of 150 euros,explain_fee,150,,,,,,,,,SPK-17,,,,,,,,,planned
+F08,fee,explain_fee,Explain the fee on an order of 200 euros,explain_fee,200,,,,,,,,,SPK-18,,,,,,,,,planned
+F09,fee,explain_fee,Explain the fee on an order of 250 euros,explain_fee,250,,,,,,,,,SPK-19,,,,,,,,,planned
+F10,fee,explain_fee,Explain the fee on an order of 300 euros,explain_fee,300,,,,,,,,,SPK-20,,,,,,,,,planned

@@ -61,6 +61,8 @@
 | `P3-006` Client use | Yes | Buyer/ops app runs against the mock |
 | Review `P2-003`, `P2-004` | Yes | Buyer and ops shapes reviewed without inventing fields |
 
+Work package: [`P4-014` Darija benchmark](assignments/moetaz/P4-014-darija-benchmark/README.md) — inventory, scoring sheet, rubric, consent and candidate scorecard.
+
 ### Hajer
 
 | Ticket | Must finish | Output / evidence |
