@@ -6,3 +6,4 @@ export * from "./confirmationGate.ts";
 export * from "./provider.ts";
 export * from "./promptRegistry.ts";
 export * from "./runManager.ts";
+export * from "./evaluation.ts";
