@@ -19,12 +19,14 @@
   },
   "dependencies": {
     "@wassla/config": "workspace:*",
+    "@wassla/observability": "workspace:*",
     "bullmq": "6.7.12",
     "ioredis": "6.1.1",
     "node-pg-migrate": "9.0.1",
     "pg": "8.23.1"
   },
   "devDependencies": {
+    "@opentelemetry/sdk-trace": "3.1.2",
     "@types/pg": "8.23.1"
   }
 }

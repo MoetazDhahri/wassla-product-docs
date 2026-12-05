@@ -1,15 +1,50 @@
 import { loadEnv } from '@wassla/config';
+import { createErrorTracker, createLogger, createTracing } from '@wassla/observability';
+import { createApiServer } from './http/server.js';
 
-/**
- * API entrypoint placeholder for P2-001.
- *
- * The real HTTP server (NestJS, logging, OpenAPI validation, migrations and
- * queues) arrives with P2-006, P2-007 and P2-030. This entrypoint already
- * refuses to start with a missing secret or in production while production is
- * disabled (P2-005).
- */
 const env = loadEnv();
+const logger = createLogger({
+  service: 'wassla-api',
+  environment: env.ENVIRONMENT,
+  level: env.LOG_LEVEL,
+});
+const tracing = createTracing({
+  serviceName: 'wassla-api',
+  environment: env.ENVIRONMENT,
+  ...(env.OTEL_EXPORTER_OTLP_ENDPOINT ? { otlpEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT } : {}),
+});
+const errorTracker = createErrorTracker({
+  environment: env.ENVIRONMENT,
+  ...(env.SENTRY_DSN ? { dsn: env.SENTRY_DSN } : {}),
+});
 
-console.log(
-  `Wassla API stub ready. environment=${env.ENVIRONMENT} simulation=${String(env.SIMULATION_MODE)} port=${String(env.API_PORT)}`,
-);
+const server = createApiServer({
+  environment: env.ENVIRONMENT,
+  simulation: env.SIMULATION_MODE,
+  clockMode: env.SIMULATION_MODE ? 'ACCELERATED' : 'REAL',
+  version: '0.1.0',
+  logger,
+  tracing,
+  errorTracker,
+});
+
+server.listen(env.API_PORT, '0.0.0.0', () => {
+  logger.info('api.started', {
+    port: env.API_PORT,
+    simulation: env.SIMULATION_MODE,
+  });
+});
+
+async function shutdown(signal: string): Promise<void> {
+  logger.info('api.stopping', { signal });
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await errorTracker.flush?.();
+  await tracing.shutdown();
+  logger.info('api.stopped');
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void shutdown(signal).finally(() => process.exit(0));
+  });
+}

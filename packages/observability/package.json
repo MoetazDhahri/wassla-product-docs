@@ -1,0 +1,33 @@
+{
+  "name": "@wassla/observability",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared structured logging, OpenTelemetry tracing and redacted error tracking for Wassla apps.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.2",
+    "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.1.2",
+    "@sentry/node": "11.23.0",
+    "pino": "10.4.0"
+  }
+}
