@@ -8,6 +8,8 @@ import { buyerArTN, buyerEn, buyerFr } from './buyer-messages';
  * Words follow the glossary there: "link", "order", "fee", "You receive".
  */
 const en = {
+  'app.simulation.title': 'Simulation',
+  'app.simulation.line': 'No real money moves in Simulation.',
   'createLink.title': 'New link',
   'createLink.intro': 'Create a payment link. Your buyer pays, and you are paid after delivery.',
   'createLink.field.title': 'Product name',
@@ -251,6 +253,8 @@ const en = {
 export type MessageKey = keyof typeof en;
 
 const fr: Record<MessageKey, string> = {
+  'app.simulation.title': 'Simulation',
+  'app.simulation.line': 'Aucun argent réel n’est déplacé dans la Simulation.',
   'createLink.title': 'Nouveau lien',
   'createLink.intro':
     'Créez un lien de paiement. L’acheteur paie, et vous êtes payé après la livraison.',
@@ -508,6 +512,8 @@ const fr: Record<MessageKey, string> = {
 
 // [CONFIRM] every string below needs native Tunisian review.
 const arTN: Record<MessageKey, string> = {
+  'app.simulation.title': 'محاكاة',
+  'app.simulation.line': 'ما تتحركش فلوس حقيقية في المحاكاة.',
   'createLink.title': 'رابط جديد',
   'createLink.intro': 'اعمل رابط دفع. المشتري يخلّص، وإنت تقبض بعد التوصيل.',
   'createLink.field.title': 'اسم المنتوج',

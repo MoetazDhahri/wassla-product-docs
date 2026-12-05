@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, Screen, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { SectionNav, type Section } from '../../components/SectionNav';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import { useI18n } from '../../i18n/I18nProvider';
 import { formatDateTime, formatMoney } from '../../lib/money-input';
 import { useResource, type ResourceResult } from '../../lib/useResource';
@@ -40,6 +41,7 @@ export function HomeScreen({
   return (
     <Screen>
       <SectionNav active="home" onNavigate={onNavigate} />
+      <SimulationNotice />
       <Text variant="title-l">{t('home.title')}</Text>
 
       {dashboard.state.kind === 'loading' ? (
