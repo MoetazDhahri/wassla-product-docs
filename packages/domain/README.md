@@ -13,6 +13,7 @@ and the buyer checkout.
 | `fees.ts` | `computeFee` / `computeNet` — 4%, min €1, rounded half up, capped | P4-001 (temporary home for the pure function) |
 | `fx.ts` | Six-decimal integer rates, EUR↔TND conversion | P4-002 (temporary home) |
 | `errors.ts` | Stable machine codes for every refusal | P1-035 |
+| `order-state.ts` | The 12 states, all 31 transitions, guards, events and posting templates | P1-002, P1-034 |
 
 ## Money rules
 
