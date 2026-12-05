@@ -200,3 +200,11 @@ are never a credit decision (`ADR-016`). Each operation names its owner in `x-ow
 Open questions: whether `x-in-catalog: false` operations are accepted into
 `05-api-and-events.md`; who owns inventory (P4 assumed); how long a collections batch stays
 approvable (24 hours assumed).
+
+## Change to the wallet proposal: upload purposes
+
+`UploadPurpose` in `wallet-cards-books-chat-bills-assistant.yaml` gained `kyc_document`,
+`shipping_proof`, `dispute_evidence`, `business_photo` and `campaign_cover`. The seller operations
+and crowdfunding screens upload photos for those reasons and the first three values (chat,
+Books evidence, voice) did not cover them. P2 owns the storage rules per purpose (retention,
+who may read, scanning).

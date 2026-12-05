@@ -9,6 +9,7 @@ import { booksArTN, booksEn, booksFr } from './books-messages';
 import { passportArTN, passportEn, passportFr } from './passport-messages';
 import { accountArTN, accountEn, accountFr } from './account-messages';
 import { crowdfundingArTN, crowdfundingEn, crowdfundingFr } from './crowdfunding-messages';
+import { uploadArTN, uploadEn, uploadFr } from './upload-messages';
 import { navArTN, navEn, navFr } from './nav-messages';
 
 /**
@@ -243,6 +244,7 @@ const en = {
   ...buyerEn,
   ...navEn,
   ...buyerPayEn,
+  ...uploadEn,
   ...walletEn,
   ...verificationEn,
   ...fulfilmentEn,
@@ -496,6 +498,7 @@ const fr: Record<MessageKey, string> = {
   ...buyerFr,
   ...navFr,
   ...buyerPayFr,
+  ...uploadFr,
   ...walletFr,
   ...verificationFr,
   ...fulfilmentFr,
@@ -730,6 +733,7 @@ const arTN: Record<MessageKey, string> = {
   ...buyerArTN,
   ...navArTN,
   ...buyerPayArTN,
+  ...uploadArTN,
   ...walletArTN,
   ...verificationArTN,
   ...fulfilmentArTN,

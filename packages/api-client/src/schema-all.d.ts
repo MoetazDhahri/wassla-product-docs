@@ -2751,7 +2751,7 @@ export interface components {
             expires_at: string;
         };
         /** @enum {string} */
-        UploadPurpose: "chat_photo" | "books_evidence" | "voice_note";
+        UploadPurpose: "chat_photo" | "books_evidence" | "voice_note" | "kyc_document" | "shipping_proof" | "dispute_evidence" | "business_photo" | "campaign_cover";
         UploadIntentRequest: {
             purpose: components["schemas"]["UploadPurpose"];
             /** @enum {string} */
