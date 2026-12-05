@@ -23,6 +23,7 @@
     "test:integration": "vitest run test/integration"
   },
   "dependencies": {
+    "jose": "6.3.0",
     "pg": "8.23.1"
   },
   "devDependencies": {

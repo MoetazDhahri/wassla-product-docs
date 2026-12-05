@@ -46,6 +46,27 @@ const session = await service.verifyOtp({
 
 `MemoryOtpSender` is for tests only. A production sender must never log the code.
 
+## Sessions and tokens
+
+`SessionsService` implements `P2-010`:
+
+- Access token: HS256 JWT, 15 minutes, issuer `wassla`, audience `wassla-api`, claims `sub`, `sid`, `typ=access`.
+- Refresh token: 32 random bytes, opaque, 30 days; only its SHA-256 hash is stored.
+- Refresh rotates the refresh hash; the previous token is rejected immediately.
+- `logout(sessionId, userId)` revokes one session; `logoutAll(userId)` revokes every session.
+- A revoked or expired refresh token forces a new OTP sign-in.
+- Access tokens are short-lived; server-side revocation is enforced on refresh. Mobile secure storage is the P3 implementation detail.
+
+```ts
+const sessions = new SessionsService(database, {
+  jwtSecret: process.env.JWT_SIGNING_KEY!,
+});
+const tokens = await sessions.issueForUser(user.id, deviceId);
+const claims = await sessions.verifyAccessToken(tokens.accessToken);
+const rotated = await sessions.refresh(tokens.refreshToken);
+await sessions.logoutAll(user.id);
+```
+
 ## Errors
 
 | Code | Status | Meaning |

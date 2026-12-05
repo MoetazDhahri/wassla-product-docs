@@ -17,3 +17,12 @@ export {
   type VerifyOtpResult,
 } from './otp.js';
 export { PgAuthDatabase, type AuthDatabase, type AuthQueryable } from './database.js';
+export {
+  SessionError,
+  SessionsService,
+  hashRefreshToken,
+  type AccessClaims,
+  type SessionTokens,
+  type SessionsServiceOptions,
+  type TokenErrorCode,
+} from './sessions.js';
