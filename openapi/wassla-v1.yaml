@@ -69,6 +69,8 @@ tags:
     description: Buyer problem reports and the Ops dispute queue.
   - name: ops
     description: Staff-only queues, cases and sandbox controls.
+  - name: money
+    description: Fee and FX preview, and the seller money read models.
 security:
   - sellerAuth: []
 paths:
@@ -1071,6 +1073,169 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/fee-preview:
+    get:
+      tags: [money]
+      operationId: previewFee
+      summary: Seller fee, net and FX estimate before a link is created
+      description: |
+        Read-only calculator used by the link screen (`P4-020`). It returns what
+        the buyer pays, the fee and the net, and for a TND seller the converted
+        net with the rate and its estimate flag. The fee never appears in a
+        buyer-facing response (`BR-FEE-02`), so this endpoint is seller-only.
+      parameters:
+        - name: unit_price_minor
+          in: query
+          required: true
+          description: Unit price in EUR minor units; at least 100 (€1.00).
+          schema:
+            type: integer
+            minimum: 100
+          example: 7000
+        - name: quantity
+          in: query
+          required: false
+          description: Quantity bought; defaults to 1.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 999
+            default: 1
+        - name: shipping_minor
+          in: query
+          required: false
+          description: Shipping in EUR minor units; defaults to 0.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: receive_currency
+          in: query
+          required: false
+          description: The seller's receiving currency. The buyer always pays EUR (`BR-FX-01`).
+          schema:
+            type: string
+            enum: [EUR, TND]
+            default: EUR
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The seller-facing preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeePreview'
+              example:
+                total_minor: 8000
+                currency: EUR
+                fee_minor: 320
+                net_minor: 7680
+                settlement:
+                  currency: EUR
+                  amount_minor: 7680
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/transactions:
+    get:
+      tags: [money]
+      operationId: listTransactions
+      summary: The seller's transaction history, newest first
+      description: |
+        Read model built from order events and ledger postings (`P4-012`). Each
+        row carries the state, total, fee, net, dates and the buyer's first name.
+        Totals equal the ledger postings to the cent.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/OrderState'
+        - name: from
+          in: query
+          required: false
+          description: Only orders created on or after this date, in UTC.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Only orders created on or before this date, in UTC.
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: A page of transactions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionList'
+              example:
+                items:
+                  - order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a501
+                    public_ref: WS-8F2K1Q
+                    state: RELEASED
+                    total_minor: 8000
+                    fee_minor: 320
+                    net_minor: 7680
+                    currency: EUR
+                    counterparty_first_name: Claire
+                    created_at: '2026-12-01T10:00:00Z'
+                    updated_at: '2026-12-05T18:00:00Z'
+                    released_at: '2026-12-05T18:00:00Z'
+                    receipt_url: https://wassla.example/r/WS-8F2K1Q
+                  - order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    public_ref: WS-9T4M2B
+                    state: PAID_HELD
+                    total_minor: 15200
+                    fee_minor: null
+                    net_minor: null
+                    currency: EUR
+                    counterparty_first_name: Sami
+                    created_at: '2026-12-04T09:00:00Z'
+                    updated_at: '2026-12-04T09:00:00Z'
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/dashboard:
+    get:
+      tags: [money]
+      operationId: getDashboard
+      summary: Money held, released and in transit, with order counts by state
+      description: |
+        Read model for the seller dashboard (`P4-013`). Held, released and
+        in-transit amounts are per currency and never mixed (`BR-FX-02`).
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The dashboard for the signed-in seller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+              example:
+                currency: EUR
+                held_minor: 15200
+                released_minor: 7680
+                in_transit_minor: 5600
+                counts_by_state:
+                  PAID_HELD: 1
+                  SHIPPED: 1
+                  RELEASED: 1
+                updated_at: '2026-12-05T18:00:05Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     sellerAuth:
@@ -2010,5 +2175,151 @@ components:
           type: integer
           minimum: 1
         simulated_at:
+          type: string
+          format: date-time
+    FeePreview:
+      type: object
+      additionalProperties: false
+      required: [total_minor, currency, fee_minor, net_minor, settlement]
+      properties:
+        total_minor:
+          type: integer
+          minimum: 0
+          description: What the buyer pays, in EUR minor units (`BR-ORD-10`).
+        currency:
+          $ref: '#/components/schemas/Currency'
+        fee_minor:
+          type: integer
+          minimum: 0
+          description: Seller-only fee, in EUR minor units (`BR-FEE-01`).
+        net_minor:
+          type: integer
+          minimum: 0
+          description: Seller-only net, in EUR minor units.
+        settlement:
+          $ref: '#/components/schemas/Settlement'
+    Settlement:
+      type: object
+      additionalProperties: false
+      required: [currency, amount_minor]
+      description: |
+        For `EUR`, only `currency` and `amount_minor` are present. For `TND`, the
+        rate fields are present too, and `is_estimate` is true while the rate is
+        the planning rate (`BR-FX-03`, `BR-FX-06`).
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        amount_minor:
+          type: integer
+          minimum: 0
+        rate_micro:
+          type: integer
+          minimum: 1
+          description: Rate with six decimals; 3.4 TND per EUR is 3400000 (`BR-FX-07`).
+        rate_source:
+          type: string
+          enum: [planning, partner]
+        is_estimate:
+          type: boolean
+        issued_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: The quote expiry; a later confirmation needs a new rate (`BR-FX-04`).
+    Transaction:
+      type: object
+      additionalProperties: false
+      required:
+        - order_id
+        - public_ref
+        - state
+        - total_minor
+        - fee_minor
+        - net_minor
+        - currency
+        - counterparty_first_name
+        - created_at
+        - updated_at
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        public_ref:
+          type: string
+          minLength: 1
+          maxLength: 32
+        state:
+          $ref: '#/components/schemas/OrderState'
+        total_minor:
+          type: integer
+          minimum: 0
+        fee_minor:
+          type: [integer, 'null']
+          minimum: 0
+          description: Null until the order is released.
+        net_minor:
+          type: [integer, 'null']
+          minimum: 0
+          description: Null until the order is released.
+        currency:
+          $ref: '#/components/schemas/Currency'
+        counterparty_first_name:
+          type: string
+          minLength: 1
+          description: The buyer's first name only (`BL12` §4).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        released_at:
+          type: string
+          format: date-time
+        receipt_url:
+          type: string
+          format: uri
+    TransactionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        next_cursor:
+          type: [string, 'null']
+    Dashboard:
+      type: object
+      additionalProperties: false
+      required:
+        - currency
+        - held_minor
+        - released_minor
+        - in_transit_minor
+        - counts_by_state
+        - updated_at
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        held_minor:
+          type: integer
+          minimum: 0
+        released_minor:
+          type: integer
+          minimum: 0
+        in_transit_minor:
+          type: integer
+          minimum: 0
+        counts_by_state:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: Order count per state; only states with at least one order appear.
+        updated_at:
           type: string
           format: date-time

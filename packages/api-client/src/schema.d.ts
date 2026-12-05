@@ -415,6 +415,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/fee-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seller fee, net and FX estimate before a link is created
+         * @description Read-only calculator used by the link screen (`P4-020`). It returns what
+         *     the buyer pays, the fee and the net, and for a TND seller the converted
+         *     net with the rate and its estimate flag. The fee never appears in a
+         *     buyer-facing response (`BR-FEE-02`), so this endpoint is seller-only.
+         */
+        get: operations["previewFee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The seller's transaction history, newest first
+         * @description Read model built from order events and ledger postings (`P4-012`). Each
+         *     row carries the state, total, fee, net, dates and the buyer's first name.
+         *     Totals equal the ledger postings to the cent.
+         */
+        get: operations["listTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Money held, released and in transit, with order counts by state
+         * @description Read model for the seller dashboard (`P4-013`). Held, released and
+         *     in-transit amounts are per currency and never mixed (`BR-FX-02`).
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -713,6 +779,75 @@ export interface components {
             factor: number;
             /** Format: date-time */
             simulated_at: string;
+        };
+        FeePreview: {
+            /** @description What the buyer pays, in EUR minor units (`BR-ORD-10`). */
+            total_minor: number;
+            currency: components["schemas"]["Currency"];
+            /** @description Seller-only fee, in EUR minor units (`BR-FEE-01`). */
+            fee_minor: number;
+            /** @description Seller-only net, in EUR minor units. */
+            net_minor: number;
+            settlement: components["schemas"]["Settlement"];
+        };
+        /**
+         * @description For `EUR`, only `currency` and `amount_minor` are present. For `TND`, the
+         *     rate fields are present too, and `is_estimate` is true while the rate is
+         *     the planning rate (`BR-FX-03`, `BR-FX-06`).
+         */
+        Settlement: {
+            currency: components["schemas"]["Currency"];
+            amount_minor: number;
+            /** @description Rate with six decimals; 3.4 TND per EUR is 3400000 (`BR-FX-07`). */
+            rate_micro?: number;
+            /** @enum {string} */
+            rate_source?: "planning" | "partner";
+            is_estimate?: boolean;
+            /** Format: date-time */
+            issued_at?: string;
+            /**
+             * Format: date-time
+             * @description The quote expiry; a later confirmation needs a new rate (`BR-FX-04`).
+             */
+            expires_at?: string;
+        };
+        Transaction: {
+            /** Format: uuid */
+            order_id: string;
+            public_ref: string;
+            state: components["schemas"]["OrderState"];
+            total_minor: number;
+            /** @description Null until the order is released. */
+            fee_minor: number | null;
+            /** @description Null until the order is released. */
+            net_minor: number | null;
+            currency: components["schemas"]["Currency"];
+            /** @description The buyer's first name only (`BL12` §4). */
+            counterparty_first_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            released_at?: string;
+            /** Format: uri */
+            receipt_url?: string;
+        };
+        TransactionList: {
+            items: components["schemas"]["Transaction"][];
+            next_cursor?: string | null;
+        };
+        Dashboard: {
+            currency: components["schemas"]["Currency"];
+            held_minor: number;
+            released_minor: number;
+            in_transit_minor: number;
+            /** @description Order count per state; only states with at least one order appear. */
+            counts_by_state: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            updated_at: string;
         };
     };
     responses: {
@@ -2218,6 +2353,165 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    previewFee: {
+        parameters: {
+            query: {
+                /**
+                 * @description Unit price in EUR minor units; at least 100 (€1.00).
+                 * @example 7000
+                 */
+                unit_price_minor: number;
+                /** @description Quantity bought; defaults to 1. */
+                quantity?: number;
+                /** @description Shipping in EUR minor units; defaults to 0. */
+                shipping_minor?: number;
+                /** @description The seller's receiving currency. The buyer always pays EUR (`BR-FX-01`). */
+                receive_currency?: "EUR" | "TND";
+            };
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seller-facing preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "fee_minor": 320,
+                     *       "net_minor": 7680,
+                     *       "settlement": {
+                     *         "currency": "EUR",
+                     *         "amount_minor": 7680
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FeePreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTransactions: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Filter by order state. */
+                state?: components["parameters"]["OrderState"];
+                /** @description Only orders created on or after this date, in UTC. */
+                from?: string;
+                /** @description Only orders created on or before this date, in UTC. */
+                to?: string;
+            };
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of transactions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a501",
+                     *           "public_ref": "WS-8F2K1Q",
+                     *           "state": "RELEASED",
+                     *           "total_minor": 8000,
+                     *           "fee_minor": 320,
+                     *           "net_minor": 7680,
+                     *           "currency": "EUR",
+                     *           "counterparty_first_name": "Claire",
+                     *           "created_at": "2026-12-01T10:00:00Z",
+                     *           "updated_at": "2026-12-05T18:00:00Z",
+                     *           "released_at": "2026-12-05T18:00:00Z",
+                     *           "receipt_url": "https://wassla.example/r/WS-8F2K1Q"
+                     *         },
+                     *         {
+                     *           "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "public_ref": "WS-9T4M2B",
+                     *           "state": "PAID_HELD",
+                     *           "total_minor": 15200,
+                     *           "fee_minor": null,
+                     *           "net_minor": null,
+                     *           "currency": "EUR",
+                     *           "counterparty_first_name": "Sami",
+                     *           "created_at": "2026-12-04T09:00:00Z",
+                     *           "updated_at": "2026-12-04T09:00:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TransactionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard for the signed-in seller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "currency": "EUR",
+                     *       "held_minor": 15200,
+                     *       "released_minor": 7680,
+                     *       "in_transit_minor": 5600,
+                     *       "counts_by_state": {
+                     *         "PAID_HELD": 1,
+                     *         "SHIPPED": 1,
+                     *         "RELEASED": 1
+                     *       },
+                     *       "updated_at": "2026-12-05T18:00:05Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalError"];
         };
     };
