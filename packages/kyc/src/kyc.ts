@@ -76,6 +76,16 @@ export interface KycStatus {
   missingDocuments: DocumentKind[];
 }
 
+export interface SellerLimits {
+  level: KycLevel;
+  perOrderMinor: number;
+  monthlyMinor: number;
+  usedThisMonthMinor: number;
+  remainingThisMonthMinor: number;
+  currency: 'EUR';
+  resetsAt: Date;
+}
+
 export interface SubmitCaseResult {
   caseId: string;
   status: CaseStatus;
@@ -182,6 +192,44 @@ export class KycService {
         reviewedAt: document.reviewed_at,
       })),
       missingDocuments,
+    };
+  }
+
+  /**
+   * P2-015/P2-022 read model. Usage is the seller's order volume in the
+   * Africa/Tunis calendar month; cancelled and expired orders never counted as
+   * received payments.
+   */
+  async getLimits(userId: string, now: Date = new Date()): Promise<SellerLimits> {
+    const user = await this.database.query(`SELECT kyc_level FROM auth.users WHERE id = $1`, [
+      userId,
+    ]);
+    const level = (user.rows[0] as { kyc_level: KycLevel } | undefined)?.kyc_level;
+    if (!level) throw new KycError('not_found', 'Seller not found.', 404);
+
+    const window = tunisMonthWindow(now);
+    const usage = await this.database.query(
+      `SELECT COALESCE(SUM(total_minor), 0)::text AS used_this_month_minor
+       FROM money.orders
+       WHERE seller_id = $1
+         AND created_at >= $2
+         AND created_at < $3
+         AND state NOT IN ('CANCELLED', 'EXPIRED')`,
+      [userId, window.start.toISOString(), window.resetsAt.toISOString()],
+    );
+    const usedThisMonthMinor = minorFromPg(
+      (usage.rows[0] as { used_this_month_minor?: unknown } | undefined)?.used_this_month_minor,
+    );
+    const config = KYC_LEVEL_CONFIG[level];
+
+    return {
+      level,
+      perOrderMinor: config.perOrderMinor,
+      monthlyMinor: config.monthlyMinor,
+      usedThisMonthMinor,
+      remainingThisMonthMinor: Math.max(0, config.monthlyMinor - usedThisMonthMinor),
+      currency: config.currency,
+      resetsAt: window.resetsAt,
     };
   }
 
@@ -361,6 +409,38 @@ export class KycService {
       return { caseId: row.id, previousLevel, level: 'L1' };
     });
   }
+}
+
+function tunisMonthWindow(now: Date): { start: Date; resetsAt: Date } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Tunis',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now);
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  if (!Number.isSafeInteger(year) || !Number.isSafeInteger(month)) {
+    throw new RangeError('could not resolve the Africa/Tunis calendar month');
+  }
+
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const start = new Date(`${year}-${padMonth(month)}-01T00:00:00+01:00`);
+  const resetsAt = new Date(`${nextYear}-${padMonth(nextMonth)}-01T00:00:00+01:00`);
+  return { start, resetsAt };
+}
+
+function padMonth(month: number): string {
+  return String(month).padStart(2, '0');
+}
+
+function minorFromPg(value: unknown): number {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value)) {
+    const parsed = Number(value);
+    if (Number.isSafeInteger(parsed)) return parsed;
+  }
+  throw new RangeError('the monthly limit usage is not a safe integer');
 }
 
 export type { KycQueryable };

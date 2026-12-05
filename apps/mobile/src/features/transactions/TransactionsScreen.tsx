@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, ChipTabs, Screen, Text, TextField, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { SectionNav, type Section } from '../../components/SectionNav';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { usePaged } from '../../lib/usePaged';
@@ -68,6 +69,7 @@ export function TransactionsScreen({ onNavigate }: { onNavigate?: (section: Sect
   return (
     <Screen>
       <SectionNav active="transactions" onNavigate={onNavigate} />
+      <SimulationNotice />
       <Text variant="title-l">{t('transactions.title')}</Text>
 
       <ChipTabs

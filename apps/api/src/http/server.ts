@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AppLogger, ErrorTracker, Tracing } from '@wassla/observability';
 import { DomainError } from '@wassla/domain';
 import { SessionError, type SessionsService } from '@wassla/auth';
+import { KycError, type KycService, type SellerLimits } from '@wassla/kyc';
 import type { CrowdfundingService } from '../money/crowdfunding/crowdfunding-service.js';
 import type { OrderService, Order } from '../money/orders/order-service.js';
 import type { TimerService } from '../money/orders/timers.js';
@@ -17,6 +18,12 @@ import {
   type PaymentLink,
   type SellerEligibility,
 } from '@wassla/links';
+import {
+  ProfileError,
+  type ProfileService,
+  type SellerProfile,
+  type SellerProfileUpdate,
+} from '@wassla/profile';
 import { API_ROUTE_ACCESS, type ApiRouteName, type RouteAccess } from './access.js';
 
 export interface ApiRuntimeOptions {
@@ -30,6 +37,12 @@ export interface ApiRuntimeOptions {
   /** Enables the telemetry probe route used by the unit test only. */
   enableTestRoutes?: boolean;
   auth?: { sessions: SessionsService };
+  profile?: {
+    service: ProfileService;
+  };
+  limits?: {
+    service: Pick<KycService, 'getLimits'>;
+  };
   money?: {
     orders: OrderService;
     crowdfunding: CrowdfundingService;
@@ -76,6 +89,9 @@ export const API_ROUTE_NAMES = [
   'meta.health',
   'meta.environment',
   'telemetry.error',
+  'profile.get',
+  'profile.update',
+  'profile.limits',
   'orders.list',
   'orders.create',
   'orders.get',
@@ -151,6 +167,31 @@ function linkView(link: PaymentLink, shareUrl: string): Record<string, unknown> 
     created_at: link.createdAt.toISOString(),
     expires_at: link.expiresAt.toISOString(),
     share_url: shareUrl,
+  };
+}
+
+function profileView(profile: SellerProfile): Record<string, unknown> {
+  return {
+    id: profile.id,
+    display_name: profile.displayName,
+    activity_type: profile.activityType,
+    governorate: profile.governorate,
+    language: profile.language,
+    currency: profile.currency,
+    kyc_level: profile.kycLevel,
+    notification_preferences: profile.notificationPreferences,
+  };
+}
+
+function limitsView(limits: SellerLimits): Record<string, unknown> {
+  return {
+    level: limits.level,
+    per_order_minor: limits.perOrderMinor,
+    monthly_minor: limits.monthlyMinor,
+    used_this_month_minor: limits.usedThisMonthMinor,
+    remaining_this_month_minor: limits.remainingThisMonthMinor,
+    currency: limits.currency,
+    resets_at: limits.resetsAt.toISOString(),
   };
 }
 
@@ -282,6 +323,82 @@ function optionalInteger(body: Record<string, unknown>, field: string): number |
   return requireInteger(body, field);
 }
 
+const PROFILE_FIELDS = new Set([
+  'display_name',
+  'activity_type',
+  'governorate',
+  'language',
+  'currency',
+  'notification_preferences',
+]);
+
+function profileUpdateRequest(body: Record<string, unknown>): SellerProfileUpdate {
+  for (const field of Object.keys(body)) {
+    if (!PROFILE_FIELDS.has(field)) {
+      throw new HttpError(400, 'validation_failed', `${field} is not a profile field`);
+    }
+  }
+
+  const patch: SellerProfileUpdate = {};
+  if (body['display_name'] !== undefined) {
+    patch.displayName = requireString(body, 'display_name');
+  }
+  if (body['activity_type'] !== undefined) {
+    patch.activityType = nullableString(body, 'activity_type');
+  }
+  if (body['governorate'] !== undefined) {
+    patch.governorate = nullableString(body, 'governorate');
+  }
+  if (body['language'] !== undefined) {
+    patch.language = requireString(body, 'language') as NonNullable<
+      SellerProfileUpdate['language']
+    >;
+  }
+  if (body['currency'] !== undefined) {
+    patch.currency = requireString(body, 'currency') as NonNullable<
+      SellerProfileUpdate['currency']
+    >;
+  }
+  if (body['notification_preferences'] !== undefined) {
+    patch.notificationPreferences = requireNotificationPreferences(body);
+  }
+  if (Object.keys(patch).length === 0) {
+    throw new HttpError(400, 'validation_failed', 'At least one profile field is required.');
+  }
+  return patch;
+}
+
+function nullableString(body: Record<string, unknown>, field: string): string | null {
+  const value = body[field];
+  if (value === null) return null;
+  return requireString(body, field);
+}
+
+function requireNotificationPreferences(
+  body: Record<string, unknown>,
+): NonNullable<SellerProfileUpdate['notificationPreferences']> {
+  const value = body['notification_preferences'];
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new HttpError(400, 'validation_failed', 'notification_preferences must be an object');
+  }
+  const preferences = value as Record<string, unknown>;
+  for (const field of Object.keys(preferences)) {
+    if (field !== 'push' && field !== 'sms' && field !== 'email') {
+      throw new HttpError(400, 'validation_failed', `${field} is not a notification channel`);
+    }
+  }
+  for (const channel of ['push', 'sms', 'email'] as const) {
+    if (typeof preferences[channel] !== 'boolean') {
+      throw new HttpError(400, 'validation_failed', `${channel} must be a boolean`);
+    }
+  }
+  return {
+    push: preferences['push'] as boolean,
+    sms: preferences['sms'] as boolean,
+    email: preferences['email'] as boolean,
+  };
+}
+
 function requireDate(body: Record<string, unknown>, field: string): Date {
   const value = requireString(body, field);
   const date = new Date(value);
@@ -367,6 +484,34 @@ function matchRoute(
     return route('telemetry.error', () => {
       throw new Error('telemetry probe for +21620000000 and document 12345678');
     });
+  }
+
+  const profile = options.profile;
+  if (profile !== undefined) {
+    if (method === 'GET' && path === '/v1/me') {
+      return route('profile.get', async ({ actorId }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        return { status: 200, body: profileView(await profile.service.getProfile(actorId)) };
+      });
+    }
+
+    if (method === 'PATCH' && path === '/v1/me') {
+      return route('profile.update', async ({ actorId, body }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        const updated = await profile.service.updateProfile(actorId, profileUpdateRequest(body));
+        return { status: 200, body: profileView(updated) };
+      });
+    }
+  }
+
+  const limits = options.limits;
+  if (limits !== undefined) {
+    if (method === 'GET' && path === '/v1/limits') {
+      return route('profile.limits', async ({ actorId }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        return { status: 200, body: limitsView(await limits.service.getLimits(actorId)) };
+      });
+    }
   }
 
   const links = options.links;
@@ -755,6 +900,12 @@ function errorResponse(error: unknown): {
     };
   }
   if (error instanceof SessionError) {
+    return { status: error.status, code: error.code, detail: error.message };
+  }
+  if (error instanceof ProfileError) {
+    return { status: error.status, code: error.code, detail: error.message };
+  }
+  if (error instanceof KycError) {
     return { status: error.status, code: error.code, detail: error.message };
   }
   if (error instanceof LinkNotFoundError) {

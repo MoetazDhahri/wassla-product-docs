@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messages, type MessageKey } from '../src/i18n/messages';
+import { buyerEn } from '../src/i18n/buyer-messages';
 
 const LANGS = ['fr', 'ar-TN'] as const;
 
@@ -51,5 +52,19 @@ describe('message content', () => {
         expect(opens, `${lang} ${key} has an unmatched brace`).toBe(closes);
       }
     }
+  });
+});
+
+/**
+ * Where the content catalog fixes an exact English sentence, the app must use
+ * it word for word. These are the ones that exist in the mobile app today.
+ */
+describe('sentences fixed by the content catalog', () => {
+  const simulationLine = 'No real money moves in Simulation.';
+
+  it('carries the catalog sentence on the buyer banner', () => {
+    // The buyer banner is one string, not a title and a line. The seller side
+    // is asserted in the Simulation banner test.
+    expect(buyerEn['buyer.sim.banner']).toBe(`Simulation. ${simulationLine}`);
   });
 });

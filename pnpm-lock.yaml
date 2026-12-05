@@ -245,6 +245,9 @@ importers:
       '@wassla/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@wassla/profile':
+        specifier: workspace:*
+        version: link:../../packages/profile
       bullmq:
         specifier: 6.7.12
         version: 6.7.12(ioredis@6.1.1(supports-color@10.2.2))(pg@8.23.1)
@@ -361,6 +364,12 @@ importers:
       '@wassla/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@wassla/kyc':
+        specifier: workspace:*
+        version: link:../../packages/kyc
+      '@wassla/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@wassla/ui':
         specifier: workspace:*
         version: link:../../packages/ui
