@@ -82,3 +82,25 @@ const verdict = checkLimits({
   expressed back in the seller's currency.
 - The OpenAPI internal contract is `POST /v1/internal/limits/check`.
 
+
+## RIB ownership (`P2-021`)
+
+```ts
+import { checkRibOwnership } from "@wassla/kyc";
+
+const check = checkRibOwnership({
+  verifiedName: "Amel Ben Salah",
+  ribHolderName: "SALAH, Amel",
+});
+// { decision: "MATCH", score: 1, ... }
+```
+
+- Name comparison follows `BR-KYC-07`: accents, punctuation, particles and word
+  order are ignored, and Arabic letters are transliterated.
+- `>= 0.90` matches, `0.75` to `< 0.90` goes to Ops review, `< 0.75` is rejected
+  (`BR-KYC-02`).
+- `registerPayoutAccount()` stores the encrypted RIB and the holder name, sets
+  `VERIFIED` / `PENDING` / `REJECTED`, records the score and audits
+  `kyc.payout_account.checked` without names or the RIB.
+- `assertPayoutAllowed()` allows a payout only when the latest account is
+  `VERIFIED`.

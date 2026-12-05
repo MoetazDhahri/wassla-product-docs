@@ -28,8 +28,20 @@ export {
   type ReduceLevelInput,
   type ReviewDocumentInput,
   type ReviewStatus,
+  type RegisterPayoutAccountInput,
+  type RegisterPayoutAccountResult,
   type SellerLimits,
   type SubmitCaseResult,
 } from './kyc.js';
 export { amountInEurMinor, checkLimits } from './limits.js';
+export {
+  RIB_MATCH_THRESHOLD,
+  RIB_REVIEW_THRESHOLD,
+  checkRibOwnership,
+  nameSimilarity,
+  normalizePersonName,
+  type RibOwnershipCheck,
+  type RibOwnershipDecision,
+  type RibOwnershipReason,
+} from './rib.js';
 export { PgKycDatabase, type KycDatabase, type KycQueryable } from './database.js';
