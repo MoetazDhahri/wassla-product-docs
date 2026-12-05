@@ -1,0 +1,18 @@
+apis:
+  wassla@v0:
+    root: ./openapi/wassla-v1.yaml
+
+extends:
+  - recommended
+
+rules:
+  operation-operationId: error
+  operation-summary: error
+  operation-4xx-response: error
+  operation-2xx-response: error
+  no-unused-components: error
+  security-defined: error
+  tag-description: off
+  info-license: off
+  no-server-example.com: off
+  response-contains-header: off

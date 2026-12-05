@@ -3,7 +3,7 @@
 **Purpose:** the non-UI backends for the four agent services: Seller Assistant drafts, Collections batches, Dispute recommendations and KYC pre-check. They wrap `@wassla/ai` guardrails and never build a screen.
 **Owner:** Moetaz (AI runtime), with Hajer (behavior and review)
 **Tickets:** `P4-034` Assistant backend · `P4-041` Collections backend · `P4-043` Dispute helper · `P4-044` KYC pre-check
-**Related:** [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [AI architecture](../../02-architecture/07-ai-architecture.md) · [AI conversation style](../../03-design/09-ai-conversation-style.md) · [AI module](../ai/README.md) · [P4 backlog](../../06-workstreams/p4-business-intelligence-backlog.md) · [ADR-010](../../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-022](../../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md)
+**Related:** [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [Voice backend](../voice/README.md) · [AI architecture](../../02-architecture/07-ai-architecture.md) · [AI conversation style](../../03-design/09-ai-conversation-style.md) · [AI module](../ai/README.md) · [P4 backlog](../../06-workstreams/p4-business-intelligence-backlog.md) · [ADR-010](../../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-022](../../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md)
 
 ---
 
@@ -17,7 +17,8 @@
 | Collections | `src/collections.ts` | Filters overdue customers by eligibility, cadence and hours; creates one batch proposal for seller approval |
 | Dispute helper | `src/disputeHelper.ts` | Summarises facts, lists missing evidence and recommends an outcome from the decision-table shape; never decides |
 | KYC pre-check | `src/kycPrecheck.ts` | Checks quality, type, name consistency and expiry; returns retake / review / likely approve; never approves |
-| Tests | `test/agents.test.ts` | 13 backend tests |
+| Voice assistant | `src/voiceAssistant.ts` | Voice or text → parse → proposal, read, clarification or unavailable |
+| Tests | `test/agents.test.ts`, `test/voice-assistant.test.ts` | 23 backend and voice-to-assistant tests |
 
 ## 2. Seller Assistant
 
@@ -76,7 +77,26 @@ Any failure returns `retake`; a clean file returns `likely_approve`. The result 
 - No model sees full ID images, card data, OTPs or RIBs.
 - No UI, no database, no network in this package.
 
-## 7. What is not included
+## 7. Voice-to-assistant end to end
+
+`VoiceAssistant` connects the voice backend to the Assistant service.
+
+| Input | Result |
+|---|---|
+| “create a link for 5 litres of olive oil at 70 euros with 10 euros shipping to France” | Link proposal with fee and net |
+| “record a sale of 150 dinars to Ali” | Income proposal |
+| “record an expense of 40 euros for packaging” | Expense proposal |
+| “where is order W-1042” | Read-only order summary |
+| “explain the fee on 80 euros” | Read-only fee quote |
+| Missing fields or unknown intent | `needs_clarification` with the missing list |
+| Policy blocks the amount | `blocked` with the policy decision |
+| Speech provider down | `unavailable` with reason `speech` |
+| Clearly unrelated request | `off_topic` with a kind redirect back to Wassla |
+| Memory enabled | The user turn and the assistant outcome are stored, redacted and user-deletable |
+
+`handleText` parses typed text. `handleAudio` uses the `VoicePipeline` and returns the same result shape. Nothing is saved; proposals still need confirmation.
+
+## 8. What is not included
 
 - The real model calls and prompt routing.
 - The NestJS HTTP module and database tables.

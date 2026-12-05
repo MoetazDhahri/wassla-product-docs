@@ -5,6 +5,7 @@
 **Related:** [Autonomous bill payments](../01-business-logic/15-autonomous-bill-payments.md) · [AI agents behavior](../01-business-logic/09-ai-agents-behavior.md) · [AI architecture](../02-architecture/07-ai-architecture.md) · [Wallet and ledger](../01-business-logic/04-wallet-and-ledger-rules.md) · [Security and privacy](../02-architecture/08-security-and-privacy.md) · [AI conversation style](../03-design/09-ai-conversation-style.md) · [Regulatory checklist](../05-risk-compliance/01-regulatory-and-legal-checklist.md) · [Risk register](../05-risk-compliance/02-risk-register.md) · [ADR-010](ADR-010-ai-agent-guardrails.md) · [ADR-015](ADR-015-data-residency-and-privacy.md) · [ADR-018](ADR-018-chargeback-liability.md)
 
 **Status:** Proposed. Simulation only until the partner bank and a lawyer approve real-money execution `[CONFIRM]`.
+**Internal product approval:** recorded on 2026-12-05 by the product owner. It does not replace the partner bank, lawyer or regulator approval for real money.
 **Date:** 2026-12-05
 
 ## Context

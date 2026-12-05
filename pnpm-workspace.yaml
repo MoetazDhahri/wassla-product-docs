@@ -1,0 +1,8 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 12 requires an explicit decision for dependency lifecycle scripts.
+# Scarf is telemetry from the Prism dependency tree; deny it.
+allowBuilds:
+  '@scarf/scarf': false

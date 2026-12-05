@@ -264,8 +264,8 @@ flowchart LR
 
 | Item | Decision |
 |---|---|
-| Provider | Claude models through the Anthropic API with tool use. A provider abstraction means a second provider can be added without touching agents |
-| Tiers | **Strong tier** for the Assistant and for agent reasoning that needs judgment (dispute summaries, coach, forecaster). **Fast tier** for parsing, classification, intent detection and redaction checks. Concrete model names and versions live in configuration, pinned, and change only after the evaluation gate |
+| Provider | **Z.ai GLM-4.7-Flash** (`glm-4.7-flash`) at `https://api.z.ai/api/paas/v4/chat/completions`, free, through the provider port. Anthropic models are the fallback provider. A provider abstraction means the model can change without touching agents |
+| Tiers | GLM-4.7-Flash serves the Assistant and agent reasoning by default; the fallback Anthropic tiers are **strong** for judgment and **fast** for parsing, classification and intent detection. Concrete model names and versions live in configuration, pinned, and change only after the evaluation gate |
 | Prompt caching | Static parts (system prompt, tool definitions) are cached where the provider supports it |
 | Per-run limits | At most 8 tool calls; input at most about 12,000 tokens; output at most 1,000 tokens `[PROPOSED]` |
 | Daily budget | Per seller: messages and cost caps (section 13) |
