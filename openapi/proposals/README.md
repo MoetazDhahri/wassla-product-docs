@@ -130,3 +130,61 @@ It references the live file for shared errors, parameters and schemas
 | assistant | `GET /v1/voice/transcriptions/{id}` | The transcript, shown to the seller before anything is saved |  | yes | P4 |
 
 Owners: P1 = P1 Money, P2 = P2 Trust & Platform, P4 = P4 Business & Intelligence.
+
+## payments-and-crowdfunding.yaml
+
+Draft contract for **paying an order** and for **goal-or-refund crowdfunding**. 14 operations,
+all with examples; `pnpm openapi:lint:payments` and `pnpm openapi:examples:payments` check it,
+`pnpm mock:payments` serves it on port 4012.
+
+| Tag | Operation | Purpose | Auth | In catalog |
+|---|---|---|---|---|
+| payments | `POST /v1/public/orders/{id}/payment-session` | Start payment on the partner page (idempotent, 30 minutes) | buyer token | yes (`M-08`) |
+| payments | `GET /v1/public/orders/{id}/payment-session` | Latest session, for the return page | buyer token | **new** |
+| crowdfunding | `GET /v1/campaigns` | The seller's campaigns | seller | **new** |
+| crowdfunding | `POST /v1/campaigns` | Create a draft campaign and its escrow contract | seller | **new** |
+| crowdfunding | `GET /v1/campaigns/{id}` | One campaign | seller | **new** |
+| crowdfunding | `POST /v1/campaigns/{id}/activate` | Open for pledges | seller | **new** |
+| crowdfunding | `POST /v1/campaigns/{id}/cancel` | Cancel before any pledge | seller | **new** |
+| crowdfunding | `GET /v1/campaigns/{id}/pledges` | Backers by first name | seller | **new** |
+| crowdfunding | `GET /v1/campaigns/{id}/contract` | Escrow contract: parties, fee, milestone, terms hash | seller | **new** |
+| crowdfunding | `GET /v1/campaigns/{id}/contract/events` | Immutable, hash-chained event history | seller | **new** |
+| crowdfunding | `POST /v1/campaigns/{id}/delivery-declaration` | Tell Wassla the rewards were delivered | seller | **new** |
+| crowdfunding | `GET /v1/public/campaigns/{id}` | Public campaign page | none | **new** |
+| crowdfunding | `POST /v1/public/campaigns/{id}/pledges` | Pledge and start payment | none | **new** |
+| crowdfunding | `GET /v1/public/pledges/{id}` | A backer's pledge | backer token | **new** |
+
+It matches the domain already on main (`@wassla/crowdfunding`, `money.campaigns`, 4% fee,
+goal-or-refund, delivery approval) and does not change it.
+
+### Open decisions (need an owner)
+
+1. **Move the payment session into `wassla-v1.yaml` first.** It is already in
+   `05-api-and-events.md` section 2.6 and without it the buyer screens cannot take a payment.
+   Crowdfunding can wait for the rest of this file. (P1)
+2. **Backers have no account.** The migration makes `campaign_pledges.backer_id` a foreign key
+   to `auth.users`. This draft pledges without an account (a `backerToken` for one pledge, like
+   `buyerToken`). That needs `backer_id` to become nullable with the backer's email stored, or
+   backers to sign up. (P4, P2)
+3. **A pending pledge state.** The domain has `PLEDGED`, `RELEASED`, `REFUNDED`. This draft adds
+   `AWAITING_PAYMENT` so a pledge counts toward the goal only after the partner confirms capture. (P4, P1)
+4. **Who approves delivery.** The domain approves delivery as the platform. This draft lets the
+   creator declare delivery and leaves approval, release and refund as server or ops actions with
+   no endpoint here. (P4, P2)
+5. **One reward, no tiers.** The domain has a single `reward_description` and `reward_units`.
+   Tiers like the pledge sheets in the references need their own design. (P4)
+6. **Currency.** The domain is EUR only; the table also allows TND. This draft returns `Currency`. (P1)
+7. **Photos.** A campaign needs a cover photo; that depends on `POST /v1/uploads/intents` from
+   the other proposal. (P2)
+
+### Reference screens (Mobbin, iOS)
+
+Pool and fundraiser screens used to shape the campaign and pledge flows:
+[PayPal pool](https://mobbin.com/screens/328f3e01-26f1-4efe-a5b7-be456aab3276),
+[PayPal create pool](https://mobbin.com/screens/c0be09db-d68b-4e7a-983e-093908fc49e8),
+[GoFundMe manage fundraiser](https://mobbin.com/screens/32e727ad-9ac8-4c60-a1c1-17afd50aeb68),
+[GoFundMe begin journey](https://mobbin.com/screens/6749789e-df0e-4e62-b2d6-b093a182f067),
+[Cash App pool](https://mobbin.com/screens/5e07a78d-e7bf-42cd-a414-ca1683ca4ff5),
+[Finch fundraiser progress](https://mobbin.com/screens/4b8a9e52-c306-45ab-b4a3-300040470ace),
+[Commons challenge](https://mobbin.com/screens/4021a35a-09d4-4c63-9971-eafa2774b09c),
+[Substack pledge sheet](https://mobbin.com/screens/3f4dcd74-9b0f-4c34-b9ff-afc5c5702b98).

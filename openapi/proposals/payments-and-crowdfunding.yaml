@@ -1,0 +1,1475 @@
+# Proposal draft for team review. Not part of wassla-v1.yaml. See openapi/proposals/README.md.
+openapi: 3.1.0
+info:
+  title: 'Wassla API proposal: payment session and crowdfunding'
+  version: 0.1.0-proposal.1
+  summary: Proposed contract additions for review. Not yet part of wassla-v1.yaml.
+  description: >
+    # Wassla API proposal: payment session and crowdfunding
+
+
+    **Status: PROPOSAL for team review. Not merged into `wassla-v1.yaml`.** Nothing here is
+
+    generated into `@wassla/api-client` until the owners approve and the operations move into
+
+    the live contract (`M-30`, `ADR-017`).
+
+
+    It follows the live contract's conventions by reference: integer minor units with a
+
+    currency, `Idempotency-Key` on every state-changing call, `Accept-Language`, cursor
+
+    pagination and the `Problem` shape with a translatable `message_key`.
+
+
+    ## Payment session
+
+
+    `POST /v1/public/orders/{id}/payment-session` is in `02-architecture/05-api-and-events.md`
+
+    section 2.6 (M-08) but not in `wassla-v1.yaml`, so a buyer cannot pay in the app yet. This
+
+    file adds it, plus a read (`GET`) for the return page, which the catalog does not list.
+
+
+    ## Crowdfunding
+
+
+    Matches the domain merged in `@wassla/crowdfunding` and `money.campaigns`: a creator sets a
+
+    goal and a deadline, backers pledge, pledges are held, a funded campaign releases the net to
+
+    the creator and the fee (4%) to Wassla after delivery is approved, and a failed or cancelled
+
+    campaign refunds every pledge.
+
+
+    Not in this file: ops approving delivery and releasing money (`confirmDelivery`,
+
+    `releaseCampaign`, `refundCampaign` stay server-side jobs or ops actions), a reward catalog
+
+    with several tiers, and campaign photos (needs `POST /v1/uploads/intents` from the other
+    proposal).
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:4012
+    description: Local proposal mock
+tags:
+  - name: payments
+    description: Start and read a buyer payment on the partner hosted page. Owner P1.
+  - name: crowdfunding
+    description: Goal-or-refund campaigns, pledges and the escrow contract. Owner P4.
+security:
+  - sellerAuth: []
+paths:
+  /v1/public/orders/{id}/payment-session:
+    post:
+      tags:
+        - payments
+      operationId: createPaymentSession
+      summary: Start payment for an order on the partner hosted page
+      description:
+        'Moves the order to `AWAITING_PAYMENT` and returns the partner page. Idempotent: the
+        same key, or a second tap while a session is pending, returns the existing session with
+        `200` instead of charging twice (`DUPLICATE_ATTEMPT`). The session expires after 30 minutes.
+        Wassla never sees card data.'
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/OrderId
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentSessionRequest'
+            example:
+              return_url: https://wassla.example/o/018f0f47/return
+      responses:
+        '201':
+          description: A new payment session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSession'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000801
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: PENDING
+                amount_minor: 8000
+                currency: EUR
+                redirect_url: https://pay.partner.example/s/9f3a
+                expires_at: 2026-12-05T20:10:00Z
+                simulated: true
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/PaymentRefused'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: true
+      x-owner: P1
+      security:
+        - buyerToken: []
+    get:
+      tags:
+        - payments
+      operationId: getPaymentSession
+      summary: The latest payment session of an order
+      description:
+        'The return page (BY-04) reads this. The partner return URL alone is never trusted:
+        `PAID` appears only after the webhook or reconciler confirms capture.'
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/OrderId
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The latest session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSession'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000801
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: PAID
+                amount_minor: 8000
+                currency: EUR
+                redirect_url: null
+                expires_at: 2026-12-05T20:10:00Z
+                simulated: true
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P1
+      security:
+        - buyerToken: []
+  /v1/campaigns:
+    get:
+      tags:
+        - crowdfunding
+      operationId: listCampaigns
+      summary: List the seller's campaigns, newest first
+      parameters:
+        - $ref: '#/components/parameters/CampaignStateFilter'
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Campaigns.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000501
+                    title: Atelier loom
+                    description: A second loom for the atelier.
+                    reward_description: One handwoven scarf per 40 EUR
+                    goal_minor: 200000
+                    currency: EUR
+                    deadline: 2027-01-15T22:59:59Z
+                    state: ACTIVE
+                    pledged_minor: 85000
+                    backer_count: 17
+                    fee_bps: 400
+                    version: 3
+                    created_at: 2026-12-05T19:40:00Z
+                    activated_at: 2026-12-05T19:40:00Z
+                    closed_at: null
+                    settled_at: null
+                next_cursor: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+    post:
+      tags:
+        - crowdfunding
+      operationId: createCampaign
+      summary: Create a campaign and its escrow contract (draft)
+      description: The campaign starts as `DRAFT` and accepts no pledges until activated. The escrow
+        contract is created with it and its terms are hashed.
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCampaignRequest'
+            example:
+              title: Atelier loom
+              description: A second loom for the atelier.
+              reward_description: One handwoven scarf per 40 EUR
+              goal_minor: 200000
+              deadline: 2027-01-15T22:59:59Z
+      responses:
+        '201':
+          description: The draft campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000501
+                title: Atelier loom
+                description: A second loom for the atelier.
+                reward_description: One handwoven scarf per 40 EUR
+                goal_minor: 200000
+                currency: EUR
+                deadline: 2027-01-15T22:59:59Z
+                state: DRAFT
+                pledged_minor: 0
+                backer_count: 0
+                fee_bps: 400
+                version: 0
+                created_at: 2026-12-05T19:40:00Z
+                activated_at: null
+                closed_at: null
+                settled_at: null
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '422':
+          $ref: '#/components/responses/CampaignRule'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/campaigns/{id}:
+    get:
+      tags:
+        - crowdfunding
+      operationId: getCampaign
+      summary: One of the seller's campaigns
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000501
+                title: Atelier loom
+                description: A second loom for the atelier.
+                reward_description: One handwoven scarf per 40 EUR
+                goal_minor: 200000
+                currency: EUR
+                deadline: 2027-01-15T22:59:59Z
+                state: ACTIVE
+                pledged_minor: 85000
+                backer_count: 17
+                fee_bps: 400
+                version: 3
+                created_at: 2026-12-05T19:40:00Z
+                activated_at: 2026-12-05T19:40:00Z
+                closed_at: null
+                settled_at: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/campaigns/{id}/activate:
+    post:
+      tags:
+        - crowdfunding
+      operationId: activateCampaign
+      summary: Open the campaign for pledges
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The campaign is active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000501
+                title: Atelier loom
+                description: A second loom for the atelier.
+                reward_description: One handwoven scarf per 40 EUR
+                goal_minor: 200000
+                currency: EUR
+                deadline: 2027-01-15T22:59:59Z
+                state: ACTIVE
+                pledged_minor: 0
+                backer_count: 0
+                fee_bps: 400
+                version: 1
+                created_at: 2026-12-05T19:40:00Z
+                activated_at: 2026-12-05T19:40:00Z
+                closed_at: null
+                settled_at: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/CampaignConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/campaigns/{id}/cancel:
+    post:
+      tags:
+        - crowdfunding
+      operationId: cancelCampaign
+      summary: Cancel a campaign that has no pledge yet
+      description:
+        'Refused with `campaign_has_pledges` once a pledge exists. A campaign with pledges ends
+        by the deadline: funded, or failed and refunded.'
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The campaign is cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000501
+                title: Atelier loom
+                description: A second loom for the atelier.
+                reward_description: One handwoven scarf per 40 EUR
+                goal_minor: 200000
+                currency: EUR
+                deadline: 2027-01-15T22:59:59Z
+                state: CANCELLED
+                pledged_minor: 0
+                backer_count: 0
+                fee_bps: 400
+                version: 1
+                created_at: 2026-12-05T19:40:00Z
+                activated_at: null
+                closed_at: 2026-12-05T19:40:00Z
+                settled_at: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/CampaignConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/campaigns/{id}/pledges:
+    get:
+      tags:
+        - crowdfunding
+      operationId: listCampaignPledges
+      summary: Pledges to a campaign, newest first
+      description: Backers appear by first name only.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Pledges.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PledgeList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000601
+                    backer_label: Lea
+                    amount_minor: 4000
+                    reward_units: 1
+                    state: PLEDGED
+                    created_at: 2026-12-05T19:40:00Z
+                next_cursor: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/campaigns/{id}/contract:
+    get:
+      tags:
+        - crowdfunding
+      operationId: getCampaignContract
+      summary: The escrow contract of a campaign
+      description:
+        Parties, goal, fee, the delivery milestone and the hash of the terms. `net_minor` is
+        what the creator receives after the fee.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The contract.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscrowContract'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000701
+                campaign_id: 018f1a00-0000-7000-8000-000000000501
+                state: ACTIVE
+                currency: EUR
+                goal_minor: 200000
+                funded_minor: 85000
+                fee_minor: 3400
+                net_minor: 81600
+                fee_bps: 400
+                deadline: 2027-01-15T22:59:59Z
+                contract_version: 1
+                terms_hash: sha256:5b0c7d1f9a2e
+                parties:
+                  - role: CREATOR
+                    label: Hamdi
+                  - role: PLATFORM
+                    label: Wassla
+                milestones:
+                  - sequence: 1
+                    title: Delivery of rewards
+                    amount_minor: 85000
+                    status: PENDING
+                    approved_at: null
+                    released_at: null
+                created_at: 2026-12-05T19:40:00Z
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/campaigns/{id}/contract/events:
+    get:
+      tags:
+        - crowdfunding
+      operationId: listCampaignContractEvents
+      summary: The immutable event history of the contract, oldest first
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Contract events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractEventList'
+              example:
+                items:
+                  - sequence: 1
+                    type: contract.created
+                    actor_type: CREATOR
+                    occurred_at: 2026-12-05T19:40:00Z
+                    prev_hash: null
+                    row_hash: sha256:aa11
+                  - sequence: 2
+                    type: contract.activated
+                    actor_type: CREATOR
+                    occurred_at: 2026-12-05T19:40:00Z
+                    prev_hash: sha256:aa11
+                    row_hash: sha256:bb22
+                next_cursor: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/campaigns/{id}/delivery-declaration:
+    post:
+      tags:
+        - crowdfunding
+      operationId: declareCampaignDelivery
+      summary: Tell Wassla the rewards were delivered
+      description: 'Only after the campaign is `FUNDED`. This does not release money: the delivery
+        milestone is approved by Wassla (`contract.delivery.approved`), then the net is released to
+        the creator and the fee to Wassla.'
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryDeclarationRequest'
+            example:
+              note: All 21 scarves were posted on 2027-02-02.
+              tracking_reference: RR123456789TN
+      responses:
+        '200':
+          description: The contract with the declaration recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscrowContract'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000701
+                campaign_id: 018f1a00-0000-7000-8000-000000000501
+                state: FUNDED
+                currency: EUR
+                goal_minor: 200000
+                funded_minor: 85000
+                fee_minor: 3400
+                net_minor: 81600
+                fee_bps: 400
+                deadline: 2027-01-15T22:59:59Z
+                contract_version: 1
+                terms_hash: sha256:5b0c7d1f9a2e
+                parties:
+                  - role: CREATOR
+                    label: Hamdi
+                  - role: PLATFORM
+                    label: Wassla
+                milestones:
+                  - sequence: 1
+                    title: Delivery of rewards
+                    amount_minor: 85000
+                    status: PENDING
+                    approved_at: null
+                    released_at: null
+                created_at: 2026-12-05T19:40:00Z
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/CampaignConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/public/campaigns/{id}:
+    get:
+      tags:
+        - crowdfunding
+      operationId: getPublicCampaign
+      summary: The public campaign page
+      description:
+        No account. Shows the goal, how much is pledged, the deadline and the seller trust
+        card. States other than `ACTIVE` are shown read-only.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCampaign'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000501
+                title: Atelier loom
+                description: A second loom for the atelier.
+                reward_description: One handwoven scarf per 40 EUR
+                goal_minor: 200000
+                currency: EUR
+                deadline: 2027-01-15T22:59:59Z
+                state: ACTIVE
+                pledged_minor: 85000
+                backer_count: 17
+                seller:
+                  display_name: Hamdi
+                  level: L1
+                  completed_orders: 12
+                simulation: true
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+      security: []
+  /v1/public/campaigns/{id}/pledges:
+    post:
+      tags:
+        - crowdfunding
+      operationId: createPledge
+      summary: Pledge to a campaign and start payment
+      description:
+        No account. Returns a token for this pledge only and a payment session on the partner
+        page. The pledge counts toward the goal only after the partner confirms capture. If the
+        campaign fails or is cancelled the money is returned.
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePledgeRequest'
+            example:
+              backer_email: lea@example.fr
+              backer_name: Lea Martin
+              amount_minor: 4000
+              reward_units: 1
+              language: fr
+              return_url: https://wassla.example/c/018f1a00/return
+              accept_terms: true
+      responses:
+        '201':
+          description: The pledge and its payment session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PledgeCreated'
+              example:
+                backer_token: bt_9f3a7c1e5d2b4a68
+                pledge:
+                  id: 018f1a00-0000-7000-8000-000000000601
+                  campaign_id: 018f1a00-0000-7000-8000-000000000501
+                  campaign_title: Atelier loom
+                  amount_minor: 4000
+                  currency: EUR
+                  reward_units: 1
+                  state: AWAITING_PAYMENT
+                  created_at: 2026-12-05T19:40:00Z
+                  campaign_state: ACTIVE
+                  refund_expected: false
+                payment_session:
+                  id: 018f1a00-0000-7000-8000-000000000801
+                  order_id: 018f1a00-0000-7000-8000-000000000601
+                  state: PENDING
+                  amount_minor: 4000
+                  currency: EUR
+                  redirect_url: https://pay.partner.example/s/9f3a
+                  expires_at: 2026-12-05T20:10:00Z
+                  simulated: true
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/CampaignConflict'
+        '422':
+          $ref: '#/components/responses/CampaignRule'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+      security: []
+  /v1/public/pledges/{id}:
+    get:
+      tags:
+        - crowdfunding
+      operationId: getBackerPledge
+      summary: A backer's pledge and what happens to the money
+      parameters:
+        - $ref: '#/components/parameters/PledgeId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The pledge.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackerPledge'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000601
+                campaign_id: 018f1a00-0000-7000-8000-000000000501
+                campaign_title: Atelier loom
+                amount_minor: 4000
+                currency: EUR
+                reward_units: 1
+                state: PLEDGED
+                created_at: 2026-12-05T19:40:00Z
+                campaign_state: ACTIVE
+                refund_expected: false
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+      security:
+        - backerToken: []
+components:
+  securitySchemes:
+    sellerAuth:
+      $ref: ../wassla-v1.yaml#/components/securitySchemes/sellerAuth
+    buyerToken:
+      $ref: ../wassla-v1.yaml#/components/securitySchemes/buyerToken
+    backerToken:
+      type: http
+      scheme: bearer
+      description: Signed token scoped to one pledge. Proposed; same shape as `buyerToken`.
+  parameters:
+    CampaignId:
+      name: id
+      in: path
+      required: true
+      description: Campaign identifier.
+      schema:
+        type: string
+        format: uuid
+    PledgeId:
+      name: id
+      in: path
+      required: true
+      description: Pledge identifier.
+      schema:
+        type: string
+        format: uuid
+    CampaignStateFilter:
+      name: state
+      in: query
+      required: false
+      description: Only campaigns in this state.
+      schema:
+        $ref: '#/components/schemas/CampaignState'
+  responses:
+    PaymentRefused:
+      description: The payment cannot start. Nothing was charged.
+      content:
+        application/json:
+          schema:
+            $ref: ../wassla-v1.yaml#/components/schemas/Problem
+          examples:
+            link_expired:
+              value:
+                type: https://errors.wassla.example/link-expired
+                code: link_expired
+                status: 409
+                message_key: error.link_expired
+                detail: The payment link expired before payment started.
+                trace_id: 018f1a00-0000-7000-8000-00000000e410
+            out_of_stock:
+              value:
+                type: https://errors.wassla.example/out-of-stock
+                code: out_of_stock
+                status: 409
+                message_key: error.out_of_stock
+                detail: The last unit was bought by someone else.
+                trace_id: 018f1a00-0000-7000-8000-00000000e411
+            order_not_payable:
+              value:
+                type: https://errors.wassla.example/order-not-payable
+                code: order_not_payable
+                status: 409
+                message_key: error.order_not_payable
+                detail: The order is no longer waiting for payment.
+                trace_id: 018f1a00-0000-7000-8000-00000000e412
+    CampaignConflict:
+      description: The campaign state does not allow this.
+      content:
+        application/json:
+          schema:
+            $ref: ../wassla-v1.yaml#/components/schemas/Problem
+          examples:
+            campaign_not_active:
+              value:
+                type: https://errors.wassla.example/campaign-not-active
+                code: campaign_not_active
+                status: 409
+                message_key: error.campaign_not_active
+                detail: The campaign is not accepting pledges.
+                trace_id: 018f1a00-0000-7000-8000-00000000e410
+            campaign_deadline_passed:
+              value:
+                type: https://errors.wassla.example/campaign-deadline-passed
+                code: campaign_deadline_passed
+                status: 409
+                message_key: error.campaign_deadline_passed
+                detail: The campaign deadline has passed.
+                trace_id: 018f1a00-0000-7000-8000-00000000e411
+            campaign_has_pledges:
+              value:
+                type: https://errors.wassla.example/campaign-has-pledges
+                code: campaign_has_pledges
+                status: 409
+                message_key: error.campaign_has_pledges
+                detail: A campaign with pledges cannot be cancelled by the creator.
+                trace_id: 018f1a00-0000-7000-8000-00000000e412
+            version_conflict:
+              value:
+                type: https://errors.wassla.example/version-conflict
+                code: version_conflict
+                status: 409
+                message_key: error.version_conflict
+                detail: Reload and try again.
+                trace_id: 018f1a00-0000-7000-8000-00000000e413
+    CampaignRule:
+      description: A campaign rule refused the request.
+      content:
+        application/json:
+          schema:
+            $ref: ../wassla-v1.yaml#/components/schemas/Problem
+          examples:
+            goal_below_minimum:
+              value:
+                type: https://errors.wassla.example/goal-below-minimum
+                code: goal_below_minimum
+                status: 422
+                message_key: error.goal_below_minimum
+                detail: The goal is below the minimum of 10.00 EUR.
+                errors:
+                  - field: goal_minor
+                    code: below_minimum
+                    message_key: error.goal_below_minimum
+                trace_id: 018f1a00-0000-7000-8000-00000000e423
+            deadline_in_past:
+              value:
+                type: https://errors.wassla.example/deadline-in-past
+                code: deadline_in_past
+                status: 422
+                message_key: error.deadline_in_past
+                detail: The deadline must be in the future.
+                errors:
+                  - field: deadline
+                    code: in_past
+                    message_key: error.deadline_in_past
+                trace_id: 018f1a00-0000-7000-8000-00000000e424
+  schemas:
+    PaymentSessionState:
+      type: string
+      enum:
+        - PENDING
+        - PAID
+        - NOT_COMPLETED
+        - EXPIRED
+      description:
+        '`PENDING`: the buyer is on the partner page or the result is not known yet (show "do
+        not pay again"). `PAID`: capture confirmed by the partner webhook or the reconciler, never
+        by the return URL. `NOT_COMPLETED`: the buyer left or the partner declined. `EXPIRED`: older
+        than 30 minutes (`BR-ORD-02`).'
+    CreatePaymentSessionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - return_url
+      properties:
+        return_url:
+          type: string
+          format: uri
+          maxLength: 500
+          description: Where the partner sends the buyer back. Informational only.
+    PaymentSession:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - order_id
+        - state
+        - amount_minor
+        - currency
+        - redirect_url
+        - expires_at
+        - simulated
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/PaymentSessionState'
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: The exact total the buyer was shown.
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        redirect_url:
+          type:
+            - string
+            - 'null'
+          format: uri
+          description: The partner hosted page. Null once the session is no longer payable.
+        expires_at:
+          type: string
+          format: date-time
+        simulated:
+          type: boolean
+          description: True while the partner is simulated; no real money moves.
+    CampaignState:
+      type: string
+      enum:
+        - DRAFT
+        - ACTIVE
+        - FUNDED
+        - SETTLED
+        - FAILED
+        - REFUNDED
+        - CANCELLED
+      description:
+        '`DRAFT` editable. `ACTIVE` accepting pledges until the deadline. `FUNDED` goal met,
+        waiting for delivery. `SETTLED` released to the creator. `FAILED` deadline passed below the
+        goal. `REFUNDED` pledges returned. `CANCELLED` cancelled before any pledge.'
+    PledgeState:
+      type: string
+      enum:
+        - AWAITING_PAYMENT
+        - PLEDGED
+        - RELEASED
+        - REFUNDED
+      description: '`AWAITING_PAYMENT` is proposed here and is not in the current domain
+        (`@wassla/crowdfunding` has `PLEDGED`, `RELEASED`, `REFUNDED`): a pledge only counts toward
+        the goal once the partner confirms capture.'
+    ContractState:
+      type: string
+      enum:
+        - DRAFT
+        - ACTIVE
+        - FUNDED
+        - SETTLED
+        - REFUNDED
+        - CANCELLED
+    MilestoneStatus:
+      type: string
+      enum:
+        - PENDING
+        - APPROVED
+        - RELEASED
+    ContractActorType:
+      type: string
+      enum:
+        - CREATOR
+        - BACKER
+        - PLATFORM
+        - SYSTEM
+    CreateCampaignRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - description
+        - reward_description
+        - goal_minor
+        - deadline
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        reward_description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: What each backer receives per unit pledged.
+        goal_minor:
+          type: integer
+          minimum: 0
+          description: At least 1000 (10.00 EUR).
+        deadline:
+          type: string
+          format: date-time
+          description: In the future. Funding closes at this instant.
+    Campaign:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - reward_description
+        - goal_minor
+        - currency
+        - deadline
+        - state
+        - pledged_minor
+        - backer_count
+        - fee_bps
+        - version
+        - created_at
+        - activated_at
+        - closed_at
+        - settled_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        reward_description:
+          type: string
+        goal_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        deadline:
+          type: string
+          format: date-time
+        state:
+          $ref: '#/components/schemas/CampaignState'
+        pledged_minor:
+          type: integer
+          minimum: 0
+          description: Counts only captured pledges.
+        backer_count:
+          type: integer
+          minimum: 0
+        fee_bps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Platform fee on a funded campaign, 400 means 4%.
+        version:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        activated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        closed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        settled_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    CampaignList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Campaign'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    Pledge:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - backer_label
+        - amount_minor
+        - reward_units
+        - state
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        backer_label:
+          type: string
+          description: First name only.
+        amount_minor:
+          type: integer
+          minimum: 0
+        reward_units:
+          type: integer
+          minimum: 1
+        state:
+          $ref: '#/components/schemas/PledgeState'
+        created_at:
+          type: string
+          format: date-time
+    PledgeList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pledge'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    ContractMilestone:
+      type: object
+      additionalProperties: false
+      required:
+        - sequence
+        - title
+        - amount_minor
+        - status
+        - approved_at
+        - released_at
+      properties:
+        sequence:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        amount_minor:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/MilestoneStatus'
+        approved_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        released_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    ContractParty:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - label
+      properties:
+        role:
+          type: string
+          enum:
+            - CREATOR
+            - BACKER
+            - PLATFORM
+        label:
+          type: string
+    EscrowContract:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - campaign_id
+        - state
+        - currency
+        - goal_minor
+        - funded_minor
+        - fee_minor
+        - net_minor
+        - fee_bps
+        - deadline
+        - contract_version
+        - terms_hash
+        - parties
+        - milestones
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaign_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/ContractState'
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        goal_minor:
+          type: integer
+          minimum: 0
+        funded_minor:
+          type: integer
+          minimum: 0
+        fee_minor:
+          type: integer
+          minimum: 0
+        net_minor:
+          type: integer
+          minimum: 0
+          description: What the creator receives once released. `funded_minor = fee_minor + net_minor`.
+        fee_bps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        deadline:
+          type: string
+          format: date-time
+        contract_version:
+          type: integer
+          minimum: 1
+        terms_hash:
+          type: string
+          description: Hash of the terms both sides saw, so the text cannot change afterwards.
+        parties:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractParty'
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractMilestone'
+        created_at:
+          type: string
+          format: date-time
+    ContractEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - sequence
+        - type
+        - actor_type
+        - occurred_at
+        - prev_hash
+        - row_hash
+      properties:
+        sequence:
+          type: integer
+          minimum: 1
+        type:
+          type: string
+          description: For example `contract.delivery.approved`.
+        actor_type:
+          $ref: '#/components/schemas/ContractActorType'
+        occurred_at:
+          type: string
+          format: date-time
+        prev_hash:
+          type:
+            - string
+            - 'null'
+        row_hash:
+          type: string
+          description: Hash chain over the events, so any edit is detectable.
+    ContractEventList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractEvent'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    DeliveryDeclarationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - note
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: What was delivered and how.
+        tracking_reference:
+          type:
+            - string
+            - 'null'
+          maxLength: 100
+    PublicCampaign:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - reward_description
+        - goal_minor
+        - currency
+        - deadline
+        - state
+        - pledged_minor
+        - backer_count
+        - seller
+        - simulation
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        reward_description:
+          type: string
+        goal_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        deadline:
+          type: string
+          format: date-time
+        state:
+          $ref: '#/components/schemas/CampaignState'
+        pledged_minor:
+          type: integer
+          minimum: 0
+        backer_count:
+          type: integer
+          minimum: 0
+        seller:
+          $ref: ../wassla-v1.yaml#/components/schemas/PublicSeller
+        simulation:
+          type: boolean
+    CreatePledgeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - backer_email
+        - backer_name
+        - amount_minor
+        - reward_units
+        - language
+        - return_url
+        - accept_terms
+      properties:
+        backer_email:
+          type: string
+          format: email
+          maxLength: 254
+        backer_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount_minor:
+          type: integer
+          minimum: 1
+        reward_units:
+          type: integer
+          minimum: 1
+          maximum: 99
+        language:
+          $ref: ../wassla-v1.yaml#/components/schemas/Language
+        return_url:
+          type: string
+          format: uri
+          maxLength: 500
+        accept_terms:
+          type: boolean
+          const: true
+    BackerPledge:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - campaign_id
+        - campaign_title
+        - amount_minor
+        - currency
+        - reward_units
+        - state
+        - created_at
+        - campaign_state
+        - refund_expected
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaign_id:
+          type: string
+          format: uuid
+        campaign_title:
+          type: string
+        amount_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        reward_units:
+          type: integer
+          minimum: 1
+        state:
+          $ref: '#/components/schemas/PledgeState'
+        created_at:
+          type: string
+          format: date-time
+        campaign_state:
+          $ref: '#/components/schemas/CampaignState'
+        refund_expected:
+          type: boolean
+          description: True when the campaign failed or was cancelled and the money is on its way back.
+    PledgeCreated:
+      type: object
+      additionalProperties: false
+      required:
+        - backer_token
+        - pledge
+        - payment_session
+      properties:
+        backer_token:
+          type: string
+          description: Bearer token for this pledge only. Sent by email as well.
+        pledge:
+          $ref: '#/components/schemas/BackerPledge'
+        payment_session:
+          $ref: '#/components/schemas/PaymentSession'
