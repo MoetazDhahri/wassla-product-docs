@@ -12,6 +12,8 @@ export type { ButtonProps, ButtonVariant } from './Button.js';
 export { TextField } from './TextField.js';
 export type { TextFieldProps } from './TextField.js';
 export { Screen } from './Screen.js';
+export { Checkbox } from './Checkbox.js';
+export type { CheckboxProps } from './Checkbox.js';
 export { Toggle } from './Toggle.js';
 export type { ToggleProps } from './Toggle.js';
 export { ChipTabs } from './ChipTabs.js';

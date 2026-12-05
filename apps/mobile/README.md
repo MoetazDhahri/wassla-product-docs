@@ -35,6 +35,32 @@ sign in. The session is kept in memory only; persisting the refresh token needs
 | SC-13 My links | `/links` | `GET /v1/links` | Loading, empty, error and retry states; cursor pagination ("Show more" keeps what is on screen if a page fails); status chips with symbol and words, unknown statuses shown as disabled; a 401 sends the seller back to sign-in. |
 | SC-11 Create link | `/links/new` | `POST /v1/links` | Live "Buyer pays", fee and "You receive" from `@wassla/domain`. One idempotency key per payload; retry reuses it. |
 
+### Buyer screens (no account)
+
+The buyer has no account. Buyer routes are **not** wrapped in `AuthGate`, use
+their own client (`BuyerApiProvider`, never the seller's session token) and
+carry one order's buyer token only. Each screen sits inside `BuyerShell`:
+Simulation banner (from `GET /v1/meta/environment`, silent if it fails), brand,
+a language switcher with each language in its own script, and the "your payment
+is held" footer. The first buyer screen of a visit picks the language from the
+browser (Arabic, French, English, else English); a manual choice is never
+overridden.
+
+| Screen | Route | API | Notes |
+|---|---|---|---|
+| BY-01 Link page, BY-08 Link not available | `/p/[slug]` | `GET /v1/public/links/{slug}` | Seller trust card (verified or not, completed orders), exact total (price + shipping), how protection works, low-stock note. 404, 410 and sold out show "not available" and say nothing was charged; a network failure shows a retry instead. Switching language does not reload the offer. |
+| BY-02 Delivery details | `/p/[slug]/checkout` | `POST /v1/public/links/{slug}/orders` | Email, name, country (only the link's destination countries), address, quantity (capped at stock and 99), terms box never pre-ticked. Blur-first validation, errors clear as the buyer fixes them. Live total. One Idempotency-Key per payload: the same form sent again reuses it, a changed form gets a new one. The buyer token is kept in memory for the visit only. |
+| BY-05 Order status | `/o/[id]?t=<buyer token>` | `GET /v1/public/orders/{id}` | The token in the emailed link wins over the one saved at checkout; with neither, nothing is requested and the buyer is told to use the link in their email. State as symbol and words in the buyer's wording ("Paid, held safely"), with what happens next to the money. "It arrived" only when SHIPPED or DELIVERED_PENDING; "I have a problem" only while the money is held. Unknown states shown neutrally. Private-link warning on the page. |
+| BY-06 Confirm arrival | `/o/[id]/confirm` | `POST /v1/public/orders/{id}/confirm-delivery` | Two steps; the second says the seller will be paid and it cannot be undone. One key per decision, reused on retry. 409 says the order already moved on and links to it. |
+| BY-07 Report a problem | `/o/[id]/problem` | `POST /v1/public/orders/{id}/disputes` | Says first that the payment to the seller is paused, the seller has 72 hours and we decide within 5 working days. Reason (radio, shape not colour), description up to 2000, contact. The confirmation shows the real reply and decision dates from the response. |
+
+**Not built because the contract has no field or endpoint for it** (the contract
+changes first, `ADR-017`): paying (there is no payment session endpoint, so an
+order stays "not paid yet" and the screen says nothing was charged), a buyer
+order timeline, cancelling an order, a receipt, photos on a dispute, a buyer
+phone number, and the product photo, description, return policy and expiry on
+the link page. These are listed for the team in the PR.
+
 Fields in the screen catalog that the contract does not carry yet (photo, expiry,
 destination countries, receive currency, voice) are **not** built: the contract
 changes first (`M-30`, `ADR-017`).
