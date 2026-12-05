@@ -20,7 +20,8 @@
 | Totals | `src/link.ts` | `orderTotalMinor` and `linkTotalMinor` — price × quantity + shipping (`BR-ORD-10`) |
 | States | `src/link.ts` | `activateLink`, `pauseLink`, `disableLink`, `effectiveStatus` |
 | Guards | `src/link.ts` | `checkLink`, `isPayable` — not found, paused, expired, sold out, country not served |
-| Tests | `test/link.test.ts` | 14 tests across fields, states, reuse, totals and guards |
+| Creation rules | `src/validation.ts` | `collectLinkIssues` — prohibited goods, per-order limit and the L0 rule (`P4-008`) |
+| Tests | `test/*.test.ts` | 26 tests across fields, states, reuse, totals, guards and creation rules |
 
 ## 2. States
 
@@ -65,6 +66,21 @@
 | `imageFileIds` | At most 5 |
 
 A failure raises `LinkValidationError` with the field name, so the screen can highlight the field without naming the person.
+
+### Creation rules (`P4-008`)
+
+`collectLinkIssues(link, context)` returns every reason the link cannot go live for this seller, in screen order. The context is injected, so the package does not reach into P2's limit service:
+
+| Code | Rule |
+|---|---|
+| `PROHIBITED_GOODS` | Title, description or goods category matches an Ops-managed rule (`BR-GDS-02`) |
+| `LIMIT_ORDER` | Price × quantity + shipping exceeds the seller's per-order limit, inclusive (`BR-KYC-04`) |
+| `SELLER_NOT_ELIGIBLE` | The seller is L0; drafting is allowed, publishing is not (`BL12` §2.2) |
+| `COUNTRY_NOT_SERVED` | A destination outside France, Italy or Germany (`BR-ORD-12`) |
+
+`DEFAULT_PROHIBITED_GOODS` covers the eight groups of `BL12` §9.2: weapons, counterfeit goods, protected wildlife, medicines, adult content, gambling, crypto and cash-like instruments. The list is data: pass `prohibitedGoods` in the context to replace it, so Ops can update it without a deploy.
+
+Latin terms are matched as whole words, so "cachemire" is not caught by a `cash` rule; non-Latin terms are matched as substrings because word boundaries do not exist for them. The default list is deliberately narrow — it does not block "médicament" in general, only prescription and controlled substances — because over-blocking a legitimate seller is the worse failure.
 
 ## 5. Tests
 
