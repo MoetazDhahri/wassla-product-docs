@@ -3,11 +3,13 @@
 **Purpose:** define how a Wassla agent can read the seller's own app data and pay bills autonomously, the mandate that authorises it, the limits and step-ups, and the simulation and legal gates before real money.
 **Owner:** P4 (Business & Intelligence), with P1 (Money) and P2 (Trust & Platform)
 **Status:** `[PROPOSED]` — simulation only until ADR-022 is approved for real money. All `[CONFIRM]` items need the partner bank or a lawyer.
-**Related:** [Rules catalog](./00-business-rules-catalog.md) · [AI agents behavior](./09-ai-agents-behavior.md) · [Wallet and ledger](./04-wallet-and-ledger-rules.md) · [Fees, FX and limits](./03-fees-fx-and-limits.md) · [KYC and risk](./07-kyc-risk-and-fraud.md) · [Notifications](./11-notifications-catalog.md) · [AI architecture](../02-architecture/07-ai-architecture.md) · [Security and privacy](../02-architecture/08-security-and-privacy.md) · [AI conversation style](../03-design/09-ai-conversation-style.md) · [ADR-022](../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md) · [ADR-010](../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-015](../04-decisions/ADR-015-data-residency-and-privacy.md) · [Regulatory checklist](../05-risk-compliance/01-regulatory-and-legal-checklist.md) · [Decision closure register](../08-engineering-spec/11-decision-closure-register.md)
+**Related:** [Rules catalog](./00-business-rules-catalog.md) · [AI agents behavior](./09-ai-agents-behavior.md) · [Wallet and ledger](./04-wallet-and-ledger-rules.md) · [Fees, FX and limits](./03-fees-fx-and-limits.md) · [KYC and risk](./07-kyc-risk-and-fraud.md) · [Notifications](./11-notifications-catalog.md) · [AI architecture](../02-architecture/07-ai-architecture.md) · [Security and privacy](../02-architecture/08-security-and-privacy.md) · [AI conversation style](../03-design/09-ai-conversation-style.md) · [ADR-022](../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md) · [ADR-010](../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-015](../04-decisions/ADR-015-data-residency-and-privacy.md) · [Regulatory checklist](../05-risk-compliance/01-regulatory-and-legal-checklist.md) · [Decision closure register](../08-engineering-spec/11-decision-closure-register.md) · [Simulation package](../packages/bill-payments-sim/README.md)
 
 ---
 
 > **This is not a replacement for `BR-AI-03` yet.** The current v1 rule still forbids agent money tools. This file is the proposed A4 design. Real-money execution is blocked until the bank, lawyer and regulator rows are answered and ADR-022 moves from Proposed to Accepted.
+>
+> **Simulation foundation:** [`packages/bill-payments-sim`](../packages/bill-payments-sim/README.md) implements the mandate, policy checks, step-up flow, kill switch, receipts and audit in memory. No real partner, ledger posting or money is connected.
 
 ## 1. Autonomy levels
 
