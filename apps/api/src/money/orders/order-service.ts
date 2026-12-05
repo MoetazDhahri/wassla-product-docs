@@ -252,10 +252,14 @@ export class OrderService {
     return this.requireOrder(client ?? this.pool, id);
   }
 
-  async listOrders(): Promise<readonly Order[]> {
-    const { rows } = await this.pool.query<OrderRow>(
-      'SELECT * FROM money.orders ORDER BY created_at DESC',
-    );
+  async listOrders(sellerId?: string): Promise<readonly Order[]> {
+    const { rows } =
+      sellerId === undefined
+        ? await this.pool.query<OrderRow>('SELECT * FROM money.orders ORDER BY created_at DESC')
+        : await this.pool.query<OrderRow>(
+            'SELECT * FROM money.orders WHERE seller_id = $1 ORDER BY created_at DESC',
+            [sellerId],
+          );
     return rows.map(mapOrder);
   }
 
