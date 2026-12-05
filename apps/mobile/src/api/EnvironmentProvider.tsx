@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { ApiClient } from '@wassla/api-client';
+import { useApi } from './ApiProvider';
 
 /**
  * Whether the connected API is a simulation build (`BR-DEM-01`).
@@ -52,4 +53,13 @@ export function EnvironmentProvider({
 /** True when this build is a simulation; false when unknown or not provided. */
 export function useSimulation(): boolean {
   return useContext(SimulationContext);
+}
+
+/**
+ * The provider wired to whichever client the tree already has, so the root
+ * layout does not have to thread the client through by hand.
+ */
+export function EnvironmentFromApi({ children }: { children: ReactNode }) {
+  const client = useApi();
+  return <EnvironmentProvider client={client}>{children}</EnvironmentProvider>;
 }

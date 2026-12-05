@@ -2,7 +2,13 @@ import { Text } from 'react-native';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '@wassla/api-client';
-import { EnvironmentProvider, useSimulation } from '../src/api/EnvironmentProvider';
+import {
+  EnvironmentFromApi,
+  EnvironmentProvider,
+  useSimulation,
+} from '../src/api/EnvironmentProvider';
+import { ApiProvider } from '../src/api/ApiProvider';
+import { SessionProvider } from '../src/auth/SessionProvider';
 import { SimulationBanner } from '../src/components/SimulationBanner';
 import { I18nProvider } from '../src/i18n/I18nProvider';
 
@@ -97,5 +103,23 @@ describe('EnvironmentProvider', () => {
   it('is off when no provider is present, so screens make no extra request', () => {
     render(<Probe />);
     expect(screen.getByTestId('probe').textContent).toBe('real');
+  });
+
+  it('takes the client from the tree through EnvironmentFromApi', async () => {
+    const GET = vi.fn(async () => ({ data: { simulation: true } }));
+    const client = { GET } as unknown as ApiClient;
+
+    render(
+      <SessionProvider>
+        <ApiProvider client={client}>
+          <EnvironmentFromApi>
+            <Probe />
+          </EnvironmentFromApi>
+        </ApiProvider>
+      </SessionProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('probe').textContent).toBe('simulation'));
+    expect(GET).toHaveBeenCalledWith('/v1/meta/environment');
   });
 });
