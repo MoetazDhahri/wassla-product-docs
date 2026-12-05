@@ -236,6 +236,12 @@ importers:
       '@wassla/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@wassla/kyc':
+        specifier: workspace:*
+        version: link:../../packages/kyc
+      '@wassla/links':
+        specifier: workspace:*
+        version: link:../../packages/links
       '@wassla/observability':
         specifier: workspace:*
         version: link:../../packages/observability

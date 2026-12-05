@@ -1,8 +1,12 @@
 import { loadEnv } from '@wassla/config';
+import { randomUUID } from 'node:crypto';
 import { PgAuthDatabase, SessionsService } from '@wassla/auth';
+import { KYC_LEVEL_CONFIG, KycService, PgKycDatabase } from '@wassla/kyc';
+import { LinkService } from '@wassla/links';
 import { createErrorTracker, createLogger, createTracing } from '@wassla/observability';
 import { createDatabasePool } from './db/client.js';
 import { createApiServer } from './http/server.js';
+import { PgLinkRepository } from './links/link-repository.js';
 import { CrowdfundingService } from './money/crowdfunding/crowdfunding-service.js';
 import { LedgerRepository } from './money/ledger/ledger-repository.js';
 import { OrderService } from './money/orders/order-service.js';
@@ -48,6 +52,16 @@ const sessions = new SessionsService(new PgAuthDatabase(pool), {
   jwtSecret: env.JWT_SIGNING_KEY,
 });
 
+const kyc = new KycService(new PgKycDatabase(pool));
+const links = new LinkService({
+  repository: new PgLinkRepository(pool),
+  now: () => new Date(),
+  // Sandbox share host; a real deployment sets its own public domain.
+  publicBaseUrl: 'https://wassla.example/p',
+  idFactory: () => randomUUID(),
+  pricingVersion: '2026-01',
+});
+
 const server = createApiServer({
   environment: env.ENVIRONMENT,
   simulation: env.SIMULATION_MODE,
@@ -58,6 +72,17 @@ const server = createApiServer({
   errorTracker,
   auth: { sessions },
   money: { orders, crowdfunding, timers },
+  links: {
+    service: links,
+    // CP-1: the seller's level and per-order limit at the moment of the call.
+    eligibility: async (sellerId) => {
+      const status = await kyc.getStatus(sellerId);
+      return {
+        level: status.level,
+        perOrderLimitMinor: KYC_LEVEL_CONFIG[status.level].perOrderMinor,
+      };
+    },
+  },
 });
 
 server.listen(env.API_PORT, '0.0.0.0', () => {
