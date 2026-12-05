@@ -33,3 +33,20 @@ export {
 } from "./fx.ts";
 
 export type { FxDirection, FxQuote, QuoteFxInput, RateSource } from "./fx.ts";
+
+export {
+  buyerTotal,
+  buyerTotalMinor,
+  previewSellerAmounts
+} from "./preview.ts";
+
+export type {
+  BuyerTotal,
+  EurSettlement,
+  OrderAmountInput,
+  PreviewInput,
+  SellerPreview,
+  SellerSettlement,
+  SettlementCurrency,
+  TndSettlement
+} from "./preview.ts";
