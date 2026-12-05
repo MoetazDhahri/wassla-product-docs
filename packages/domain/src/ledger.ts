@@ -186,7 +186,11 @@ export type PostingKind =
   | 'P-11a'
   | 'P-11b'
   | 'P-12'
-  | 'P-14';
+  | 'P-14'
+  | 'CF-01'
+  | 'CF-02'
+  | 'CF-03'
+  | 'CF-04';
 
 export interface PostingLine {
   readonly accountCode: AccountCode;
@@ -278,6 +282,7 @@ interface BaseInput {
   readonly idempotencyRef: string;
   readonly effectiveAt: Date;
   readonly orderId?: string;
+  readonly operationId?: string;
 }
 
 function draft(kind: PostingKind, input: BaseInput, lines: readonly PostingLine[]): PostingDraft {
@@ -289,8 +294,10 @@ function draft(kind: PostingKind, input: BaseInput, lines: readonly PostingLine[
     lines,
   };
   const withOrder = input.orderId === undefined ? base : { ...base, orderId: input.orderId };
-  validatePosting(withOrder);
-  return withOrder;
+  const withOperation =
+    input.operationId === undefined ? withOrder : { ...withOrder, operationId: input.operationId };
+  validatePosting(withOperation);
+  return withOperation;
 }
 
 /** P-01: a verified capture moves the buyer's money into the seller's HELD. */
@@ -382,6 +389,92 @@ export function refundPaidPosting(input: {
     {
       idempotencyRef: input.idempotencyRef ?? `refund-paid:${input.orderId}`,
       orderId: input.orderId,
+      effectiveAt: input.effectiveAt,
+    },
+    [line('LA-211', 'DEBIT', input.amount), line('LA-101', 'CREDIT', input.amount)],
+  );
+}
+
+/** CF-01: a crowdfunding pledge is held for the campaign creator. */
+export function crowdfundingPledgePosting(input: {
+  campaignId: string;
+  pledgeId: string;
+  sellerId: string;
+  amount: Money;
+  idempotencyRef?: string;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'CF-01',
+    {
+      idempotencyRef: input.idempotencyRef ?? `cf-pledge:${input.pledgeId}`,
+      operationId: input.pledgeId,
+      effectiveAt: input.effectiveAt,
+    },
+    [line('LA-101', 'DEBIT', input.amount), line('LA-201', 'CREDIT', input.amount, input.sellerId)],
+  );
+}
+
+/** CF-02: a funded campaign releases the net to the creator and the fee to Wassla. */
+export function crowdfundingReleasePosting(input: {
+  campaignId: string;
+  sellerId: string;
+  gross: Money;
+  fee: Money;
+  net: Money;
+  idempotencyRef?: string;
+  effectiveAt: Date;
+}): PostingDraft {
+  const lines: PostingLine[] = [line('LA-201', 'DEBIT', input.gross, input.sellerId)];
+  if (input.net.isPositive()) {
+    lines.push(line('LA-202', 'CREDIT', input.net, input.sellerId));
+  }
+  if (input.fee.isPositive()) {
+    lines.push(line('LA-301', 'CREDIT', input.fee));
+  }
+  return draft(
+    'CF-02',
+    {
+      idempotencyRef: input.idempotencyRef ?? `cf-release:${input.campaignId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    lines,
+  );
+}
+
+/** CF-03: a failed campaign moves a pledge from HELD to refunds payable. */
+export function crowdfundingRefundHeldPosting(input: {
+  campaignId: string;
+  pledgeId: string;
+  sellerId: string;
+  amount: Money;
+  idempotencyRef?: string;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'CF-03',
+    {
+      idempotencyRef: input.idempotencyRef ?? `cf-refund-held:${input.pledgeId}`,
+      operationId: input.pledgeId,
+      effectiveAt: input.effectiveAt,
+    },
+    [line('LA-201', 'DEBIT', input.amount, input.sellerId), line('LA-211', 'CREDIT', input.amount)],
+  );
+}
+
+/** CF-04: the refund leaves the partner account back to the backer. */
+export function crowdfundingRefundPaidPosting(input: {
+  campaignId: string;
+  pledgeId: string;
+  amount: Money;
+  idempotencyRef?: string;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'CF-04',
+    {
+      idempotencyRef: input.idempotencyRef ?? `cf-refund-paid:${input.pledgeId}`,
+      operationId: input.pledgeId,
       effectiveAt: input.effectiveAt,
     },
     [line('LA-211', 'DEBIT', input.amount), line('LA-101', 'CREDIT', input.amount)],
