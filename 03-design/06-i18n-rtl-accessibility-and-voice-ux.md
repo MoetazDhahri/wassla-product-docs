@@ -2,7 +2,7 @@
 
 **Purpose:** how Wassla works in darija, French and English, in both text directions, for people with different abilities, by voice, and on weak connections.
 **Owner:** P3 (Experience)
-**Related:** [Design principles and UX](01-design-principles-and-ux.md) · [Design system](02-design-system.md) · [Navigation](03-information-architecture-and-navigation.md) · [Screen catalog](04-screen-catalog.md) · [User flows](05-user-flows.md) · [Content and microcopy](07-content-and-microcopy.md) · [Buyer checkout and ops console design](08-buyer-checkout-and-ops-console-design.md) · [Business rules catalog](../01-business-logic/00-business-rules-catalog.md)
+**Related:** [Design principles and UX](01-design-principles-and-ux.md) · [Design system](02-design-system.md) · [Navigation](03-information-architecture-and-navigation.md) · [Screen catalog](04-screen-catalog.md) · [User flows](05-user-flows.md) · [Content and microcopy](07-content-and-microcopy.md) · [AI conversation style and voice persona](09-ai-conversation-style.md) · [Buyer checkout and ops console design](08-buyer-checkout-and-ops-console-design.md) · [Business rules catalog](../01-business-logic/00-business-rules-catalog.md) · [ADR-023](../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md)
 
 Tags: `[v1]`, `[CONFIRM]`, `[PROPOSED]`. Darija is a first-class language, not a translation of a French or English original (brand principle 3, `ADR-014`).
 
@@ -219,6 +219,7 @@ Voice is Should-level (S-06, S-09) but shapes the product for darija sellers. Th
 3. **The user sees what the system heard** in text, and can edit it.
 4. **Say what is happening** with words, icon and motion, not motion alone.
 5. **Speech language is independent of the UI language.** A seller using a French interface may still speak darija. The assistant understands Tunisian number words and Arabic-French mixing (BR-AI-07).
+6. **Persona in voice.** The assistant is a voice-first virtual assistant: chill and lightly funny in safe moments, serious in money, security, disputes, KYC, errors and refusals; short turns, barge-in, and pauses after numbers and next steps (ADR-023).
 
 ### 5.2 The microphone button
 

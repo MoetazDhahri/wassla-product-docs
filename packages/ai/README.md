@@ -19,9 +19,10 @@
 | Confirmation gate | `src/confirmationGate.ts` | Stores a proposal, hashes the arguments, expires in 5 minutes, executes once after confirmation |
 | Provider abstraction | `src/provider.ts` | Disabled, fake and router implementations; fails closed to a typed `unavailable` |
 | Prompt registry | `src/promptRegistry.ts` | Versioned prompts for six agents and three locales |
+| Persona policy | `src/persona.ts` | Deterministic chill / focused / careful mode, humor boundaries and voice profile |
 | Run manager | `src/runManager.ts` | Creates a run record, enforces the 8-tool-call budget and stores usage |
 | Evaluation harness | `src/evaluation.ts` | Scores D5/D6 cases, counts safety violations, tracks the demo subset and gates a regression |
-| Tests | `test/ai.test.ts`, `test/evaluation.test.ts` | 26 invariant, policy, gate and evaluation tests, run with `node:test` |
+| Tests | `test/ai.test.ts`, `test/evaluation.test.ts` | 31 invariant, persona, policy, gate and evaluation tests, run with `node:test` |
 
 ## 2. Non-negotiable invariants
 
@@ -86,6 +87,14 @@ The gate is in memory in this package. The production store will be the `agent_p
 - Prompts are versioned per agent and locale (`ar-TN`, `fr`, `en`), with a SHA-256 hash and the conversation-style version.
 - The content is a safe foundation template, not the final production prompt. Final prompts live in the prompt registry after Hajer’s native review.
 
+### Persona and voice
+
+- `selectPersona` returns **chill**, **focused** or **careful** mode, a humor flag and a voice profile.
+- Humor is allowed by default in safe moments and switched off for money, security, disputes, KYC, errors, refusals and a distressed user (ADR-023).
+- The voice profile sets relaxed / normal / steady pace, pauses after numbers and next steps, barge-in and number read-back.
+- Prompt version 2 includes `personaInstruction`: voice-first virtual assistant, chill and lightly funny by default, no humor in serious moments, no emoji.
+- The assistant never claims to be human.
+
 ## 7. Run and cost
 
 `RunManager` records the agent, user, model version, prompt version, start time, tool calls, tokens and cost. It stops a run at 8 tool calls. A daily cost cap is enforced by the API layer, not this package.
@@ -125,6 +134,16 @@ pnpm --filter @wassla/ai test
 | A write tool returns a proposal until confirmation | `evaluatePolicy` returns `propose`; `ProposalGate` |
 | Confidence below 0.80 or amount above 1,000 TND asks | Policy tests |
 | Unknown or out-of-list tool is denied and audited | `evaluatePolicy` deny; audit wiring is the next integration |
+
+### ADR-023 persona
+
+| Criterion | Evidence |
+|---|---|
+| Chill, lightly funny virtual assistant by default | `selectPersona` returns `chill` with humor allowed |
+| Humor off in money, security, disputes, KYC, errors and refusals | Persona tests cover every serious context |
+| Voice-first delivery | `VoiceProfile` pace, pauses, barge-in and number read-back |
+| Never claims to be human | `personaInstruction` and the style guide |
+| Prompt carries the persona | Prompt version 2 includes `personaInstruction`; registry test checks it |
 
 ## 10. Evaluation harness foundation
 
@@ -180,3 +199,6 @@ Those are the remaining `P4-024`, `P4-031`–`P4-036` and `P4-041`–`P4-044` wo
 9. Does the 20-case D5/D6 seed stay in the package, or move to the full D1–D9 dataset store?
 10. Should the demo subset be exactly the ten demo lines from the demo script, or a separate tagged set?
 11. Who owns the evaluation report and signs the regression gate?
+12. Does the seller get a “keep it straight” toggle that disables humor?
+13. Which TTS voice and pace are approved for Darija, French and English?
+14. Who reviews the humor examples in Darija before the demo?

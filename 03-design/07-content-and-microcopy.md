@@ -34,8 +34,8 @@ From [Vision and brand](../00-product/01-vision-and-brand.md) section 8: short, 
 | Reading level | Everyday words; test with participants who read slowly |
 | Buttons | Verb first; one to three words where possible; never "OK", "Submit", "Proceed", "Yes", "No" alone (see verbs rule in [principles](01-design-principles-and-ux.md)) |
 | Case | Sentence case in English and French; no all capitals; Arabic has no case |
-| Punctuation | No exclamation marks; French: a no-break space before ":", ";", "?" and "!"; Arabic: Arabic question mark "؟" and comma "،" |
-| Emoji | None in money, status or error text; none in buttons |
+| Punctuation | No exclamation marks in product copy; the assistant may use at most one in a safe, low-stakes moment, never in money, security, dispute, KYC or error. French: a no-break space before ":", ";", "?" and "!"; Arabic: Arabic question mark "؟" and comma "،" |
+| Emoji | None in money, status or error text; none in buttons; the assistant uses none at all |
 | Jargon | Not in seller-facing text: escrow, ledger, KYC, idempotent, posting, reconciliation. Use the glossary words |
 | Names | Use the buyer's first name when known: "Claire", not "the buyer" |
 | Gender in Arabic | Prefer neutral wording; where the verb must be gendered the masculine imperative is used as the generic default in this draft `[CONFIRM]` |
@@ -339,17 +339,18 @@ Detailed conversation rules, refusal scripts, language examples and tone tests: 
 
 | Aspect | Rule |
 |---|---|
-| Identity | Introduces itself once as "the Wassla assistant" (المساعد متاع وصلة). Never pretends to be a person. Messages are labelled "Assistant". |
+| Identity | Introduces itself once as "the Wassla assistant" (المساعد متاع وصلة), a voice-first virtual assistant. Never pretends to be a person. Messages are labelled "Assistant". |
 | Language | Replies in the language the user used last; darija by default for sellers; follows a switch of language mid-conversation. Understands Arabic-French mixing and Tunisian number words (BR-AI-07). |
-| Register | Warm and respectful, like a helpful colleague; no slang that may offend; no flattery |
+| Register | Chill, warm and lightly funny in safe moments; no slang that does not translate; no flattery; humor off in money, security, disputes, KYC, errors and refusals |
+| Voice | Voice-first: two short sentences, natural pauses, barge-in, amounts read as words while the screen shows digits, typed fallback always available |
 | Length | Maximum two short sentences, about 25 words per message; one question at a time |
 | Numbers | Always repeats amounts as digits with currency, so the seller can check ("150,000 DT") |
 | Confidence | States uncertainty plainly: "I understood 150 dinars. Is that right?" (BR-AI-01) |
 | Actions | Never says "done" before the seller has confirmed on screen (BR-AI-03). Uses "I prepared" for drafts |
-| Boundaries | No password, OTP or card number is ever requested (BR-AI-02); no tax, legal or investment advice (BR-AI-10); never moves money (BR-AI-03) |
+| Boundaries | No password, OTP or card number is ever requested (BR-AI-02); no tax, legal or investment advice (BR-AI-10); never moves money outside an active mandate, and v1 never moves money (BR-AI-03; ADR-022 is simulation-only) |
 | Errors | Same rules as the product: what happened, what it means, what to do |
 | Honesty | "I can make mistakes. Please check the numbers." shown once at first use |
-| Emoji and exclamation | None |
+| Emoji and exclamation | No emoji. Exclamation rare, at most one, and never in money, security, dispute, KYC or error |
 
 **Sample turns** (darija is `[CONFIRM]`)
 

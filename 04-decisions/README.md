@@ -38,6 +38,7 @@ Related: [Root README](../README.md) · [Documentation guide](../00-product/00-d
 | ADR-020 | Simulation transparency | Accepted for hackathon | 2026-12-05 | P3 | [ADR-020](ADR-020-simulation-transparency.md) |
 | ADR-021 | Chat is built in-house on PostgreSQL, with cursor polling and push | Accepted for hackathon | 2026-12-05 | P4 | [ADR-021](ADR-021-chat-transport-and-build-in-house.md) |
 | ADR-022 | Autonomous AI actions and bill payments | Proposed (simulation only; real money `[CONFIRM]`) | 2026-12-05 | P4 | [ADR-022](ADR-022-autonomous-ai-actions-and-bill-payments.md) |
+| ADR-023 | Voice-first virtual assistant persona and humor boundaries | Accepted for hackathon | 2026-12-05 | P4/P3 | [ADR-023](ADR-023-voice-first-virtual-assistant-persona.md) |
 
 ## 3. Open decisions that need the user
 

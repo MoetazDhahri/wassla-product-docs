@@ -15,12 +15,16 @@ import {
   getPrompt,
   getTool,
   hasMoneyOrSendTool,
+  canUseHumor,
+  HUMOR_BOUNDARIES,
   isForbiddenToolName,
   isPolicyAllowed,
   isToolAllowed,
+  personaInstruction,
   promptsForAgent,
   PROMPTS,
   redact,
+  selectPersona,
   toolsForAgent
 } from "../src/index.ts";
 
@@ -350,9 +354,11 @@ test("prompt registry has three locales for every agent and a hash", () => {
     for (const locale of ["ar-TN", "fr", "en"] as const) {
       const prompt = getPrompt(agent, locale);
       assert.equal(prompt.locale, locale);
-      assert.equal(prompt.version, 1);
+      assert.equal(prompt.version, 2);
+      assert.equal(prompt.styleVersion, "2");
       assert.equal(prompt.hash.length, 64);
-      assert.match(prompt.content, /conversation style v1/);
+      assert.match(prompt.content, /conversation style v2/);
+      assert.match(prompt.content, /voice-first virtual assistant/);
     }
   }
 });
@@ -384,4 +390,53 @@ test("run manager enforces the tool-call budget and records the outcome", () => 
   assert.equal(finished.outcome, "ok");
   assert.equal(finished.inputTokens, 100);
   assert.equal(finished.costEur, 0.002);
+});
+
+test("default persona is chill, funny and voice-first", () => {
+  const decision = selectPersona({ channel: "voice" });
+  assert.equal(decision.mode, "chill");
+  assert.equal(decision.humorAllowed, true);
+  assert.equal(decision.maxSentences, 2);
+  assert.equal(decision.maxWords, 25);
+  assert.equal(decision.voice.pace, "relaxed");
+  assert.equal(decision.voice.allowBargeIn, true);
+  assert.equal(decision.voice.readAmountsAsWords, true);
+  assert.equal(canUseHumor({ channel: "voice" }), true);
+});
+
+test("money, security, errors and refusals switch humor off", () => {
+  for (const context of [
+    { moneyAction: true },
+    { sensitive: true },
+    { isError: true },
+    { isRefusal: true }
+  ] as const) {
+    const decision = selectPersona(context);
+    assert.equal(decision.mode, "careful");
+    assert.equal(decision.humorAllowed, false);
+    assert.equal(decision.voice.pace, "steady");
+  }
+});
+
+test("a distressed user gets focus, not jokes", () => {
+  const decision = selectPersona({ userDistressed: true, channel: "voice" });
+  assert.equal(decision.mode, "focused");
+  assert.equal(decision.humorAllowed, false);
+  assert.equal(decision.voice.allowBargeIn, true);
+});
+
+test("text mode does not allow barge-in", () => {
+  assert.equal(selectPersona({ channel: "text" }).voice.allowBargeIn, false);
+});
+
+test("persona instruction carries the identity, humor and voice rules", () => {
+  const instruction = personaInstruction();
+  assert.match(instruction, /voice-first virtual assistant/);
+  assert.match(instruction, /chill/);
+  assert.match(instruction, /Humor is allowed only/);
+  assert.match(instruction, /Never use humor about money, security, disputes, KYC/);
+  assert.match(instruction, /two short sentences/);
+  assert.ok(HUMOR_BOUNDARIES.some((line) => line.includes("money")));
+  assert.ok(HUMOR_BOUNDARIES.some((line) => line.includes("security")));
+  assert.ok(HUMOR_BOUNDARIES.some((line) => line.includes("disputes")));
 });
