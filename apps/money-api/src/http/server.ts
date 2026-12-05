@@ -5,6 +5,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import { DomainError, ValidationError } from '@wassla/domain';
+import type { CardService } from '../cards/card-service.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import type { ReconciliationService } from '../ledger/reconciliation-service.js';
 import type { OrderService } from '../orders/order-service.js';
@@ -24,6 +25,7 @@ export interface AppContext {
   readonly reconciliation: ReconciliationService;
   readonly timers: TimerService;
   readonly wallet: WalletService;
+  readonly cards: CardService;
   readonly adapter: SandboxPartnerAdapter;
   readonly stepUp: StepUpService;
   readonly idempotency: IdempotencyStore;
@@ -336,8 +338,100 @@ async function handle(
     return;
   }
 
-  const stepUpRequest = path.match(/^\/v1\/sellers\/([^/]+)\/step-up$/);
-  if (method === 'POST' && stepUpRequest?.[1] !== undefined) {
+  const authAction = path.match(
+    /^\/v1\/cards\/authorizations\/([^/]+)\/(settle|expire)$/,
+  );
+  if (
+    method === 'POST' &&
+    authAction?.[1] !== undefined &&
+    authAction[2] !== undefined
+  ) {
+    const authorizationId = decodeURIComponent(authAction[1]);
+    const action = authAction[2];
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'CARD_AUTHORIZATION',
+      authorizationId,
+      () =>
+        action === 'settle'
+          ? context.cards.settle(
+              authorizationId,
+              requireInteger(body, 'settledAmountMinor'),
+            )
+          : context.cards.expire(authorizationId),
+    );
+    return;
+  }
+
+  const cardAuthorizations = path.match(
+    /^\/v1\/cards\/([^/]+)\/authorizations$/,
+  );
+  if (method === 'GET' && cardAuthorizations?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.cards.listAuthorizations(
+        decodeURIComponent(cardAuthorizations[1]),
+      ),
+    });
+    return;
+  }
+
+  const cardAction = path.match(
+    /^\/v1\/cards\/([^/]+)\/(freeze|unfreeze|terminate|secret-session|authorize)$/,
+  );
+  if (
+    method === 'POST' &&
+    cardAction?.[1] !== undefined &&
+    cardAction[2] !== undefined
+  ) {
+    const cardId = decodeURIComponent(cardAction[1]);
+    const action = cardAction[2];
+    if (action === 'authorize') {
+      const authorization = context.cards.authorize(cardId, {
+        amountMinor: requireInteger(body, 'amountMinor'),
+        merchantCategory: requireString(body, 'merchantCategory'),
+      });
+      sendJson(response, 200, { data: authorization });
+      return;
+    }
+    await runCommand(context, request, response, path, body, 'CARD', cardId, () => {
+      switch (action) {
+        case 'freeze':
+          return context.cards.freeze(cardId);
+        case 'unfreeze':
+          return context.cards.unfreeze(cardId);
+        case 'terminate':
+          return context.cards.terminate(cardId);
+        default:
+          return context.cards.secretSession(cardId);
+      }
+    });
+    return;
+  }
+
+  const sellerCards = path.match(/^\/v1\/sellers\/([^/]+)\/cards$/);
+  if (method === 'GET' && sellerCards?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.cards.listCards(decodeURIComponent(sellerCards[1])),
+    });
+    return;
+  }
+  if (method === 'POST' && sellerCards?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(sellerCards[1]);
+    const currency = requireString(body, 'currency');
+    if (currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.cards.issueCard(sellerId, currency),
+    );
+    return;
+  }
+
+  const stepUpRequest = path.match(/^\/v1\/sellers\/([^/]+)\/step-up$/);  if (method === 'POST' && stepUpRequest?.[1] !== undefined) {
     const sellerId = decodeURIComponent(stepUpRequest[1]);
     const purpose = requireString(body, 'purpose');
     if (!['PAYOUT', 'REFUND', 'CARD_REVEAL'].includes(purpose)) {

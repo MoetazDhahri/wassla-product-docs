@@ -409,5 +409,45 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 8,
+    name: 'cards',
+    sql: `
+      CREATE TABLE cards (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','FROZEN','TERMINATED')),
+        partner_card_ref TEXT NOT NULL UNIQUE,
+        last4 TEXT NOT NULL,
+        brand TEXT NOT NULL DEFAULT 'Wassla Virtual',
+        limit_txn_minor INTEGER NOT NULL CHECK (limit_txn_minor > 0),
+        limit_month_minor INTEGER NOT NULL CHECK (limit_month_minor > 0),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX idx_cards_one_open
+        ON cards (seller_id, currency)
+        WHERE status IN ('ACTIVE','FROZEN');
+
+      CREATE TABLE card_authorizations (
+        id TEXT PRIMARY KEY,
+        card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE RESTRICT,
+        seller_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        settled_minor INTEGER,
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        merchant_category TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('AUTHORIZED','SETTLED','EXPIRED','DECLINED')),
+        decline_reason TEXT,
+        created_at TEXT NOT NULL,
+        settled_at TEXT
+      );
+
+      CREATE INDEX idx_card_auth_card
+        ON card_authorizations (card_id, created_at);
+    `,
+  },
 ];
 

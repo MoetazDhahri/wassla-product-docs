@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { openDatabase } from '../db/database.js';
+import { CardService } from '../cards/card-service.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
 import { ReconciliationService } from '../ledger/reconciliation-service.js';
 import { OrderService } from '../orders/order-service.js';
@@ -50,12 +51,14 @@ async function startApi(
   );
   const timers = new TimerService(db, clock, store, orders);
   const wallet = new WalletService(db, ledger, clock, orders);
+  const cards = new CardService(db, ledger, clock);
   const server = createAppServer({
     orders,
     ledger,
     reconciliation,
     timers,
     wallet,
+    cards,
     adapter,
     stepUp,
     idempotency: new IdempotencyStore(db),
@@ -783,6 +786,71 @@ test('HTTP: reconciliation mismatch freezes payouts until fixed', async () => {
   }
 });
 
+test('HTTP: card issue, authorization, settlement and secret session', async () => {
+  const api = await startApi();
+  try {
+    await api.call(
+      'POST',
+      '/v1/sandbox/sellers/seller-hamdi/level',
+      { level: 'L2' },
+      nextKey('level-card'),
+    );
+    await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/topups',
+      { amountMinor: 50_000, ownName: true },
+      nextKey('topup-card'),
+    );
+    const issued = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/cards',
+      { currency: 'EUR' },
+      nextKey('issue-card'),
+    );
+    assert.equal(issued.status, 200);
+    const card = issued.body['data'] as Record<string, unknown>;
+    assert.equal(card['status'], 'ACTIVE');
+
+    const authorized = await api.call(
+      'POST',
+      `/v1/cards/${String(card['id'])}/authorize`,
+      { amountMinor: 20_000, merchantCategory: 'GROCERY' },
+    );
+    assert.equal(authorized.status, 200);
+    const authorization = authorized.body['data'] as Record<string, unknown>;
+    assert.equal(authorization['status'], 'AUTHORIZED');
+
+    const settled = await api.call(
+      'POST',
+      `/v1/cards/authorizations/${String(authorization['id'])}/settle`,
+      { settledAmountMinor: 18_000 },
+      nextKey('settle-card'),
+    );
+    assert.equal(settled.status, 200);
+    assert.equal(
+      (settled.body['data'] as Record<string, unknown>)['status'],
+      'SETTLED',
+    );
+
+    const session = await api.call(
+      'POST',
+      `/v1/cards/${String(card['id'])}/secret-session`,
+      {},
+      nextKey('card-secret'),
+    );
+    assert.equal(session.status, 200);
+    const sessionData = session.body['data'] as Record<string, unknown>;
+    assert.ok(String(sessionData['widgetUrl']).startsWith('https://'));
+    assert.equal('pan' in sessionData, false);
+    assert.equal('cvv' in sessionData, false);
+
+    const cards = await api.call('GET', '/v1/sellers/seller-hamdi/cards');
+    assert.equal((cards.body['data'] as unknown[]).length, 1);
+  } finally {
+    await api.close();
+  }
+});
+
 test('HTTP: review verdict holds the release until Ops clears the risk', async () => {
   const api = await startApi();
   try {
@@ -882,6 +950,7 @@ test('HTTP: review verdict holds the release until Ops clears the risk', async (
     await api.close();
   }
 });
+
 
 
 

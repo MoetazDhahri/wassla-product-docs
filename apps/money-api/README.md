@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 103 tests across the domain and the service
+npm test          # 111 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -83,6 +83,10 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/ledger/reconciliation` · GET | P1-044 |
 | POST | `/v1/sandbox/reconciliation/mismatch` | P1-044 |
 | POST | `/v1/ops/orders/:id/clear-risk` | P1-031 |
+| GET | `/v1/sellers/:id/cards` · POST | C-01 |
+| POST | `/v1/cards/:id/freeze` · `/unfreeze` · `/terminate` | P1-051 |
+| POST | `/v1/cards/:id/authorize` · `/cards/authorizations/:id/settle` · `/expire` | P1-053 |
+| POST | `/v1/cards/:id/secret-session` | P1-054 |
 | GET | `/v1/sellers/:id/payouts` | P1-028 / P1-039 |
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
 | GET | `/v1/ops/orders` | P1-024 |
@@ -147,6 +151,10 @@ stable machine code from `packages/domain`.
     `SandboxRiskAssessor` implement the `LimitChecker` / `RiskAssessor`
     interfaces that P2's real `checkLimits` / `assessRisk` will replace. Limits
     use the catalog numbers; risk reviews orders at €1,000 and blocks L0.
+11. **Cards are secret-free.** Only the partner reference and `last4` are
+    stored. The reveal endpoint returns a sandbox widget URL and never a PAN or
+    CVV. C-13 tokenization needs partner sandbox support and is not built; C-04
+    QR payments are not built either.
 
 ## Contract
 
@@ -158,9 +166,9 @@ every state-changing order command declares `Idempotency-Key`. See
 
 ## Ticket coverage
 
-`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-048`.
-Every P1 Must and Should ticket is represented. Not yet built: the Could-wave
-cards (`C-01`, `C-13`).
+`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-048`,
+`P1-050`–`P1-055`. Every P1 Must and Should ticket and the C-01 card core are
+represented. Not built: C-13 wallet-pay tokenization and C-04 QR payments.
 
 ## Suggested next branches
 

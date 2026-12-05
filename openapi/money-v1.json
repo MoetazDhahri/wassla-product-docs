@@ -793,6 +793,136 @@
         "responses": { "200": { "description": "Challenge status" } }
       }
     },
+    "/v1/sellers/{sellerId}/cards": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "listCards",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "Virtual cards for the seller" } }
+      },
+      "post": {
+        "operationId": "issueCard",
+        "tags": ["Wallet"],
+        "summary": "C-01 issue one virtual card per currency, L2+",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["currency"],
+                "properties": {
+                  "currency": { "type": "string", "enum": ["EUR", "TND"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Active virtual card, no secrets stored" } }
+      }
+    },
+    "/v1/cards/{cardId}/freeze": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "freezeCard",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Card FROZEN" } }
+      }
+    },
+    "/v1/cards/{cardId}/unfreeze": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "unfreezeCard",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Card ACTIVE" } }
+      }
+    },
+    "/v1/cards/{cardId}/terminate": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "terminateCard",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Card TERMINATED; holds expired" } }
+      }
+    },
+    "/v1/cards/{cardId}/secret-session": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "cardSecretSession",
+        "tags": ["Wallet"],
+        "summary": "Return a partner widget URL; no PAN or CVV",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Short-lived widget URL" } }
+      }
+    },
+    "/v1/cards/{cardId}/authorize": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "authorizeCard",
+        "tags": ["Wallet"],
+        "summary": "Partner authorization decision; P-10a hold",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amountMinor", "merchantCategory"],
+                "properties": {
+                  "amountMinor": { "type": "integer", "minimum": 1 },
+                  "merchantCategory": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "AUTHORIZED or DECLINED with a reason" } }
+      }
+    },
+    "/v1/cards/{cardId}/authorizations": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "get": {
+        "operationId": "listCardAuthorizations",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "Authorization history" } }
+      }
+    },
+    "/v1/cards/authorizations/{authorizationId}/settle": {
+      "parameters": [{ "$ref": "#/components/parameters/AuthorizationId" }],
+      "post": {
+        "operationId": "settleCardAuthorization",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["settledAmountMinor"],
+                "properties": {
+                  "settledAmountMinor": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "SETTLED; P-10b posted" } }
+      }
+    },
+    "/v1/cards/authorizations/{authorizationId}/expire": {
+      "parameters": [{ "$ref": "#/components/parameters/AuthorizationId" }],
+      "post": {
+        "operationId": "expireCardAuthorization",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "EXPIRED; hold returned" } }
+      }
+    },
     "/v1/sandbox/clock": {
       "post": {
         "operationId": "setSandboxClockMode",
@@ -1032,6 +1162,18 @@
       },
       "ChallengeId": {
         "name": "challengeId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "CardId": {
+        "name": "cardId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "AuthorizationId": {
+        "name": "authorizationId",
         "in": "path",
         "required": true,
         "schema": { "type": "string" }

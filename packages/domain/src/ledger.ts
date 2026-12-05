@@ -184,6 +184,9 @@ export type PostingKind =
   | 'P-09b'
   | 'P-09c'
   | 'P-09d'
+  | 'P-10a'
+  | 'P-10b'
+  | 'P-10c'
   | 'P-11a'
   | 'P-11b'
   | 'P-12'
@@ -558,10 +561,71 @@ export function topUpPosting(input: {
   );
 }
 
-/**
- * P-08 conversion has one balanced leg per currency because the ledger holds
- * one currency per posting. Both legs share the quote ID.
- */
+/** P-10a: a card authorization holds part of the seller's AVAILABLE. */
+export function cardHoldPosting(input: {
+  authorizationId: string;
+  sellerId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-10a',
+    {
+      idempotencyRef: `card-hold:${input.authorizationId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-202', 'DEBIT', input.amount, input.sellerId),
+      line('LA-206', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
+
+/** P-10b: settlement pays the merchant and returns any unused hold. */
+export function cardSettlePosting(input: {
+  authorizationId: string;
+  sellerId: string;
+  held: Money;
+  settled: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  const difference = input.held.subtract(input.settled);
+  const lines: PostingLine[] = [
+    line('LA-206', 'DEBIT', input.held, input.sellerId),
+    line('LA-101', 'CREDIT', input.settled),
+  ];
+  if (difference.isPositive()) {
+    lines.push(line('LA-202', 'CREDIT', difference, input.sellerId));
+  }
+  return draft(
+    'P-10b',
+    {
+      idempotencyRef: `card-settle:${input.authorizationId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    lines,
+  );
+}
+
+/** P-10c: an expired or reversed authorization returns the hold. */
+export function cardExpirePosting(input: {
+  authorizationId: string;
+  sellerId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-10c',
+    {
+      idempotencyRef: `card-expire:${input.authorizationId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-206', 'DEBIT', input.amount, input.sellerId),
+      line('LA-202', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
 export function conversionPostings(input: {
   quoteId: string;
   sellerId: string;
