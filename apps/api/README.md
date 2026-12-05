@@ -20,6 +20,7 @@ The server exposes:
 | GET | `/v1/meta/environment` | Environment, simulation flag and clock mode |
 | GET | `/v1/me` | Signed-in seller profile and notification settings |
 | PATCH | `/v1/me` | Update the seller profile with the KYC name-change guard |
+| GET | `/v1/limits` | Current KYC level limits and Africa/Tunis monthly usage |
 
 Every response carries `X-Trace-Id` and `X-Environment`. The same trace id is in
 the JSON log line, the error report and the error response.

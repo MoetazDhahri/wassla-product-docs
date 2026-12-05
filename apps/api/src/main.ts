@@ -74,6 +74,7 @@ const server = createApiServer({
   errorTracker,
   auth: { sessions },
   profile: { service: profile },
+  limits: { service: kyc },
   money: { orders, crowdfunding, timers },
   links: {
     service: links,
