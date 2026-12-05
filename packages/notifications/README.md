@@ -94,7 +94,31 @@ await dispatcher.dispatchAll(records, { recipientRef: 'seller-1' });
 
 Sandbox behaviour is injectable: `delivered` (default), `failed`, `unknown` or `throw`, with a per-channel override via `behaviours`.
 
-## 6. Tests
+## 6. Retries and fallback (`P4-018`)
+
+Retry is opt-in through `retry`; without it a channel is attempted once, which is what `P4-010`'s tests assume.
+
+```ts
+const dispatcher = new NotificationDispatcher({
+  senders,
+  now: () => new Date(),
+  retry: DEFAULT_RETRY_POLICY, // 3 attempts, 500 ms × 2, 2-minute critical budget
+});
+```
+
+| Rule | Behaviour |
+|---|---|
+| Backoff | `baseDelayMs × factor^index`, capped at `maxDelayMs`; defaults 500 ms then 1,000 ms |
+| Limit | `maxAttempts` per channel, default 3 |
+| Budget | For a critical message, retries stop before the accumulated delay would pass `criticalBudgetMs` (2 minutes) |
+| Fallback | Only a `critical` message falls back, and only after a definite `failed`; defaults `push → sms` and `whatsapp → sms` |
+| `unknown` | Never retried and never replaced: the rail may already have delivered, so a second send could duplicate |
+| `missing_credential` | Never retried and never replaced: the other rail reads the same broken store |
+| Ops view | `summaryFor(dedupeKey)` returns the final status, the channels tried and the attempt count |
+
+The retry delay is injected (`sleep`), so the schedule is asserted in the tests without waiting.
+
+## 7. Tests
 
 ```powershell
 cd packages/notifications
