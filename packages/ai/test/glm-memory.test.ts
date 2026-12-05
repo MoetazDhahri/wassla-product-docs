@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  createGlmRouter,
   GlmProvider,
   isClearlyOffTopic,
   MemoryStore,
@@ -164,4 +165,19 @@ test("GLM retries a 429 and then succeeds", async () => {
   const result = await provider.complete({ agent: "assistant", locale: "en", messages: [], tools: [] });
   assert.equal(calls, 2);
   assert.equal(result.content, "OK");
+});
+
+test("GLM router falls back to the secondary free model on 429", async () => {
+  let calls = 0;
+  const fetchImpl = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    calls += 1;
+    const body = JSON.parse(String(init?.body)) as { model: string };
+    if (body.model === "glm-4.7-flash") return new Response("busy", { status: 429 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "fallback" } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const router = createGlmRouter({ apiKey: "test-key", fetchImpl, fallbackModel: "glm-4.5-flash", maxRetries: 0 });
+  const result = await router.completeSafely({ agent: "assistant", locale: "en", messages: [], tools: [] });
+  assert.equal(calls, 2);
+  assert.equal(result.ok, true);
+  if (result.ok) assert.equal(result.response.content, "fallback");
 });

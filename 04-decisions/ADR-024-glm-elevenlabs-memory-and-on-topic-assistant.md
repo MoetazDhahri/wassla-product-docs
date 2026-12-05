@@ -15,7 +15,7 @@ The user also asked for a friendly, cool, kind assistant that keeps light humor,
 
 ## Decision
 
-1. **Language model.** Default to **GLM-4.7-Flash** from Z.ai at `https://api.z.ai/api/paas/v4/chat/completions`, model ID `glm-4.7-flash`, free in the current offer. The key is read from `GLM_API_KEY`; it is never committed. Anthropic remains a fallback provider behind the same port `[CONFIRM]`.
+1. **Language model.** Default to **GLM-4.7-Flash** from Z.ai at `https://api.z.ai/api/paas/v4/chat/completions`, model ID `glm-4.7-flash`, free in the current offer. The key is read from `GLM_API_KEY`; it is never committed. GLM-4.5-Flash is the free fallback when GLM-4.7-Flash returns 429; Anthropic remains a second fallback behind the same port `[CONFIRM]`.
 2. **Voice output.** Use **ElevenLabs** text-to-speech, model `eleven_flash_v2_5`, REST endpoint `/v1/text-to-speech/{voice_id}`, key from `ELEVENLABS_API_KEY`. The key is stored in `.env` by the onboarding CLI and `.env` is gitignored.
 3. **Voice personas.** Provide two named voices, one female and one male: **Yasmine** and **Adam**. The seller can switch to the opposite voice at any time; the assistant identity remains “the Wassla assistant”. Voice IDs come from `ELEVENLABS_VOICE_ID_FEMALE` and `ELEVENLABS_VOICE_ID_MALE`; public fallback IDs are `[CONFIRM]`.
 4. **Voice-first.** Speech output follows the persona voice profile: relaxed pace, pauses after numbers and next steps, barge-in, and a typed fallback.

@@ -1,4 +1,4 @@
-import { ProviderUnavailableError, type ModelProvider } from "./provider.ts";
+import { ModelRouter, ProviderUnavailableError, type ModelProvider } from "./provider.ts";
 import { getTool } from "./toolRegistry.ts";
 import type { ModelRequest, ModelResponse, ToolName } from "./types.ts";
 
@@ -161,4 +161,22 @@ export class GlmProvider implements ModelProvider {
       clearTimeout(timer);
     }
   }
+}
+
+export interface GlmRouterOptions extends Omit<GlmProviderOptions, "model"> {
+  primaryModel?: string;
+  fallbackModel?: string;
+}
+
+export function createGlmRouter(options: GlmRouterOptions): ModelRouter {
+  const primary = new GlmProvider({
+    ...options,
+    model: options.primaryModel ?? "glm-4.7-flash"
+  });
+  if (!options.fallbackModel) return new ModelRouter([primary]);
+  const fallback = new GlmProvider({
+    ...options,
+    model: options.fallbackModel
+  });
+  return new ModelRouter([primary, fallback]);
 }
