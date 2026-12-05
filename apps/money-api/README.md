@@ -225,7 +225,8 @@ release; advance five accelerated minutes
 `P1-050`–`P1-055`, `P1-059`, `P1-060`, `S-13`, `S-21`, `C-04`. The C-13 route
 fails closed and C-15 is a false feature flag. Delivery evidence:
 `SECURITY-REVIEW.md`, `ACCEPTANCE-RUN.md`, `BUILD-STATUS.md`,
-`DEMO-FALLBACK.md`; snapshot/restore is `demo:snapshot` / `demo:restore`.
+`DEMO-FALLBACK.md`, `AGENT-READ-ACCESS.md`; snapshot/restore is
+`demo:snapshot` / `demo:restore`.
 
 ## Suggested next branches
 
