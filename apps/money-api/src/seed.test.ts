@@ -5,7 +5,7 @@ import { CardService } from './cards/card-service.js';
 import { openDatabase } from './db/database.js';
 import { LedgerRepository } from './ledger/ledger-repository.js';
 import { OrderService } from './orders/order-service.js';
-import { TimerStore } from './orders/timers.js';
+import { TimerService, TimerStore } from './orders/timers.js';
 import { Clock } from './platform/clock.js';
 import { SandboxPartnerAdapter } from './platform/partner-adapter.js';
 import { StepUpService } from './platform/step-up.js';
@@ -61,4 +61,32 @@ test('the demo seed creates one order in every state plus a card', () => {
   assert.ok(result.availableMinor > 0);
   assert.equal(ledger.integrityCheck().ok, true);
   assert.equal(ledger.coverageCheck('EUR').ok, true);
+});
+
+test('the staged delivered order auto-releases after 5 accelerated minutes', () => {
+  const db = openDatabase(':memory:');
+  const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
+  const ledger = new LedgerRepository(db);
+  const store = new TimerStore(db);
+  const orders = new OrderService(
+    db,
+    ledger,
+    clock,
+    new SandboxPartnerAdapter(),
+    store,
+  );
+  const wallet = new WalletService(db, ledger, clock, orders);
+  const stepUp = new StepUpService(db, clock);
+  const cards = new CardService(db, ledger, clock, stepUp);
+  const result = seedDemoState({ orders, wallet, cards });
+  const staged = result.orders.find(
+    (order) => order.state === 'DELIVERED_PENDING',
+  );
+  assert.ok(staged);
+
+  clock.advanceReal(5);
+  const run = new TimerService(db, clock, store, orders).runDue();
+  assert.deepEqual(run.failed, []);
+  assert.equal(orders.getOrder(staged.id).state, 'RELEASED');
+  assert.equal(ledger.integrityCheck().ok, true);
 });

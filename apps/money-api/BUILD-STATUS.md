@@ -45,6 +45,7 @@ Status is about this repository, not about merging to `main`.
 | Agent reads | `AGENT-READ-ACCESS.md` maps P4's money read tools to existing P1 endpoints and lists the P2/P4-owned reads. |
 | `P1-059` webhooks | `/v1/metrics` now reports rejected partner webhooks alongside stuck orders, timer/outbox lag and reconciliation difference. |
 | `P1-058` review | `SECURITY-REVIEW.md` refreshed for the step-up, timestamp and Ops-token changes; the stale timestamp item is closed. |
+| `P1-060` staged | A test proves the seeded `DELIVERED_PENDING` order auto-releases after 5 accelerated minutes (5 real minutes in `ACCELERATED` mode) and the ledger stays intact. |
 
 ## Partial
 
@@ -138,3 +139,4 @@ The work is a stack of feature branches (no merge to `main`):
 34. `feat/p1-023-delivery-review`
 35. `feat/p1-migration-gate`
 36. `feat/p1-metrics-webhooks`
+37. `feat/p1-staged-release`

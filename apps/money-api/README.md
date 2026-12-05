@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 175 tests across the domain and the service
+npm test          # 176 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
