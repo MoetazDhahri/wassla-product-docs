@@ -561,6 +561,49 @@ test('HTTP: wallet level, top-up, FX quote, execution and history', async () => 
     const lines = history.body['data'] as Array<Record<string, unknown>>;
     assert.ok(lines.some((line) => line['type'] === 'P-07a'));
     assert.ok(lines.some((line) => line['type'] === 'P-08'));
+
+    const firstPage = await api.call(
+      'GET',
+      '/v1/sellers/seller-hamdi/ledger?limit=2',
+    );
+    assert.equal(firstPage.status, 200);
+    const pageOne = firstPage.body['data'] as Record<string, unknown>;
+    const pageOneLines = pageOne['lines'] as Array<Record<string, unknown>>;
+    assert.equal(pageOneLines.length, 2);
+    const cursor = pageOne['nextCursor'];
+    assert.equal(typeof cursor, 'string');
+
+    const secondPage = await api.call(
+      'GET',
+      `/v1/sellers/seller-hamdi/ledger?limit=2&cursor=${encodeURIComponent(String(cursor))}`,
+    );
+    assert.equal(secondPage.status, 200);
+    const pageTwoLines = (
+      secondPage.body['data'] as Record<string, unknown>
+    )['lines'] as Array<Record<string, unknown>>;
+    assert.ok(pageTwoLines.length >= 1);
+    assert.equal(
+      pageTwoLines.some((line) =>
+        pageOneLines.some(
+          (first) =>
+            first['postingId'] === line['postingId'] &&
+            first['lineNo'] === line['lineNo'],
+        ),
+      ),
+      false,
+    );
+
+    const balances = await api.call(
+      'GET',
+      '/v1/sellers/seller-hamdi/balances',
+    );
+    assert.equal(balances.status, 200);
+    const balanceRows = (
+      balances.body['data'] as Record<string, unknown>
+    )['balances'] as Array<Record<string, unknown>>;
+    assert.ok(balanceRows.length > 0);
+    assert.equal('balance' in balanceRows[0]!, true);
+    assert.equal('formatted' in balanceRows[0]!, false);
   } finally {
     await api.close();
   }

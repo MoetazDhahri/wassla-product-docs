@@ -581,10 +581,23 @@
       "get": {
         "operationId": "getLedgerStatement",
         "tags": ["Wallet"],
-        "summary": "Balances plus every ledger line touching the seller",
+        "summary": "Balances plus a stable, cursor-paginated ledger line page",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200 } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } }
+        ],
         "responses": {
           "200": { "description": "Seller ledger statement", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LedgerStatementEnvelope" } } } }
         }
+      }
+    },
+    "/v1/sellers/{sellerId}/balances": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "getSellerBalances",
+        "tags": ["Wallet"],
+        "summary": "Sub-balance reads in minor units and currency only",
+        "responses": { "200": { "description": "Seller balances" } }
       }
     },
     "/v1/sellers/{sellerId}/payouts": {
@@ -1890,6 +1903,7 @@
           "sellerId": { "type": "string" },
           "wallet": { "$ref": "#/components/schemas/Wallet" },
           "balances": { "type": "array", "items": { "$ref": "#/components/schemas/Money" } },
+          "nextCursor": { "type": ["string", "null"] },
           "lines": {
             "type": "array",
             "items": {

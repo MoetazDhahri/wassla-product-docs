@@ -72,7 +72,8 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | GET | `/v1/chargebacks` | P1-046 |
 | GET | `/v1/sellers/:id/wallet` | P1-038 (read side) |
 | GET | `/v1/sellers/:id/wallet/history` | P1-045 |
-| GET | `/v1/sellers/:id/ledger` | P1-032 |
+| GET | `/v1/sellers/:id/ledger` | P1-032 (`limit`, `cursor`) |
+| GET | `/v1/sellers/:id/balances` | P1-032 |
 | GET | `/v1/sellers/:id/settings` · POST | P1-041 / P1-043 |
 | POST | `/v1/sellers/:id/topups` | P1-040 |
 | POST | `/v1/sellers/:id/fx/quotes` · `/fx/quotes/:quoteId/execute` | P1-042 |

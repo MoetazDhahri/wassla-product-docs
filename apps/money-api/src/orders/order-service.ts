@@ -1417,13 +1417,25 @@ export class OrderService {
     return { sellerId, currencies };
   }
 
-  ledgerStatement(sellerId: string): Record<string, unknown> {
-    const statement = this.ledger.statementForSeller(sellerId);
+  ledgerStatement(
+    sellerId: string,
+    page: { readonly limit?: number; readonly cursor?: string } = {},
+  ): Record<string, unknown> {
+    const statement = this.ledger.statementForSeller(sellerId, page);
     return {
       sellerId,
       wallet: this.wallet(sellerId),
       balances: statement.balances,
       lines: statement.lines,
+      nextCursor: statement.nextCursor,
+    };
+  }
+
+  /** P1-032: balances only, as integer minor units plus currency. */
+  balances(sellerId: string): Record<string, unknown> {
+    return {
+      sellerId,
+      balances: this.ledger.balancesForSeller(sellerId),
     };
   }
 

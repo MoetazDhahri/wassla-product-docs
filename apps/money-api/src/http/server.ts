@@ -998,8 +998,24 @@ async function handle(
 
   const ledgerPath = path.match(/^\/v1\/sellers\/([^/]+)\/ledger$/);
   if (method === 'GET' && ledgerPath?.[1] !== undefined) {
+    const limit = queryInteger(url, 'limit');
+    const cursor = url.searchParams.get('cursor') ?? undefined;
     sendJson(response, 200, {
-      data: context.orders.ledgerStatement(decodeURIComponent(ledgerPath[1])),
+      data: context.orders.ledgerStatement(
+        decodeURIComponent(ledgerPath[1]),
+        {
+          ...(limit === undefined ? {} : { limit }),
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+      ),
+    });
+    return;
+  }
+
+  const balancesPath = path.match(/^\/v1\/sellers\/([^/]+)\/balances$/);
+  if (method === 'GET' && balancesPath?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.orders.balances(decodeURIComponent(balancesPath[1])),
     });
     return;
   }
@@ -1404,6 +1420,19 @@ function optionalInteger(
     throw new ValidationError(`${field} must be an integer in minor units`);
   }
   return value as number;
+}
+
+function queryInteger(url: URL, field: string): number | undefined {
+  const raw = url.searchParams.get(field);
+  if (raw === null || raw === '') return undefined;
+  if (!/^\d+$/.test(raw)) {
+    throw new ValidationError(`${field} must be a positive integer`);
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new ValidationError(`${field} must be a positive integer`);
+  }
+  return value;
 }
 
 function passportOptions(

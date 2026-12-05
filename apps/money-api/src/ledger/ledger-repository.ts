@@ -14,6 +14,25 @@ import {
 } from '@wassla/domain';
 import { withTransaction, type Db } from '../db/database.js';
 
+function parseCursor(
+  cursor: string | undefined,
+): { seq: number; lineNo: number } | null {
+  if (cursor === undefined || cursor === '') return null;
+  const [seqText, lineText, ...rest] = cursor.split(':');
+  const seq = Number(seqText);
+  const lineNo = Number(lineText);
+  if (
+    rest.length > 0 ||
+    !Number.isSafeInteger(seq) ||
+    seq < 0 ||
+    !Number.isSafeInteger(lineNo) ||
+    lineNo < 1
+  ) {
+    throw new ValidationError('cursor is invalid');
+  }
+  return { seq, lineNo };
+}
+
 export interface PostingInput {
   readonly kind: PostingKind;
   readonly idempotencyRef: string;
@@ -235,10 +254,19 @@ export class LedgerRepository {
   }
 
   /** Posting history for one seller's accounts (P1-032). */
-  statementForSeller(sellerId: string): {
+  statementForSeller(
+    sellerId: string,
+    page: { readonly limit?: number; readonly cursor?: string } = {},
+  ): {
     readonly balances: readonly BalanceRow[];
     readonly lines: readonly LedgerLineRecord[];
+    readonly nextCursor: string | null;
   } {
+    const limit =
+      page.limit === undefined
+        ? undefined
+        : Math.min(Math.max(page.limit, 1), 200);
+    const after = parseCursor(page.cursor);
     const rows = this.db
       .prepare(
         `SELECT p.id AS posting_id, p.ledger_seq, p.kind, p.idempotency_ref,
@@ -248,9 +276,16 @@ export class LedgerRepository {
            JOIN ledger_postings p ON p.id = l.posting_id
            JOIN ledger_accounts a ON a.id = l.account_id
           WHERE a.owner_type = 'SELLER' AND a.owner_id = ?
-          ORDER BY p.ledger_seq, l.line_no`,
+            ${after === null ? '' : 'AND (p.ledger_seq > ? OR (p.ledger_seq = ? AND l.line_no > ?))'}
+          ORDER BY p.ledger_seq, l.line_no
+          ${limit === undefined ? '' : 'LIMIT ?'}`,
       )
-      .all(sellerId) as Array<{
+      .all(
+        ...(after === null
+          ? [sellerId]
+          : [sellerId, after.seq, after.seq, after.lineNo]),
+        ...(limit === undefined ? [] : [limit + 1]),
+      ) as Array<{
       posting_id: string;
       ledger_seq: number;
       kind: string;
@@ -265,9 +300,12 @@ export class LedgerRepository {
       recorded_at: string;
     }>;
 
+    const hasMore = limit !== undefined && rows.length > limit;
+    const visible = hasMore ? rows.slice(0, limit) : rows;
+    const last = visible.at(-1);
     return {
       balances: this.balancesForSeller(sellerId),
-      lines: rows.map((row) => ({
+      lines: visible.map((row) => ({
         postingId: row.posting_id,
         ledgerSeq: row.ledger_seq,
         kind: row.kind,
@@ -281,6 +319,10 @@ export class LedgerRepository {
         effectiveAt: row.effective_at,
         recordedAt: row.recorded_at,
       })),
+      nextCursor:
+        hasMore && last !== undefined
+          ? `${last.ledger_seq}:${last.line_no}`
+          : null,
     };
   }
 
