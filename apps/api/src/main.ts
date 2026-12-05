@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { PgAuthDatabase, SessionsService } from '@wassla/auth';
 import { KYC_LEVEL_CONFIG, KycService, PgKycDatabase } from '@wassla/kyc';
 import { LinkService } from '@wassla/links';
+import { PgProfileDatabase, ProfileService } from '@wassla/profile';
 import { createErrorTracker, createLogger, createTracing } from '@wassla/observability';
 import { createDatabasePool } from './db/client.js';
 import { createApiServer } from './http/server.js';
@@ -53,6 +54,7 @@ const sessions = new SessionsService(new PgAuthDatabase(pool), {
 });
 
 const kyc = new KycService(new PgKycDatabase(pool));
+const profile = new ProfileService(new PgProfileDatabase(pool));
 const links = new LinkService({
   repository: new PgLinkRepository(pool),
   now: () => new Date(),
@@ -71,6 +73,7 @@ const server = createApiServer({
   tracing,
   errorTracker,
   auth: { sessions },
+  profile: { service: profile },
   money: { orders, crowdfunding, timers },
   links: {
     service: links,
