@@ -106,6 +106,8 @@ const EXPECTED_PATHS = [
   '/v1/qr-payments/{qrPaymentId}/pay',
   '/v1/qr-payments/{qrPaymentId}/cancel',
   '/v1/cards/{cardId}/tokenize',
+  '/sandbox/pay/{chargeRef}',
+  '/sandbox/pay/{chargeRef}/complete',
 ];
 
 test('the contract is OpenAPI 3.1 and covers every implemented route', () => {

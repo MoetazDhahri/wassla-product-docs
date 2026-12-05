@@ -128,6 +128,49 @@ async function handle(
     return;
   }
 
+  const hostedPayment = path.match(/^\/sandbox\/pay\/([^/]+)$/);
+  if (method === 'GET' && hostedPayment?.[1] !== undefined) {
+    const chargeRef = decodeURIComponent(hostedPayment[1]);
+    const order = context.orders.findByChargeRef(chargeRef);
+    if (order === undefined) throw new NotFoundError(`charge ${chargeRef}`);
+    sendHtml(response, hostedPaymentPage(order, chargeRef));
+    return;
+  }
+
+  const hostedComplete = path.match(
+    /^\/sandbox\/pay\/([^/]+)\/complete$/,
+  );
+  if (method === 'POST' && hostedComplete?.[1] !== undefined) {
+    const chargeRef = decodeURIComponent(hostedComplete[1]);
+    const order = context.orders.findByChargeRef(chargeRef);
+    if (order === undefined) throw new NotFoundError(`charge ${chargeRef}`);
+    const outcome = requireString(body, 'outcome');
+    if (
+      outcome !== 'SUCCESS' &&
+      outcome !== 'DECLINE' &&
+      outcome !== 'THREE_DS'
+    ) {
+      throw new ValidationError(
+        'outcome must be SUCCESS, DECLINE or THREE_DS',
+      );
+    }
+    if (outcome === 'DECLINE') {
+      const updated = context.orders.abandonPayment(order.id);
+      sendJson(response, 200, { data: { outcome, order: updated } });
+      return;
+    }
+    const captured = context.orders.capture(order.id, {
+      chargeRef,
+      signature: context.adapter.expectedSignature(chargeRef),
+      amountMinor: order.totalMinor,
+      currency: order.currency,
+    });
+    sendJson(response, 200, {
+      data: { outcome, threeDS: outcome === 'THREE_DS', order: captured },
+    });
+    return;
+  }
+
   if (method === 'GET' && path === '/v1/orders') {
     sendJson(response, 200, { data: context.orders.listOrders() });
     return;
@@ -1264,6 +1307,51 @@ function sendHtml(response: ServerResponse, html: string): void {
     'Content-Length': Buffer.byteLength(html),
   });
   response.end(html);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function hostedPaymentPage(
+  order: {
+    publicRef: string;
+    totalMinor: number;
+    currency: string;
+  },
+  chargeRef: string,
+): string {
+  const total = (order.totalMinor / 100).toFixed(2);
+  const action = `/sandbox/pay/${encodeURIComponent(chargeRef)}/complete`;
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wassla sandbox payment</title></head>
+<body>
+  <div style="background:#fff3cd;border:1px solid #d39e00;padding:8px">
+    <strong>SIMULATION</strong> — sandbox payment, no real card and no real money.
+  </div>
+  <h1>Pay ${escapeHtml(total)} ${escapeHtml(order.currency)}</h1>
+  <p>Order ${escapeHtml(order.publicRef)} · hosted by the sandbox partner.</p>
+  <form method="post" action="${escapeHtml(action)}">
+    <input type="hidden" name="outcome" value="SUCCESS">
+    <button type="submit">Pay with test card — success</button>
+  </form>
+  <form method="post" action="${escapeHtml(action)}">
+    <input type="hidden" name="outcome" value="DECLINE">
+    <button type="submit">Pay with test card — decline</button>
+  </form>
+  <form method="post" action="${escapeHtml(action)}">
+    <input type="hidden" name="outcome" value="THREE_DS">
+    <button type="submit">Pay with test card — 3-D Secure</button>
+  </form>
+  <p>No card number or security code is ever sent to Wassla.</p>
+</body>
+</html>`;
 }
 
 function sendError(response: ServerResponse, error: unknown): void {

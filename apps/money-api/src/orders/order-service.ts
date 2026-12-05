@@ -370,6 +370,13 @@ export class OrderService {
     return mapOrder(row);
   }
 
+  findByChargeRef(chargeRef: string): Order | undefined {
+    const row = this.db
+      .prepare('SELECT * FROM orders WHERE partner_charge_ref = ?')
+      .get(chargeRef) as OrderRow | undefined;
+    return row === undefined ? undefined : mapOrder(row);
+  }
+
   listOrders(): readonly Order[] {
     const rows = this.db
       .prepare('SELECT * FROM orders ORDER BY created_at DESC')

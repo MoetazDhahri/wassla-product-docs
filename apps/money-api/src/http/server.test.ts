@@ -34,6 +34,7 @@ async function startApi(
     body?: Record<string, unknown>,
     key?: string,
   ) => Promise<JsonResponse>;
+  text: (path: string) => Promise<{ status: number; body: string }>;
   close: () => Promise<void>;
 }> {
   const db = openDatabase(':memory:');
@@ -95,6 +96,10 @@ async function startApi(
       });
       const json = (await response.json()) as Record<string, unknown>;
       return { status: response.status, body: json };
+    },
+    text: async (path) => {
+      const response = await fetch(`${base}${path}`);
+      return { status: response.status, body: await response.text() };
     },
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -958,6 +963,64 @@ test('HTTP: review verdict holds the release until Ops clears the risk', async (
       (released.body['data'] as Record<string, unknown>)['state'],
       'RELEASED',
     );
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: hosted sandbox payment page and three outcomes', async () => {
+  const api = await startApi();
+  try {
+    const outcomes = [
+      ['SUCCESS', 'PAID_HELD'],
+      ['DECLINE', 'CREATED'],
+      ['THREE_DS', 'PAID_HELD'],
+    ] as const;
+    for (const [outcome, expected] of outcomes) {
+      const created = await api.call(
+        'POST',
+        '/v1/orders',
+        {
+          sellerId: 'seller-hamdi',
+          itemTitle: `Hosted ${outcome}`,
+          unitPriceMinor: 7000,
+          quantity: 1,
+          shippingMinor: 1000,
+        },
+        nextKey(`hosted-create-${outcome}`),
+      );
+      const orderId = (created.body['data'] as Record<string, unknown>)[
+        'id'
+      ] as string;
+      const paid = await api.call(
+        'POST',
+        `/v1/orders/${orderId}/pay`,
+        {},
+        nextKey(`hosted-pay-${outcome}`),
+      );
+      const payment = (paid.body['data'] as Record<string, unknown>)[
+        'payment'
+      ] as Record<string, unknown>;
+      const chargeRef = String(payment['chargeRef']);
+
+      const page = await api.text(`/sandbox/pay/${chargeRef}`);
+      assert.equal(page.status, 200);
+      assert.match(page.body, /SIMULATION/);
+      assert.match(page.body, /hosted by the sandbox partner/);
+      assert.equal(/4242|card number field|cvv/i.test(page.body), false);
+
+      const completed = await api.call(
+        'POST',
+        `/sandbox/pay/${chargeRef}/complete`,
+        { outcome },
+      );
+      assert.equal(completed.status, 200);
+      const result = completed.body['data'] as Record<string, unknown>;
+      assert.equal(
+        (result['order'] as Record<string, unknown>)['state'],
+        expected,
+      );
+    }
   } finally {
     await api.close();
   }

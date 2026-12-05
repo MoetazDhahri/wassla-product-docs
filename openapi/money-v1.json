@@ -1188,6 +1188,39 @@
         "responses": { "501": { "description": "TOKENIZATION_UNAVAILABLE" } }
       }
     },
+    "/sandbox/pay/{chargeRef}": {
+      "parameters": [{ "$ref": "#/components/parameters/ChargeRef" }],
+      "get": {
+        "operationId": "hostedSandboxPaymentPage",
+        "tags": ["Sandbox"],
+        "summary": "P1-011 hosted sandbox page; no card data reaches Wassla",
+        "responses": { "200": { "description": "HTML page with the simulation banner" } }
+      }
+    },
+    "/sandbox/pay/{chargeRef}/complete": {
+      "parameters": [{ "$ref": "#/components/parameters/ChargeRef" }],
+      "post": {
+        "operationId": "completeHostedSandboxPayment",
+        "tags": ["Sandbox"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": { "type": "string", "enum": ["SUCCESS", "DECLINE", "THREE_DS"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Order moved to PAID_HELD or back to CREATED" }
+        }
+      }
+    },
     "/v1/sandbox/clock": {
       "post": {
         "operationId": "setSandboxClockMode",
@@ -1515,6 +1548,12 @@
       },
       "TopUpId": {
         "name": "topUpId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "ChargeRef": {
+        "name": "chargeRef",
         "in": "path",
         "required": true,
         "schema": { "type": "string" }
