@@ -553,6 +553,25 @@ export class OrderService {
     });
   }
 
+  /**
+   * P1-025 / P2-023: the buyer's dispute freezes the release. The caller can
+   * pass its transaction client so the dispute row and the state change commit
+   * together.
+   */
+  async markDisputed(orderId: string, client?: PoolClient): Promise<Order> {
+    return this.run(client, async (tx) => {
+      const order = await this.requireOrder(tx, orderId);
+      const now = this.clock.now();
+      const transition = applyTransition(order.state, 'T-22', {
+        actor: 'BUYER',
+        noOpenDispute: true,
+        now,
+      });
+      await this.updateOrder(tx, order, transition, { state: transition.to });
+      return this.requireOrder(tx, orderId);
+    });
+  }
+
   async refund(orderId: string, amountMinor: number, client?: PoolClient): Promise<Order> {
     return this.run(client, async (tx) => {
       const order = await this.requireOrder(tx, orderId);

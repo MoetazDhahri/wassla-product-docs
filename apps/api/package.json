@@ -18,6 +18,7 @@
     "db:setup": "pnpm run db:migrate && pnpm run db:seed"
   },
   "dependencies": {
+    "@wassla/audit": "workspace:*",
     "@wassla/auth": "workspace:*",
     "@wassla/config": "workspace:*",
     "@wassla/crowdfunding": "workspace:*",
