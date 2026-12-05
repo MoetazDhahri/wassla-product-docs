@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import {
   ConcurrencyConflictError,
   GuardFailedError,
+  LimitExceededError,
   Money,
   NotFoundError,
   PartnerOperationFailedError,
@@ -111,6 +112,14 @@ export interface CaptureInput {
   readonly currency: 'EUR' | 'TND';
 }
 
+export interface LimitGuard {
+  check(input: {
+    sellerId: string;
+    amountMinor: number;
+    currency: 'EUR' | 'TND';
+  }): Promise<{ allowed: boolean; reasonCode: string | null }>;
+}
+
 interface OrderChanges {
   readonly state: OrderState;
   readonly paidAt?: Date;
@@ -188,6 +197,7 @@ export class OrderService {
     private readonly adapter: PartnerAdapter,
     private readonly timers: TimerStore,
     private readonly risk?: RiskAssessor,
+    private readonly limits?: LimitGuard,
   ) {}
 
   async createOrder(input: CreateOrderInput, client?: PoolClient): Promise<Order> {
@@ -212,6 +222,7 @@ export class OrderService {
     if (total.minor < 1_000) {
       throw new ValidationError('the minimum order total is €10.00');
     }
+    await this.assertWithinLimits(input.sellerId, total.minor, 'EUR');
 
     return this.run(client, async (tx) => {
       const now = this.clock.now();
@@ -330,6 +341,7 @@ export class OrderService {
   }> {
     return this.run(client, async (tx) => {
       const order = await this.requireOrder(tx, orderId);
+      await this.assertWithinLimits(order.sellerId, order.totalMinor, order.currency);
       const now = this.clock.now();
       const risk = await this.assessRisk(order);
       if (risk.verdict === 'BLOCK') throw new RiskBlockedError();
@@ -403,6 +415,7 @@ export class OrderService {
       ) {
         return order;
       }
+      await this.assertWithinLimits(order.sellerId, order.totalMinor, order.currency);
 
       const now = this.clock.now();
       const transitionId: TransitionId = order.state === 'AWAITING_PAYMENT' ? 'T-04' : 'T-05';
@@ -828,6 +841,21 @@ export class OrderService {
     });
     await this.timers.cancel(tx, order.id);
     return updated;
+  }
+
+  private async assertWithinLimits(
+    sellerId: string,
+    amountMinor: number,
+    currency: 'EUR' | 'TND',
+  ): Promise<void> {
+    if (this.limits === undefined) return;
+    const verdict = await this.limits.check({ sellerId, amountMinor, currency });
+    if (!verdict.allowed) {
+      throw new LimitExceededError(
+        verdict.reasonCode ?? 'unknown',
+        'This payment is above the seller limit.',
+      );
+    }
   }
 
   private async assessRisk(order: Order) {

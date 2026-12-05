@@ -1,7 +1,7 @@
 import { loadEnv } from '@wassla/config';
 import { randomUUID } from 'node:crypto';
 import { PgAuthDatabase, SessionsService } from '@wassla/auth';
-import { KYC_LEVEL_CONFIG, KycService, PgKycDatabase } from '@wassla/kyc';
+import { KYC_LEVEL_CONFIG, KycService, PgKycDatabase, checkLimits } from '@wassla/kyc';
 import { LinkService } from '@wassla/links';
 import { PgProfileDatabase, ProfileService } from '@wassla/profile';
 import { createErrorTracker, createLogger, createTracing } from '@wassla/observability';
@@ -36,6 +36,7 @@ const pool = createDatabasePool(env.DATABASE_URL, {
   applicationName: 'wassla-api',
 });
 const clock = new Clock(env.SIMULATION_MODE ? 'ACCELERATED' : 'REAL');
+const kyc = new KycService(new PgKycDatabase(pool));
 const ledger = new LedgerRepository(pool);
 const adapter = new SandboxPartnerAdapter();
 const timerStore = new TimerStore(pool);
@@ -46,6 +47,18 @@ const orders = new OrderService(
   adapter,
   timerStore,
   new SandboxRiskAssessor(),
+  {
+    check: async ({ sellerId, amountMinor, currency }) => {
+      const limits = await kyc.getLimits(sellerId);
+      const verdict = checkLimits({
+        level: limits.level,
+        amountMinor,
+        usedThisMonthMinor: limits.usedThisMonthMinor,
+        currency,
+      });
+      return { allowed: verdict.allowed, reasonCode: verdict.reasonCode };
+    },
+  },
 );
 const timers = new TimerService(pool, clock, timerStore, orders);
 const crowdfunding = new CrowdfundingService(pool, ledger, clock);
@@ -53,7 +66,6 @@ const sessions = new SessionsService(new PgAuthDatabase(pool), {
   jwtSecret: env.JWT_SIGNING_KEY,
 });
 
-const kyc = new KycService(new PgKycDatabase(pool));
 const profile = new ProfileService(new PgProfileDatabase(pool));
 const links = new LinkService({
   repository: new PgLinkRepository(pool),
