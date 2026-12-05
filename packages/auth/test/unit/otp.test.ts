@@ -37,6 +37,7 @@ describe('OtpService request', () => {
     const database = new ScriptedDatabase();
     database.push([]); // latest challenge
     database.push([{ count: 0 }]); // phone count
+    database.push([{ count: 0 }]); // daily phone count
     database.push([]); // consume old challenges
     database.push([]); // insert
     const sender = new MemoryOtpSender();
@@ -111,6 +112,7 @@ describe('OtpService request', () => {
     const database = new ScriptedDatabase();
     database.push([]);
     database.push([{ count: 0 }]);
+    database.push([{ count: 0 }]);
     database.push([{ count: 10 }]);
     const service = createService(database);
 
@@ -120,6 +122,63 @@ describe('OtpService request', () => {
         deviceId: 'device-1',
       }),
     ).rejects.toMatchObject({ code: 'rate_limited', status: 429 });
+  });
+
+  it('enforces the 24-hour phone request limit and alerts', async () => {
+    const database = new ScriptedDatabase();
+    database.push([{ created_at: new Date(now.getTime() - 3_600_000), locked_until: null }]);
+    database.push([{ count: 0 }]);
+    database.push([{ count: 20 }]);
+    const signals: Array<Record<string, unknown>> = [];
+    const service = new OtpService(database, {
+      pepper,
+      sender: new MemoryOtpSender(),
+      clock: () => now,
+      alert: (signal) => {
+        signals.push(signal as unknown as Record<string, unknown>);
+      },
+    });
+
+    await expect(service.requestOtp({ phoneNumber: '+21620000000' })).rejects.toMatchObject({
+      code: 'rate_limited',
+      status: 429,
+    });
+    expect(signals).toEqual([
+      expect.objectContaining({
+        kind: 'phone_daily_limit',
+        purpose: 'login',
+        deviceId: null,
+      }),
+    ]);
+  });
+
+  it('signals a device burst before the hard cap and still sends', async () => {
+    const database = new ScriptedDatabase();
+    database.push([{ created_at: new Date(now.getTime() - 3_600_000), locked_until: null }]);
+    database.push([{ count: 0 }]);
+    database.push([{ count: 0 }]);
+    database.push([{ count: 5 }]);
+    database.push([]); // consume old challenges
+    database.push([]); // insert
+    const signals: Array<Record<string, unknown>> = [];
+    const service = new OtpService(database, {
+      pepper,
+      sender: new MemoryOtpSender(),
+      clock: () => now,
+      alert: (signal) => {
+        signals.push(signal as unknown as Record<string, unknown>);
+      },
+    });
+
+    await service.requestOtp({ phoneNumber: '+21620000000', deviceId: 'device-1' });
+
+    expect(signals).toEqual([
+      expect.objectContaining({
+        kind: 'device_burst',
+        purpose: 'login',
+        deviceId: 'device-1',
+      }),
+    ]);
   });
 });
 
