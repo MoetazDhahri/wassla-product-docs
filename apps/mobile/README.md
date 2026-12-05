@@ -16,13 +16,15 @@ pnpm --filter @wassla/mobile test           # unit and screen tests
 ```
 
 `EXPO_PUBLIC_API_URL` points the app at another host (default
-`http://localhost:4010`). `EXPO_PUBLIC_DEV_ACCESS_TOKEN` supplies a development
-token until OTP sign-in lands. Nothing is committed.
+`http://localhost:4010`). Against the Prism mock any number and any 6-digit code
+sign in. The session is kept in memory only; persisting the refresh token needs
+`expo-secure-store` and lands with the refresh flow.
 
 ## Screens
 
 | Screen | Route | API | Notes |
 |---|---|---|---|
+| Sign in (SC-01/02) | `/` until signed in | `POST /v1/auth/otp/request`, `/verify`, `/v1/auth/logout` | E.164 normalisation (bare 8 digits get +216), resend countdown from `resend_after_seconds`, same idempotency key on retry, sign out clears the device even if offline. |
 | SC-11 Create link | `/` | `POST /v1/links` | Live "Buyer pays", fee and "You receive" from `@wassla/domain`. One idempotency key per payload; retry reuses it. |
 
 Fields in the screen catalog that the contract does not carry yet (photo, expiry,

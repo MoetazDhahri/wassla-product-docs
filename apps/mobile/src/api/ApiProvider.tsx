@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { createWasslaClient, type ApiClient } from '@wassla/api-client';
+import { useSession } from '../auth/SessionProvider';
 
 const ApiContext = createContext<ApiClient | null>(null);
 
@@ -9,23 +10,17 @@ const ApiContext = createContext<ApiClient | null>(null);
  */
 const DEFAULT_API_URL = 'http://localhost:4010';
 
-/**
- * Placeholder seller token for local development until OTP sign-in lands. It is
- * read from the environment so no credential is committed.
- */
-function devAccessToken(): string {
-  return process.env['EXPO_PUBLIC_DEV_ACCESS_TOKEN'] ?? 'local-dev-token';
-}
-
+/** Builds the typed client once; every request reads the current session token. */
 export function ApiProvider({ client, children }: { client?: ApiClient; children: ReactNode }) {
+  const { getAccessToken } = useSession();
   const value = useMemo(
     () =>
       client ??
       createWasslaClient({
         baseUrl: process.env['EXPO_PUBLIC_API_URL'] ?? DEFAULT_API_URL,
-        accessToken: devAccessToken,
+        accessToken: getAccessToken,
       }),
-    [client],
+    [client, getAccessToken],
   );
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>;
 }

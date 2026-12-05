@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 import { Text } from './Text.js';
 import { useLang } from './locale.js';
 import { color, fontFamily, radius, size, space } from './theme.js';
@@ -17,6 +17,8 @@ export interface TextFieldProps {
   suffix?: string;
   placeholder?: string;
   keyboardType?: KeyboardTypeOptions;
+  /** Lets the OS fill a phone number or an SMS code (`tel`, `sms-otp`). */
+  autoComplete?: TextInputProps['autoComplete'];
   multiline?: boolean;
   maxLength?: number;
   testID?: string;
@@ -32,6 +34,7 @@ export function TextField({
   suffix,
   placeholder,
   keyboardType,
+  autoComplete,
   multiline = false,
   maxLength,
   testID,
@@ -69,6 +72,7 @@ export function TextField({
           {...(placeholder !== undefined ? { placeholder } : {})}
           placeholderTextColor={color.textPlaceholder}
           {...(keyboardType !== undefined ? { keyboardType } : {})}
+          {...(autoComplete !== undefined ? { autoComplete } : {})}
           multiline={multiline}
           {...(maxLength !== undefined ? { maxLength } : {})}
           style={{

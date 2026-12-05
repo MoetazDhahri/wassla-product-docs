@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWasslaClient } from '@wassla/api-client';
 import { ApiProvider } from '../src/api/ApiProvider';
+import { SessionProvider } from '../src/auth/SessionProvider';
 import { I18nProvider } from '../src/i18n/I18nProvider';
 import { CreateLinkScreen } from '../src/features/create-link/CreateLinkScreen';
 
@@ -48,11 +49,13 @@ function setup(fetchMock: ReturnType<typeof vi.fn>, lang: 'en' | 'fr' | 'ar-TN' 
     fetch: fetchMock as unknown as typeof fetch,
   });
   render(
-    <ApiProvider client={client}>
-      <I18nProvider initialLang={lang}>
-        <CreateLinkScreen />
-      </I18nProvider>
-    </ApiProvider>,
+    <SessionProvider>
+      <ApiProvider client={client}>
+        <I18nProvider initialLang={lang}>
+          <CreateLinkScreen />
+        </I18nProvider>
+      </ApiProvider>
+    </SessionProvider>,
   );
 }
 

@@ -36,6 +36,24 @@ const en = {
   'error.amount_invalid': 'Check the amounts and try again.',
   'error.offline': 'No internet. Your link was not created. Try again when you are online.',
   'error.generic': 'We could not create the link. Nothing was charged. Try again.',
+  'signIn.title': 'Sign in',
+  'signIn.phone.intro': 'Enter your mobile number. We send you a 6-digit code.',
+  'signIn.field.phone': 'Mobile number',
+  'signIn.field.phone.hint': 'A Tunisian number needs no +216.',
+  'signIn.action.sendCode': 'Send code',
+  'signIn.code.intro': 'We sent a 6-digit code to {phone}.',
+  'signIn.field.code': 'Code',
+  'signIn.action.verify': 'Verify code',
+  'signIn.action.resend': 'Send a new code',
+  'signIn.resendIn': 'Send a new code in {seconds} s',
+  'signIn.action.changePhone': 'Use another number',
+  'signIn.error.phoneInvalid': 'Enter a number like 20 000 000 or +33 6 12 34 56 78.',
+  'signIn.error.codeInvalid': 'Enter the 6 digits.',
+  'signIn.error.codeWrong': 'That code is not right or has expired. Check it or send a new one.',
+  'signIn.error.unavailable': 'We cannot send codes right now. Try again in a moment.',
+  'signIn.error.offline': 'No internet. Try again when you are online.',
+  'signIn.error.generic': 'Something went wrong. Nothing was changed. Try again.',
+  'signIn.action.signOut': 'Sign out',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -72,6 +90,27 @@ const fr: Record<MessageKey, string> = {
   'error.amount_invalid': 'Vérifiez les montants et réessayez.',
   'error.offline': 'Pas d’internet. Votre lien n’a pas été créé. Réessayez une fois en ligne.',
   'error.generic': 'Nous n’avons pas pu créer le lien. Rien n’a été débité. Réessayez.',
+  'signIn.title': 'Connexion',
+  'signIn.phone.intro':
+    'Saisissez votre numéro de mobile. Nous vous envoyons un code à 6 chiffres.',
+  'signIn.field.phone': 'Numéro de mobile',
+  'signIn.field.phone.hint': 'Un numéro tunisien n’a pas besoin du +216.',
+  'signIn.action.sendCode': 'Envoyer le code',
+  'signIn.code.intro': 'Nous avons envoyé un code à 6 chiffres au {phone}.',
+  'signIn.field.code': 'Code',
+  'signIn.action.verify': 'Valider le code',
+  'signIn.action.resend': 'Envoyer un nouveau code',
+  'signIn.resendIn': 'Nouveau code dans {seconds} s',
+  'signIn.action.changePhone': 'Utiliser un autre numéro',
+  'signIn.error.phoneInvalid': 'Saisissez un numéro comme 20 000 000 ou +33 6 12 34 56 78.',
+  'signIn.error.codeInvalid': 'Saisissez les 6 chiffres.',
+  'signIn.error.codeWrong':
+    'Ce code est incorrect ou a expiré. Vérifiez-le ou demandez-en un nouveau.',
+  'signIn.error.unavailable':
+    'Nous ne pouvons pas envoyer de code pour le moment. Réessayez dans un instant.',
+  'signIn.error.offline': 'Pas d’internet. Réessayez une fois en ligne.',
+  'signIn.error.generic': 'Une erreur est survenue. Rien n’a été modifié. Réessayez.',
+  'signIn.action.signOut': 'Se déconnecter',
 };
 
 // [CONFIRM] every string below needs native Tunisian review.
@@ -105,6 +144,24 @@ const arTN: Record<MessageKey, string> = {
   'error.amount_invalid': 'شوف المبالغ وعاود.',
   'error.offline': 'ما فماش إنترنت. الرابط ما تعملش. عاود وين ترجع أونلاين.',
   'error.generic': 'ما نجمناش نعملو الرابط. ما تخصم حتى فلوس. عاود.',
+  'signIn.title': 'ادخل',
+  'signIn.phone.intro': 'اكتب نمرة التليفون متاعك. باش نبعثولك كود من 6 أرقام.',
+  'signIn.field.phone': 'نمرة التليفون',
+  'signIn.field.phone.hint': 'النمرة التونسية ما تحتاجش +216.',
+  'signIn.action.sendCode': 'ابعث الكود',
+  'signIn.code.intro': 'بعثنالك كود من 6 أرقام على {phone}.',
+  'signIn.field.code': 'الكود',
+  'signIn.action.verify': 'أكّد الكود',
+  'signIn.action.resend': 'ابعث كود جديد',
+  'signIn.resendIn': 'كود جديد بعد {seconds} ثانية',
+  'signIn.action.changePhone': 'استعمل نمرة أخرى',
+  'signIn.error.phoneInvalid': 'اكتب نمرة كيما 20 000 000 ولا +33 6 12 34 56 78.',
+  'signIn.error.codeInvalid': 'اكتب الـ6 أرقام.',
+  'signIn.error.codeWrong': 'الكود هذا غالط ولا خلص وقتو. شوفو ولا اطلب كود جديد.',
+  'signIn.error.unavailable': 'ما نجمو نبعثو كود توّا. عاود بعد شوية.',
+  'signIn.error.offline': 'ما فماش إنترنت. عاود وين ترجع أونلاين.',
+  'signIn.error.generic': 'صار مشكل. ما تبدّل حتى شي. عاود.',
+  'signIn.action.signOut': 'اخرج',
 };
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, fr, 'ar-TN': arTN };
