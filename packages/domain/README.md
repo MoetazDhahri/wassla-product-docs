@@ -70,6 +70,17 @@ previewSellerAmounts({ unitPriceMinor: 7_000, shippingMinor: 1_000 });
 
 `buyerTotal` is a separate shape with only `totalMinor` and `currency`, built from an allow-list so a change to the seller preview cannot leak the fee to the buyer (`BR-FEE-02`).
 
+### Release-screen preview (`P4-015`)
+
+`previewReleaseAmounts` is the same calculator for an existing order. It starts from the order total, not a link price, because the total may have changed after a partial refund (`BR-FEE-11`).
+
+```ts
+previewReleaseAmounts({ totalMinor: 8_000 });
+// { totalMinor: 8000, feeMinor: 320, netMinor: 7680, settlement: { currency: "EUR", amountMinor: 7680 } }
+```
+
+It calls `computeFeeBreakdown` and `quoteFx`, the functions the release posting uses, so the preview and the posting differ only by the rate on release day (`BR-FX-03`). The `P4-015` test asserts that equality directly: a partially refunded €80 order previews €2.40 / €57.60, the same numbers the posting computes.
+
 ## 5. Tests
 
 ```powershell

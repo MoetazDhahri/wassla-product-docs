@@ -8,6 +8,7 @@ import {
   buyerTotal,
   buyerTotalMinor,
   computeFeeBreakdown,
+  previewReleaseAmounts,
   previewSellerAmounts,
 } from '../src/index.ts';
 import { orderTotalMinor } from '../../links/src/index.ts';
@@ -132,4 +133,62 @@ test('the preview refuses a non-integer quantity or a negative amount', () => {
   assert.throws(() => buyerTotalMinor({ unitPriceMinor: 100, quantity: 1.5 }), MoneyError);
   assert.throws(() => buyerTotalMinor({ unitPriceMinor: -1 }), MoneyError);
   assert.throws(() => buyerTotalMinor({ unitPriceMinor: 100, shippingMinor: -1 }), MoneyError);
+});
+
+// P4-015: the release screen preview.
+
+test('the release preview of an €80 order matches the posting exactly (P4-015)', () => {
+  const preview = previewReleaseAmounts({ totalMinor: 8_000 });
+
+  assert.equal(preview.feeMinor, 320);
+  assert.equal(preview.netMinor, 7_680);
+  assert.deepEqual(preview.settlement, { currency: 'EUR', amountMinor: 7_680 });
+
+  // The same function the release posting calls.
+  const posting = computeFeeBreakdown(8_000);
+  assert.equal(preview.feeMinor, posting.feeMinor);
+  assert.equal(preview.netMinor, posting.netMinor);
+});
+
+test('a partially refunded order previews the fee on the retained total (BR-FEE-11)', () => {
+  // €80 with €20 refunded: fee €2.40, net €57.60.
+  const preview = previewReleaseAmounts({ totalMinor: 6_000 });
+
+  assert.equal(preview.feeMinor, 240);
+  assert.equal(preview.netMinor, 5_760);
+});
+
+test('a TND seller sees the rate labelled as an estimate', () => {
+  const preview = previewReleaseAmounts({
+    totalMinor: 8_000,
+    receiveCurrency: 'TND',
+    issuedAt,
+  });
+
+  const settlement = preview.settlement;
+  if (settlement.currency !== 'TND') throw new Error('expected a TND settlement');
+  assert.equal(settlement.amountMinor, 261_120);
+  assert.equal(settlement.isEstimate, true);
+});
+
+test('a partner rate at release is not an estimate', () => {
+  const preview = previewReleaseAmounts({
+    totalMinor: 8_000,
+    receiveCurrency: 'TND',
+    rateMicro: 3_412_000,
+    issuedAt,
+  });
+
+  const settlement = preview.settlement;
+  if (settlement.currency !== 'TND') throw new Error('expected a TND settlement');
+  assert.equal(settlement.amountMinor, 262_042);
+  assert.equal(settlement.isEstimate, false);
+});
+
+test('the release preview needs a clock for TND and refuses a negative total', () => {
+  assert.throws(
+    () => previewReleaseAmounts({ totalMinor: 8_000, receiveCurrency: 'TND' }),
+    MoneyError,
+  );
+  assert.throws(() => previewReleaseAmounts({ totalMinor: -1 }), MoneyError);
 });

@@ -1,11 +1,10 @@
 /**
- * The seller-side fee and FX preview, `P4-020`.
+ * The seller-side fee and FX preview, `P4-020`, and the release preview of
+ * `P4-015`.
  *
- * This is the read-only calculator behind the link screen: total, fee, net and,
- * for a TND seller, the converted amount with the rate labelled as an estimate
- * (`BL03` §2.5). It calls `computeFeeBreakdown` and `quoteFx`, the same two
- * functions the release posting uses, so the preview and the release can never
- * disagree (`P4-020` acceptance).
+ * Both call `computeFeeBreakdown` and `quoteFx`, the same two functions the
+ * release posting uses, so a preview and its posting can never disagree except
+ * for a new rate on release day (`BR-FX-03`).
  *
  * The buyer side is deliberately a separate, smaller object: `BR-FEE-02` says
  * the fee never appears in a buyer-facing response, so there is no shape here
@@ -100,6 +99,42 @@ export function buyerTotal(input: OrderAmountInput): BuyerTotal {
   return { totalMinor: buyerTotalMinor(input), currency: 'EUR' };
 }
 
+/**
+ * Where the net ends up. EUR pays out as-is; TND converts the net at a quote
+ * that expires 30 seconds later (`BR-FX-03`, `BR-FX-04`, `BR-FX-06`).
+ */
+function settleNet(
+  netMinor: number,
+  receiveCurrency: SettlementCurrency,
+  rateMicro: number | undefined,
+  issuedAt: Date | undefined,
+): SellerSettlement {
+  if (receiveCurrency === 'EUR') {
+    return { currency: 'EUR', amountMinor: netMinor };
+  }
+
+  if (issuedAt === undefined) {
+    throw new MoneyError('issuedAt is required for a TND preview');
+  }
+
+  const quote: FxQuote = quoteFx({
+    direction: 'EUR_TO_TND',
+    amountMinor: netMinor,
+    ...(rateMicro === undefined ? {} : { rateMicro }),
+    issuedAt: assertValidDate(issuedAt, 'issuedAt'),
+  });
+
+  return {
+    currency: 'TND',
+    amountMinor: quote.targetMinor,
+    rateMicro: quote.rateMicro,
+    rateSource: quote.rateSource,
+    isEstimate: quote.isEstimate,
+    issuedAt: quote.issuedAt,
+    expiresAt: quote.expiresAt,
+  };
+}
+
 export interface PreviewInput extends OrderAmountInput {
   /** The seller's receiving currency (`BR-FX-02`); defaults to EUR. */
   receiveCurrency?: SettlementCurrency;
@@ -110,7 +145,7 @@ export interface PreviewInput extends OrderAmountInput {
 }
 
 /**
- * The seller-facing preview.
+ * The seller-facing preview for a link that is being created.
  *
  * ```ts
  * previewSellerAmounts({ unitPriceMinor: 7_000, shippingMinor: 1_000 });
@@ -120,45 +155,65 @@ export interface PreviewInput extends OrderAmountInput {
 export function previewSellerAmounts(input: PreviewInput): SellerPreview {
   const totalMinor = buyerTotalMinor(input);
   const { feeMinor, netMinor } = computeFeeBreakdown(totalMinor);
-  const receiveCurrency = input.receiveCurrency ?? 'EUR';
-
-  if (receiveCurrency === 'EUR') {
-    return {
-      totalMinor,
-      currency: 'EUR',
-      feeMinor,
-      netMinor,
-      settlement: {
-        currency: 'EUR',
-        amountMinor: netMinor,
-      },
-    };
-  }
-
-  if (input.issuedAt === undefined) {
-    throw new MoneyError('issuedAt is required for a TND preview');
-  }
-
-  const quote: FxQuote = quoteFx({
-    direction: 'EUR_TO_TND',
-    amountMinor: netMinor,
-    ...(input.rateMicro === undefined ? {} : { rateMicro: input.rateMicro }),
-    issuedAt: assertValidDate(input.issuedAt, 'issuedAt'),
-  });
 
   return {
     totalMinor,
     currency: 'EUR',
     feeMinor,
     netMinor,
-    settlement: {
-      currency: 'TND',
-      amountMinor: quote.targetMinor,
-      rateMicro: quote.rateMicro,
-      rateSource: quote.rateSource,
-      isEstimate: quote.isEstimate,
-      issuedAt: quote.issuedAt,
-      expiresAt: quote.expiresAt,
-    },
+    settlement: settleNet(
+      netMinor,
+      input.receiveCurrency ?? 'EUR',
+      input.rateMicro,
+      input.issuedAt,
+    ),
+  };
+}
+
+export interface ReleasePreviewInput {
+  /** The order total at release, in EUR cents. */
+  totalMinor: number;
+  /** The seller's receiving currency (`BR-FX-02`); defaults to EUR. */
+  receiveCurrency?: SettlementCurrency;
+  /** Omit to use the planning rate while it is the only rate available. */
+  rateMicro?: number;
+  /** Required when `receiveCurrency` is TND. */
+  issuedAt?: Date;
+}
+
+export interface ReleasePreview extends BuyerTotal {
+  feeMinor: number;
+  netMinor: number;
+  settlement: SellerSettlement;
+}
+
+/**
+ * The release-screen preview of `P4-015`.
+ *
+ * It starts from the order total rather than a link price, because the order
+ * may have been partially refunded between checkout and release. It calls the
+ * same fee and FX functions as the release posting, so the only difference on
+ * release day is a new rate (`BR-FX-03`).
+ *
+ * ```ts
+ * previewReleaseAmounts({ totalMinor: 8_000 });
+ * // fee 320, net 7_680 — identical to the posting
+ * ```
+ */
+export function previewReleaseAmounts(input: ReleasePreviewInput): ReleasePreview {
+  const totalMinor = assertNonNegativeMinor(input.totalMinor, 'total');
+  const { feeMinor, netMinor } = computeFeeBreakdown(totalMinor);
+
+  return {
+    totalMinor,
+    currency: 'EUR',
+    feeMinor,
+    netMinor,
+    settlement: settleNet(
+      netMinor,
+      input.receiveCurrency ?? 'EUR',
+      input.rateMicro,
+      input.issuedAt,
+    ),
   };
 }
