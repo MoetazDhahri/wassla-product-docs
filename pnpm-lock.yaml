@@ -346,6 +346,9 @@ importers:
       '@wassla/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@wassla/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@wassla/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens

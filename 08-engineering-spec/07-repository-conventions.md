@@ -14,7 +14,7 @@ apps/
   api/            API runtime, telemetry, database and queues (P2-006, P2-007, P2-030)
   mobile/         Expo seller app slot (P3-003)
   checkout-web/   Next.js buyer checkout slot (P3-007)
-  ops-console/    Next.js internal console slot (P2-016)
+  ops-console/    Ops shell: two-step login, role navigation, banner (P2-016)
 packages/
   agents/         Agent backends (P4, already on main)
   ai/             AI runtime foundation (P4, already on main)
@@ -200,6 +200,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-011` | least-privilege Ops permission matrix; ownership checks return 404; different-reviewer appeal rule; audited role changes; API route access manifest that fails the build when a route lacks a rule |
 | `P2-013` | shared `@wassla/kyc`; L0/L1 limits; required ID front/back, selfie and RIB; Ops review; rejected document keeps the case open with a readable reason; L1 only when all four are approved; level history and audit; integration tests |
 | `P2-014` | shared `@wassla/storage`; private `ObjectStore` with SigV4 signed links capped at 10 minutes; per-kind MIME/size policy and magic-byte sniffing; SHA-256 checksum; quarantine until scanned; infected uploads rejected; Ops read audited before the link is returned; local MinIO service; integration tests |
+| `P2-016` | Ops shell: phone OTP plus TOTP second factor, 15-minute idle lock with a one-minute warning, role-filtered sidebar from the permission matrix, non-dismissible simulation banner on every page, OP-xx layout and no seller data until a case is opened; unit tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -210,6 +211,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - OTP and session issuance are backend services in this slice. The `/auth/otp/*` and `/auth/token/*` HTTP routes, secure mobile storage and the OTP-to-session HTTP flow are wiring work still owned by `P2-010`/P3; the SMS/WhatsApp adapter is `P4-010` and must never log a code.
 - The access policy and route-access manifest exist, but the API currently exposes only public meta routes. Seller/staff routes added by later tickets must use `assertOwnership`/`assertPermission` and add their access rule; the manifest test is the build gate.
 - KYC and document storage are backend services in this slice. The protected seller/Ops HTTP routes and the review screen are `P2-019`; the API layer can already create uploads and issue signed links through `@wassla/kyc` and `@wassla/storage`.
+- The Ops console ships the shell and policy layer. The in-memory demo gateway is sandbox-only; the API OTP/MFA adapter, the real queues and the production web framework arrive with `P2-017`, `P2-019` and `P2-030`.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.
