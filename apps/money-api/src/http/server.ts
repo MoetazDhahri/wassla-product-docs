@@ -288,12 +288,35 @@ async function handle(
     return;
   }
 
+  if (method === 'GET' && path === '/v1/ledger/coverage') {
+    sendJson(response, 200, {
+      data: {
+        EUR: context.ledger.coverageCheck('EUR'),
+        TND: context.ledger.coverageCheck('TND'),
+      },
+    });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/ops/orders') {
+    sendJson(response, 200, { data: context.orders.opsQueue() });
+    return;
+  }
+
   if (method === 'POST' && path === '/v1/sandbox/fee-sweep') {
     sendJson(response, 200, { data: context.orders.sweepFees() });
     return;
   }
 
   const sellerPayoutPath = path.match(/^\/v1\/sellers\/([^/]+)\/payouts$/);
+  if (method === 'GET' && sellerPayoutPath?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.orders.listPayouts(
+        decodeURIComponent(sellerPayoutPath[1]),
+      ),
+    });
+    return;
+  }
   if (method === 'POST' && sellerPayoutPath?.[1] !== undefined) {
     const sellerId = decodeURIComponent(sellerPayoutPath[1]);
     await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>

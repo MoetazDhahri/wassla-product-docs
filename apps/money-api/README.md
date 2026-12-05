@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 70 tests across the domain and the service
+npm test          # 74 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -68,7 +68,9 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | GET | `/v1/orders/:id/dispute` · `/v1/disputes` | P1-025 |
 | GET | `/v1/sellers/:id/wallet` | P1-038 (read side) |
 | GET | `/v1/sellers/:id/ledger` | P1-032 |
-| GET | `/v1/ledger/integrity` | LI-01…LI-04 |
+| GET | `/v1/sellers/:id/payouts` | P1-028 |
+| GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
+| GET | `/v1/ops/orders` | P1-024 |
 | POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
 | POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` · `/v1/sandbox/fee-sweep` | P1-004, P1-013, P1-036, P1-044 |
 
@@ -96,9 +98,10 @@ stable machine code from `packages/domain`.
    laptop. The schema and triggers mirror `02-architecture/04-data-model.md`;
    the repository layer is the only SQL-aware code, so swapping to `pg`/Kysely
    later is contained.
-2. **`T-29` also starts from `PAID_HELD`.** The catalog lists
+2. **`T-29` also starts from `PAID_HELD` and `CONFIRMED`.** The catalog lists
    `SHIPPED`/`DELIVERED_PENDING`, but P1-026 requires a held order to end
-   `REFUNDED`. The extension is recorded here as a proposed rule change.
+   `REFUNDED` and P1-048 races a release against a refund. The extension is
+   recorded here as a proposed rule change.
 3. **Disputes are a minimal money integration.** T-22 and T-26/T-27/T-28 are
    implemented with a `disputes` table so the freeze and the three outcomes can
    be demonstrated. The full P2 workflow (seller response, appeal, evidence,
@@ -119,11 +122,11 @@ every state-changing order command declares `Idempotency-Key`. See
 
 ## Ticket coverage
 
-`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-023`, `P1-025`–`P1-029`,
-`P1-032`, `P1-037` and the read side of `P1-038`; plus the P-03 fee sweep and a
-partial `P1-044`. Not yet built: `P1-024` (Ops queue around the max-hold flag),
-`P1-033` (1,000-sequence property test), `P1-036` (full sandbox outcome
-controls), `P1-046`/`P1-047` (chargebacks).
+`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-029`, `P1-032`–`P1-033`,
+`P1-037`, `P1-044` (sweep and coverage), `P1-048` and the read side of
+`P1-038`. Not yet built: `P1-036` (full sandbox outcome controls),
+`P1-046`/`P1-047` (chargebacks), and the P2-owned limit/risk integrations
+(`P1-030`, `P1-031`).
 
 ## Suggested next branches
 

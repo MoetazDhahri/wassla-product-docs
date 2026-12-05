@@ -300,3 +300,150 @@ test('HTTP: dispute freeze then partial-refund decision', async () => {
     await api.close();
   }
 });
+
+let keySeq = 0;
+function nextKey(prefix: string): string {
+  keySeq += 1;
+  return `${prefix}-${keySeq}`;
+}
+
+type Api = Awaited<ReturnType<typeof startApi>>;
+
+async function createDeliveredOrder(api: Api): Promise<string> {
+  const created = await api.call(
+    'POST',
+    '/v1/orders',
+    {
+      sellerId: 'seller-hamdi',
+      itemTitle: 'Concurrency order',
+      unitPriceMinor: 7000,
+      quantity: 1,
+      shippingMinor: 1000,
+    },
+    nextKey('create'),
+  );
+  const orderId = (created.body['data'] as Record<string, unknown>)[
+    'id'
+  ] as string;
+  const paid = await api.call(
+    'POST',
+    `/v1/orders/${orderId}/pay`,
+    {},
+    nextKey('pay'),
+  );
+  const payment = (paid.body['data'] as Record<string, unknown>)[
+    'payment'
+  ] as Record<string, unknown>;
+  await api.call('POST', `/v1/orders/${orderId}/capture`, {
+    chargeRef: payment['chargeRef'],
+    signature: payment['signature'],
+    amountMinor: 8000,
+    currency: 'EUR',
+  });
+  await api.call(
+    'POST',
+    `/v1/orders/${orderId}/ship`,
+    {
+      carrier: 'Aramex',
+      trackingNumber: 'TN-CONCURRENCY',
+      parcelPhotoId: 'p1',
+      receiptPhotoId: 'p2',
+    },
+    nextKey('ship'),
+  );
+  await api.call(
+    'POST',
+    `/v1/orders/${orderId}/deliver`,
+    { source: 'CARRIER' },
+    nextKey('deliver'),
+  );
+  return orderId;
+}
+
+test('HTTP: 50 parallel payout requests with one key create one payout', async () => {
+  const api = await startApi();
+  try {
+    const orderId = await createDeliveredOrder(api);
+    await api.call(
+      'POST',
+      `/v1/orders/${orderId}/confirm`,
+      {},
+      nextKey('confirm'),
+    );
+
+    const requests = Array.from({ length: 50 }, () =>
+      api.call(
+        'POST',
+        '/v1/sellers/seller-hamdi/payouts',
+        { amountMinor: 5000 },
+        'parallel-payout',
+      ),
+    );
+    const responses = await Promise.all(requests);
+    assert.equal(
+      responses.every((response) => response.status === 200),
+      true,
+    );
+    const fresh = responses.filter(
+      (response) =>
+        (response.body['meta'] as Record<string, unknown>)['replayed'] === false,
+    );
+    assert.equal(fresh.length, 1);
+
+    const payouts = await api.call(
+      'GET',
+      '/v1/sellers/seller-hamdi/payouts',
+    );
+    assert.equal((payouts.body['data'] as unknown[]).length, 1);
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: release and refund race produce exactly one outcome', async () => {
+  const api = await startApi();
+  try {
+    const orderId = await createDeliveredOrder(api);
+    const confirmed = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/confirm`,
+      { autoRelease: false },
+      nextKey('confirm'),
+    );
+    assert.equal(
+      (confirmed.body['data'] as Record<string, unknown>)['state'],
+      'CONFIRMED',
+    );
+
+    const [release, refund] = await Promise.all([
+      api.call(
+        'POST',
+        `/v1/orders/${orderId}/release`,
+        {},
+        nextKey('release'),
+      ),
+      api.call(
+        'POST',
+        `/v1/orders/${orderId}/refund`,
+        { amountMinor: 8000 },
+        nextKey('refund'),
+      ),
+    ]);
+
+    assert.deepEqual(
+      [release.status, refund.status].sort(),
+      [200, 422],
+    );
+    const finalOrder = await api.call('GET', `/v1/orders/${orderId}`);
+    const state = (finalOrder.body['data'] as Record<string, unknown>)['state'];
+    assert.ok(state === 'RELEASED' || state === 'REFUNDED');
+
+    const integrity = await api.call('GET', '/v1/ledger/integrity');
+    assert.equal(
+      (integrity.body['data'] as Record<string, unknown>)['ok'],
+      true,
+    );
+  } finally {
+    await api.close();
+  }
+});

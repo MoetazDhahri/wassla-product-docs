@@ -77,6 +77,15 @@ export interface IntegrityReport {
   readonly totalCreditMinor: number;
 }
 
+export interface CoverageReport {
+  readonly ok: boolean;
+  readonly currency: CurrencyCode;
+  readonly cashMinor: number;
+  readonly liabilitiesMinor: number;
+  readonly unsweptFeesMinor: number;
+  readonly differenceMinor: number;
+}
+
 /**
  * The only writer of ledger tables. Callers pass a posting template; this
  * class writes the posting and its lines inside one transaction. On replay it
@@ -270,6 +279,42 @@ export class LedgerRepository {
     return row.total;
   }
 
+  /**
+   * LI-04 coverage: client cash at the partner equals every client liability
+   * plus fee revenue that has not been swept yet, per currency.
+   */
+  coverageCheck(currency: CurrencyCode): CoverageReport {
+    const cashMinor = this.getBalance('LA-101', undefined, currency).minor;
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(
+                  CASE a.normal_side
+                    WHEN 'DEBIT' THEN CASE l.direction WHEN 'DEBIT' THEN l.amount_minor ELSE -l.amount_minor END
+                    ELSE CASE l.direction WHEN 'CREDIT' THEN l.amount_minor ELSE -l.amount_minor END
+                  END
+                ), 0) AS total
+           FROM ledger_accounts a
+           LEFT JOIN ledger_lines l ON l.account_id = a.id
+          WHERE a.code IN ('LA-201','LA-202','LA-203','LA-204','LA-205','LA-206','LA-211','LA-221')
+            AND a.currency = ?`,
+      )
+      .get(currency) as { total: number };
+    const liabilitiesMinor = row.total;
+    const unsweptFeesMinor =
+      this.getBalance('LA-301', undefined, currency).minor -
+      this.sweptFees(currency);
+    const differenceMinor =
+      cashMinor - (liabilitiesMinor + unsweptFeesMinor);
+    return {
+      ok: differenceMinor === 0,
+      currency,
+      cashMinor,
+      liabilitiesMinor,
+      unsweptFeesMinor,
+      differenceMinor,
+    };
+  }
+
   getLines(idempotencyRef: string): readonly Record<string, unknown>[] {
     return this.db
       .prepare(
@@ -290,8 +335,7 @@ export class LedgerRepository {
     return row.count;
   }
 
-  integrityCheck(): IntegrityReport {
-    const incomplete = this.db
+  integrityCheck(): IntegrityReport {    const incomplete = this.db
       .prepare(
         `SELECT p.id
            FROM ledger_postings p

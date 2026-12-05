@@ -440,6 +440,25 @@
     },
     "/v1/sellers/{sellerId}/payouts": {
       "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "listPayouts",
+        "tags": ["Wallet"],
+        "responses": {
+          "200": {
+            "description": "Payouts for the seller, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Payout" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "requestPayout",
         "tags": ["Wallet"],
@@ -525,6 +544,36 @@
         "operationId": "ledgerIntegrity",
         "tags": ["Ops"],
         "responses": { "200": { "description": "Balanced postings, complete lines and non-negative accounts" } }
+      }
+    },
+    "/v1/ledger/coverage": {
+      "get": {
+        "operationId": "ledgerCoverage",
+        "tags": ["Ops"],
+        "summary": "LI-04: client cash equals liabilities plus unswept fees",
+        "responses": { "200": { "description": "Coverage report per currency" } }
+      }
+    },
+    "/v1/ops/orders": {
+      "get": {
+        "operationId": "opsQueue",
+        "tags": ["Ops"],
+        "summary": "Disputes, stuck confirmations and manual-review flags",
+        "responses": {
+          "200": {
+            "description": "Orders needing a human decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

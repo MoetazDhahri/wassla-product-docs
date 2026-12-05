@@ -392,4 +392,20 @@ test('fee sweep moves earned fees to own cash exactly once', () => {
   assert.equal(ledger.integrityCheck().ok, true);
 });
 
+test('max hold flags a shipped order after 45 simulated days', () => {
+  const { orders, clock, timers } = setup();
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+  clock.advanceDomain(DURATION.days(45));
+  const result = timers.runDue();
+  assert.equal(result.failed.length, 0);
+
+  const held = orders.getOrder(order.id);
+  assert.equal(held.state, 'SHIPPED');
+  assert.equal(held.manualReview, 'MAX_HOLD');
+  assert.ok(orders.opsQueue().some((row) => row.id === order.id));
+  assert.equal(orders.getOrder(order.id).releasedAt, null);
+});
+
+
 

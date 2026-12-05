@@ -305,6 +305,44 @@ export class OrderService {
     return rows.map(mapOrder);
   }
 
+  /** P1-024 Ops queue: manual-review flags, disputes and stuck confirmations. */
+  opsQueue(): readonly Order[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM orders
+          WHERE manual_review <> 'NONE'
+             OR state IN ('DISPUTED','CONFIRMED')
+          ORDER BY updated_at`,
+      )
+      .all() as unknown as OrderRow[];
+    return rows.map(mapOrder);
+  }
+
+  listPayouts(sellerId: string): readonly PayoutRecord[] {
+    const rows = this.db
+      .prepare(
+        'SELECT * FROM payouts WHERE seller_id = ? ORDER BY created_at DESC',
+      )
+      .all(sellerId) as Array<{
+      id: string;
+      seller_id: string;
+      amount_minor: number;
+      currency: 'EUR' | 'TND';
+      status: 'REQUESTED' | 'PAID' | 'FAILED';
+      created_at: string;
+      updated_at: string;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      sellerId: row.seller_id,
+      amountMinor: row.amount_minor,
+      currency: row.currency,
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
+  }
+
   getEvents(orderId: string): readonly Record<string, unknown>[] {
     return this.db
       .prepare(
@@ -473,7 +511,6 @@ export class OrderService {
       });
       this.timers.cancel(orderId, 'BUYER_CANCEL');
       this.timers.cancel(orderId, 'AUTO_CANCEL');
-      this.timers.cancel(orderId, 'MAX_HOLD');
       this.timers.schedule(
         orderId,
         'DELIVERY_ASK',
@@ -939,7 +976,14 @@ export class OrderService {
 
   markMaxHold(orderId: string, now: Date): Order {
     const order = this.requireOrder(orderId);
-    if (order.state !== 'PAID_HELD') return order;
+    if (
+      order.state !== 'PAID_HELD' &&
+      order.state !== 'SHIPPED' &&
+      order.state !== 'DELIVERED_PENDING' &&
+      order.state !== 'DISPUTED'
+    ) {
+      return order;
+    }
     return withTransaction(this.db, () => {
       const updated = this.db
         .prepare(

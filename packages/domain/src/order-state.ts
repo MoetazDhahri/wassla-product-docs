@@ -558,7 +558,7 @@ export const TRANSITIONS: readonly TransitionRule[] = [
   },
   {
     id: 'T-29',
-    from: ['PAID_HELD', 'SHIPPED', 'DELIVERED_PENDING'],
+    from: ['PAID_HELD', 'SHIPPED', 'DELIVERED_PENDING', 'CONFIRMED'],
     to: 'REFUNDED',
     actors: ['OPS'],
     guards: ['two_approvers'],

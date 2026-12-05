@@ -55,6 +55,8 @@ const EXPECTED_PATHS = [
   '/v1/sandbox/timers/run',
   '/v1/sandbox/fee-sweep',
   '/v1/ledger/integrity',
+  '/v1/ledger/coverage',
+  '/v1/ops/orders',
 ];
 
 test('the contract is OpenAPI 3.1 and covers every implemented route', () => {
