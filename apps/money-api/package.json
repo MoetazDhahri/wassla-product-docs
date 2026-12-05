@@ -1,0 +1,18 @@
+{
+  "name": "@wassla/money-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "P1 Money service: ledger, escrow orders, timers and the sandbox partner adapter.",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --no-warnings --test \"dist/**/*.test.js\"",
+    "start": "node --no-warnings dist/main.js",
+    "dev": "npm run build && node --no-warnings dist/main.js"
+  },
+  "dependencies": {
+    "@wassla/domain": "0.0.0"
+  }
+}

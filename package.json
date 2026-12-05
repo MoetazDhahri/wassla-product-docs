@@ -9,9 +9,9 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "build": "npm run build -w @wassla/domain && npm run build -w @wassla/money-api",
+    "typecheck": "npm run typecheck -w @wassla/domain && npm run typecheck -w @wassla/money-api",
+    "test": "npm run test -w @wassla/domain && npm run test -w @wassla/money-api"
   },
   "engines": {
     "node": ">=24.3"

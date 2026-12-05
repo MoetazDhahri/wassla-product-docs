@@ -14,6 +14,7 @@ and the buyer checkout.
 | `fx.ts` | Six-decimal integer rates, EUR↔TND conversion | P4-002 (temporary home) |
 | `errors.ts` | Stable machine codes for every refusal | P1-035 |
 | `order-state.ts` | The 12 states, all 31 transitions, guards, events and posting templates | P1-002, P1-034 |
+| `ledger.ts` | Chart of accounts, posting validation and the P-01…P-14 templates | P1-006 |
 
 ## Money rules
 

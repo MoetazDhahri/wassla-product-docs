@@ -1,0 +1,401 @@
+import { randomUUID } from 'node:crypto';
+import {
+  CHART_OF_ACCOUNTS,
+  IdempotencyConflictError,
+  Money,
+  ValidationError,
+  accountDefinition,
+  validatePosting,
+  type AccountCode,
+  type PostingDraft,
+  type PostingKind,
+  type PostingLine,
+  type CurrencyCode,
+} from '@wassla/domain';
+import { withTransaction, type Db } from '../db/database.js';
+
+export interface PostingInput {
+  readonly kind: PostingKind;
+  readonly idempotencyRef: string;
+  readonly orderId?: string;
+  readonly operationId?: string;
+  readonly lines: readonly PostingLine[];
+  readonly effectiveAt: Date;
+  readonly actorType?: string;
+  readonly actorId?: string;
+  readonly traceId?: string;
+}
+
+export interface PostingResult {
+  readonly id: string;
+  readonly ledgerSeq: number;
+  readonly kind: PostingKind;
+  readonly idempotencyRef: string;
+  readonly currency: CurrencyCode;
+  readonly debitTotalMinor: number;
+  readonly creditTotalMinor: number;
+  readonly replayed: boolean;
+}
+
+interface PostingRow {
+  id: string;
+  ledger_seq: number;
+  kind: string;
+  idempotency_ref: string;
+  currency: string;
+  debit_total_minor: number;
+  credit_total_minor: number;
+}
+
+export interface BalanceRow {
+  readonly code: string;
+  readonly currency: CurrencyCode;
+  readonly balance: Money;
+}
+
+export interface IntegrityReport {
+  readonly ok: boolean;
+  readonly incompletePostings: readonly string[];
+  readonly unbalancedPostings: readonly string[];
+  readonly negativeAccounts: readonly string[];
+  readonly totalDebitMinor: number;
+  readonly totalCreditMinor: number;
+}
+
+/**
+ * The only writer of ledger tables. Callers pass a posting template; this
+ * class writes the posting and its lines inside one transaction. On replay it
+ * returns the original posting without writing anything.
+ */
+export class LedgerRepository {
+  constructor(private readonly db: Db) {}
+
+  post(input: PostingInput, now = new Date()): PostingResult {
+    const lines = input.lines;
+    const currency = lines[0]?.amount.currency;
+    if (currency === undefined) {
+      throw new ValidationError('a posting needs at least one line');
+    }
+
+    const draft: PostingDraft = {
+      kind: input.kind,
+      idempotencyRef: input.idempotencyRef,
+      currency,
+      effectiveAt: input.effectiveAt,
+      lines,
+      ...(input.orderId === undefined ? {} : { orderId: input.orderId }),
+      ...(input.operationId === undefined
+        ? {}
+        : { operationId: input.operationId }),
+    };
+    validatePosting(draft);
+
+    const debitTotal = sumDirection(lines, 'DEBIT');
+    const creditTotal = sumDirection(lines, 'CREDIT');
+
+    return withTransaction(this.db, () => {
+      const existing = this.db
+        .prepare(
+          `SELECT id, ledger_seq, kind, idempotency_ref, currency,
+                  debit_total_minor, credit_total_minor
+             FROM ledger_postings
+            WHERE idempotency_ref = ?`,
+        )
+        .get(input.idempotencyRef) as PostingRow | undefined;
+
+      if (existing !== undefined) {
+        if (
+          existing.kind !== input.kind ||
+          existing.currency !== currency ||
+          existing.debit_total_minor !== debitTotal ||
+          existing.credit_total_minor !== creditTotal
+        ) {
+          throw new IdempotencyConflictError(input.idempotencyRef);
+        }
+        return {
+          id: existing.id,
+          ledgerSeq: existing.ledger_seq,
+          kind: existing.kind as PostingKind,
+          idempotencyRef: existing.idempotency_ref,
+          currency: existing.currency as CurrencyCode,
+          debitTotalMinor: existing.debit_total_minor,
+          creditTotalMinor: existing.credit_total_minor,
+          replayed: true,
+        };
+      }
+
+      const postingId = `pst_${randomUUID()}`;
+      const nextSeq = this.nextLedgerSeq();
+      this.insertPosting(input, draft, postingId, nextSeq, now, debitTotal, creditTotal);
+      this.insertLines(input, postingId, currency, now);
+
+      return {
+        id: postingId,
+        ledgerSeq: nextSeq,
+        kind: input.kind,
+        idempotencyRef: input.idempotencyRef,
+        currency,
+        debitTotalMinor: debitTotal,
+        creditTotalMinor: creditTotal,
+        replayed: false,
+      };
+    });
+  }
+
+  getBalance(
+    code: AccountCode,
+    ownerId: string | undefined,
+    currency: CurrencyCode,
+  ): Money {
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(
+                  CASE a.normal_side
+                    WHEN 'DEBIT' THEN CASE l.direction WHEN 'DEBIT' THEN l.amount_minor ELSE -l.amount_minor END
+                    ELSE CASE l.direction WHEN 'CREDIT' THEN l.amount_minor ELSE -l.amount_minor END
+                  END
+                ), 0) AS balance_minor
+           FROM ledger_accounts a
+           LEFT JOIN ledger_lines l ON l.account_id = a.id
+          WHERE a.code = ? AND a.owner_id = ? AND a.currency = ?
+          GROUP BY a.id`,
+      )
+      .get(code, ownerId ?? '', currency) as
+      | { balance_minor: number }
+      | undefined;
+    return Money.of(row?.balance_minor ?? 0, currency);
+  }
+
+  balancesForSeller(sellerId: string): readonly BalanceRow[] {
+    const rows = this.db
+      .prepare(
+        `SELECT a.code, a.currency, COALESCE(SUM(
+                  CASE a.normal_side
+                    WHEN 'DEBIT' THEN CASE l.direction WHEN 'DEBIT' THEN l.amount_minor ELSE -l.amount_minor END
+                    ELSE CASE l.direction WHEN 'CREDIT' THEN l.amount_minor ELSE -l.amount_minor END
+                  END
+                ), 0) AS balance_minor
+           FROM ledger_accounts a
+           LEFT JOIN ledger_lines l ON l.account_id = a.id
+          WHERE a.owner_type = 'SELLER' AND a.owner_id = ?
+          GROUP BY a.id
+          ORDER BY a.currency, a.code`,
+      )
+      .all(sellerId) as Array<{
+      code: string;
+      currency: string;
+      balance_minor: number;
+    }>;
+    return rows.map((row) => ({
+      code: row.code,
+      currency: row.currency as CurrencyCode,
+      balance: Money.of(row.balance_minor, row.currency as CurrencyCode),
+    }));
+  }
+
+  getLines(idempotencyRef: string): readonly Record<string, unknown>[] {
+    return this.db
+      .prepare(
+        `SELECT l.line_no, a.code, a.owner_id, l.direction, l.amount_minor, l.currency
+           FROM ledger_lines l
+           JOIN ledger_postings p ON p.id = l.posting_id
+           JOIN ledger_accounts a ON a.id = l.account_id
+          WHERE p.idempotency_ref = ?
+          ORDER BY l.line_no`,
+      )
+      .all(idempotencyRef) as Array<Record<string, unknown>>;
+  }
+
+  countPostings(): number {
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS count FROM ledger_postings')
+      .get() as { count: number };
+    return row.count;
+  }
+
+  integrityCheck(): IntegrityReport {
+    const incomplete = this.db
+      .prepare(
+        `SELECT p.id
+           FROM ledger_postings p
+           LEFT JOIN ledger_lines l ON l.posting_id = p.id
+          GROUP BY p.id
+         HAVING COUNT(l.id) <> p.line_count`,
+      )
+      .all() as Array<{ id: string }>;
+
+    const unbalanced = this.db
+      .prepare(
+        `SELECT p.id
+           FROM ledger_postings p
+           JOIN ledger_lines l ON l.posting_id = p.id
+          GROUP BY p.id
+         HAVING SUM(CASE WHEN l.direction = 'DEBIT' THEN l.amount_minor ELSE 0 END) <> p.debit_total_minor
+             OR SUM(CASE WHEN l.direction = 'CREDIT' THEN l.amount_minor ELSE 0 END) <> p.credit_total_minor`,
+      )
+      .all() as Array<{ id: string }>;
+
+    const negative = this.db
+      .prepare(
+        `SELECT a.code, a.owner_id
+           FROM ledger_accounts a
+           JOIN ledger_lines l ON l.account_id = a.id
+          GROUP BY a.id
+         HAVING CASE a.normal_side
+                  WHEN 'DEBIT' THEN SUM(CASE WHEN l.direction = 'DEBIT' THEN l.amount_minor ELSE -l.amount_minor END)
+                  ELSE SUM(CASE WHEN l.direction = 'CREDIT' THEN l.amount_minor ELSE -l.amount_minor END)
+                END < 0`,
+      )
+      .all() as Array<{ code: string; owner_id: string }>;
+
+    const totals = this.db
+      .prepare(
+        `SELECT direction, COALESCE(SUM(amount_minor), 0) AS total
+           FROM ledger_lines
+          GROUP BY direction`,
+      )
+      .all() as Array<{ direction: string; total: number }>;
+    const debit = totals.find((row) => row.direction === 'DEBIT')?.total ?? 0;
+    const credit = totals.find((row) => row.direction === 'CREDIT')?.total ?? 0;
+
+    return {
+      ok:
+        incomplete.length === 0 &&
+        unbalanced.length === 0 &&
+        negative.length === 0 &&
+        debit === credit,
+      incompletePostings: incomplete.map((row) => row.id),
+      unbalancedPostings: unbalanced.map((row) => row.id),
+      negativeAccounts: negative.map((row) =>
+        row.owner_id === '' ? row.code : `${row.code}:${row.owner_id}`,
+      ),
+      totalDebitMinor: debit,
+      totalCreditMinor: credit,
+    };
+  }
+
+  private nextLedgerSeq(): number {
+    const row = this.db
+      .prepare('SELECT COALESCE(MAX(ledger_seq), 0) + 1 AS next FROM ledger_postings')
+      .get() as { next: number };
+    return row.next;
+  }
+
+  private insertPosting(
+    input: PostingInput,
+    draft: PostingDraft,
+    postingId: string,
+    ledgerSeq: number,
+    now: Date,
+    debitTotal: number,
+    creditTotal: number,
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO ledger_postings
+           (id, ledger_seq, kind, idempotency_ref, order_id, operation_id,
+            currency, debit_total_minor, credit_total_minor, line_count,
+            effective_at, recorded_at, actor_type, actor_id, trace_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        postingId,
+        ledgerSeq,
+        input.kind,
+        input.idempotencyRef,
+        input.orderId ?? null,
+        input.operationId ?? null,
+        draft.currency,
+        debitTotal,
+        creditTotal,
+        input.lines.length,
+        input.effectiveAt.toISOString(),
+        now.toISOString(),
+        input.actorType ?? 'SYSTEM',
+        input.actorId ?? null,
+        input.traceId ?? null,
+      );
+  }
+
+  private insertLines(
+    input: PostingInput,
+    postingId: string,
+    currency: CurrencyCode,
+    now: Date,
+  ): void {
+    input.lines.forEach((postingLine, index) => {
+      const accountId = this.ensureAccount(
+        postingLine.accountCode,
+        postingLine.ownerId,
+        currency,
+        now,
+      );
+      this.db
+        .prepare(
+          `INSERT INTO ledger_lines
+             (id, posting_id, line_no, account_id, direction, amount_minor, currency)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          `lin_${randomUUID()}`,
+          postingId,
+          index + 1,
+          accountId,
+          postingLine.direction,
+          postingLine.amount.minor,
+          currency,
+        );
+    });
+  }
+
+  private ensureAccount(
+    code: AccountCode,
+    ownerId: string | undefined,
+    currency: CurrencyCode,
+    now: Date,
+  ): string {
+    const definition = accountDefinition(code);
+    if (definition === undefined) {
+      throw new ValidationError(`unknown ledger account ${code}`);
+    }
+    const owner = definition.scope === 'SELLER' ? (ownerId ?? '') : '';
+    if (definition.scope === 'SELLER' && owner === '') {
+      throw new ValidationError(`${code} needs a seller ownerId`);
+    }
+    const accountId = `acct:${code}:${owner}:${currency}`;
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO ledger_accounts
+           (id, code, name, account_type, normal_side, owner_type, owner_id,
+            currency, allow_negative, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)`,
+      )
+      .run(
+        accountId,
+        definition.code,
+        definition.name,
+        definition.type,
+        definition.normalSide,
+        definition.scope,
+        owner,
+        currency,
+        definition.allowNegative ? 1 : 0,
+        now.toISOString(),
+      );
+    return accountId;
+  }
+}
+
+function sumDirection(
+  lines: readonly PostingLine[],
+  direction: 'DEBIT' | 'CREDIT',
+): number {
+  return lines
+    .filter((line) => line.direction === direction)
+    .reduce((total, line) => total + line.amount.minor, 0);
+}
+
+/** All chart codes, useful for seeds and tests. */
+export function chartCodes(): readonly AccountCode[] {
+  return Object.keys(CHART_OF_ACCOUNTS) as AccountCode[];
+}

@@ -87,6 +87,16 @@ export class IdempotencyConflictError extends DomainError {
   }
 }
 
+export class ConcurrencyConflictError extends DomainError {
+  constructor(what: string) {
+    super(
+      'ORDER_VERSION_CONFLICT',
+      `${what} was changed by another request. Re-read it and retry.`,
+      409,
+    );
+  }
+}
+
 export class ValidationError extends DomainError {
   constructor(detail: string) {
     super('VALIDATION_FAILED', detail, 400);
