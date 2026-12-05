@@ -177,6 +177,72 @@ test('a sandbox statement file drives the run and a missing file is refused', ()
   );
 });
 
+test('a one-cent statement mismatch freezes while orders, holds and refunds continue', () => {
+  const { orders, reconciliation, db } = setup();
+  releasedOrder(orders);
+  const directory = mkdtempSync(join(tmpdir(), 'wassla-cent-'));
+  const file = join(directory, 'EUR.json');
+  writeFileSync(
+    file,
+    JSON.stringify({ currency: 'EUR', cutoff: '2026-12-05', balanceMinor: 8001 }),
+  );
+
+  const report = reconciliation.runFromStatement('EUR', file);
+  assert.equal(report.status, 'MISMATCH');
+  assert.equal(report.differenceMinor, -1);
+  assert.equal(reconciliation.isFrozen('EUR'), true);
+  const alerts = db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM outbox WHERE event_type = 'reconciliation.alert'",
+    )
+    .get() as { count: number };
+  assert.equal(alerts.count, 1);
+
+  const held = heldOrder(orders);
+  assert.equal(held.state, 'PAID_HELD');
+  const refunded = orders.refund(held.id, 8000);
+  assert.equal(refunded.state, 'REFUNDED');
+
+  assert.throws(
+    () => orders.requestPayout(SELLER, 500),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'WITHDRAWALS_FROZEN',
+  );
+});
+
+test('a matching statement does not unfreeze automatically', () => {
+  const { orders, reconciliation } = setup();
+  releasedOrder(orders);
+  const directory = mkdtempSync(join(tmpdir(), 'wassla-cent-fixed-'));
+  const file = join(directory, 'EUR.json');
+
+  writeFileSync(
+    file,
+    JSON.stringify({ currency: 'EUR', cutoff: '2026-12-05', balanceMinor: 8001 }),
+  );
+  assert.equal(reconciliation.runFromStatement('EUR', file).status, 'MISMATCH');
+  assert.equal(reconciliation.isFrozen('EUR'), true);
+
+  writeFileSync(
+    file,
+    JSON.stringify({ currency: 'EUR', cutoff: '2026-12-05', balanceMinor: 8000 }),
+  );
+  assert.equal(reconciliation.runFromStatement('EUR', file).status, 'MATCHED');
+  assert.equal(reconciliation.isFrozen('EUR'), true);
+  assert.throws(
+    () => orders.requestPayout(SELLER, 500),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'WITHDRAWALS_FROZEN',
+  );
+
+  reconciliation.unfreeze('EUR', 'ops-2');
+  orders.requestPayout(SELLER, 500);
+});
+
 test('a forced release failure leaves the order CONFIRMED, then retries', () => {
   const { orders, adapter } = setup();
   const order = deliveredOrder(orders);
