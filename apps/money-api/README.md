@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 170 tests across the domain and the service
+npm test          # 171 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -105,6 +105,7 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | GET | `/v1/ops/orders` | P1-024 |
 | POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
 | POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` · `/v1/sandbox/fee-sweep` · `/v1/sandbox/dormant-scan` | P1-004, P1-013, P1-036, P1-044, P1-049 |
+| POST | `/v1/sandbox/reserves/release` | P1-047 |
 
 Responses use integer minor units and a currency code; no formatted money
 string crosses the API. Errors are `{ "error": { "code", "message" } }` with a

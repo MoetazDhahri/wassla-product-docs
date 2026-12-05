@@ -1402,6 +1402,14 @@
         "responses": { "200": { "description": "Sellers reminded in this run" } }
       }
     },
+    "/v1/sandbox/reserves/release": {
+      "post": {
+        "operationId": "releaseMaturedReserves",
+        "tags": ["Sandbox"],
+        "summary": "P1-047 P-11b release matured reserves with no open chargeback",
+        "responses": { "200": { "description": "Reserve holds moved to AVAILABLE" } }
+      }
+    },
     "/v1/ledger/reconciliation": {
       "get": {
         "operationId": "listReconciliationRuns",

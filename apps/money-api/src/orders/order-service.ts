@@ -32,6 +32,7 @@ import {
   refundHeldPosting,
   refundPaidPosting,
   releasePosting,
+  reserveReleasePosting,
   type OrderState,
   type TransitionId,
   type TransitionResult,
@@ -839,6 +840,22 @@ export class OrderService {
       }),
       now,
     );
+    if (reserveMinor > 0) {
+      this.db
+        .prepare(
+          `INSERT INTO reserve_holds
+             (id, order_id, seller_id, currency, amount_minor, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          `rsv_${randomUUID()}`,
+          order.id,
+          order.sellerId,
+          order.currency,
+          reserveMinor,
+          now.toISOString(),
+        );
+    }
     if (receivableApplied > 0) {
       this.ledger.post(
         receivableRecoveryPosting({
@@ -858,6 +875,75 @@ export class OrderService {
     });
     this.timers.cancel(order.id);
     return updated;
+  }
+
+  /**
+   * P-11b / P1-047: after the configured hold period, move each order's
+   * reserve to AVAILABLE unless a chargeback on that order is still open.
+   */
+  releaseMaturedReserves(): {
+    released: readonly {
+      reserveId: string;
+      orderId: string;
+      amountMinor: number;
+      currency: 'EUR' | 'TND';
+    }[];
+  } {
+    return withTransaction(this.db, () => {
+      const now = this.clock.now();
+      const cutoff = new Date(
+        now.getTime() - DURATION.days(APP_CONFIG.reserveHoldDays),
+      ).toISOString();
+      const rows = this.db
+        .prepare(
+          `SELECT id, order_id, seller_id, currency, amount_minor
+             FROM reserve_holds
+            WHERE released_at IS NULL AND created_at <= ?
+            ORDER BY created_at, id`,
+        )
+        .all(cutoff) as Array<{
+        id: string;
+        order_id: string;
+        seller_id: string;
+        currency: 'EUR' | 'TND';
+        amount_minor: number;
+      }>;
+      const released: Array<{
+        reserveId: string;
+        orderId: string;
+        amountMinor: number;
+        currency: 'EUR' | 'TND';
+      }> = [];
+      for (const row of rows) {
+        const open = this.db
+          .prepare(
+            "SELECT id FROM chargebacks WHERE order_id = ? AND status = 'OPEN' LIMIT 1",
+          )
+          .get(row.order_id);
+        if (open !== undefined) continue;
+        this.ledger.post(
+          reserveReleasePosting({
+            reserveId: row.id,
+            sellerId: row.seller_id,
+            amount: Money.of(row.amount_minor, row.currency),
+            effectiveAt: now,
+          }),
+          now,
+        );
+        this.db
+          .prepare(
+            'UPDATE reserve_holds SET released_at = ? WHERE id = ? AND released_at IS NULL',
+          )
+          .run(now.toISOString(), row.id);
+        released.push({
+          reserveId: row.id,
+          orderId: row.order_id,
+          amountMinor: row.amount_minor,
+          currency: row.currency,
+        });
+      }
+      return { released };
+    });
   }
 
   /**

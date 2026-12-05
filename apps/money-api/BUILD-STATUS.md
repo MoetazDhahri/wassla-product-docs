@@ -39,6 +39,7 @@ Status is about this repository, not about merging to `main`.
 | `P1-014` proof keys | Missing shipping proof returns `SHIPPING_PROOF_<ITEM>_MISSING`, so the client can name the carrier, tracking, parcel photo or receipt photo. |
 | `P1-015` ignored | A duplicate delivery signal, or one after a dispute, leaves the order unchanged and appends `order.delivery.ignored`. |
 | `P1-046` evidence | `chargeback.opened` carries a `buyerConfirmation` block with the shipping/delivery/confirmation event log and its source. |
+| `P1-047` P-11b | A release reserve is recorded per order; after `RESERVE_HOLD_DAYS` (default 30, `[CONFIRM]`) `POST /v1/sandbox/reserves/release` moves each matured hold to AVAILABLE unless that order has an open chargeback. |
 
 ## Partial
 

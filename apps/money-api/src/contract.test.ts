@@ -72,6 +72,7 @@ const EXPECTED_PATHS = [
   '/v1/sandbox/timers/run',
   '/v1/sandbox/fee-sweep',
   '/v1/sandbox/dormant-scan',
+  '/v1/sandbox/reserves/release',
   '/v1/sandbox/sellers/{sellerId}/level',
   '/v1/sandbox/clock',
   '/v1/sandbox/state',

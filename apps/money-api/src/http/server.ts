@@ -1248,6 +1248,11 @@ async function handle(
     return;
   }
 
+  if (method === 'POST' && path === '/v1/sandbox/reserves/release') {
+    sendJson(response, 200, { data: context.orders.releaseMaturedReserves() });
+    return;
+  }
+
   const sellerPayoutPath = path.match(/^\/v1\/sellers\/([^/]+)\/payouts$/);
   if (method === 'GET' && sellerPayoutPath?.[1] !== undefined) {
     sendJson(response, 200, {

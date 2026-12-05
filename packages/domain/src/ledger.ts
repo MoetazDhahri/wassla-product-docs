@@ -403,6 +403,28 @@ export function releasePosting(input: {
   );
 }
 
+/** P-11b: after the hold period, move the order's reserve to AVAILABLE. */
+export function reserveReleasePosting(input: {
+  reserveId: string;
+  sellerId: string;
+  amount: Money;
+  idempotencyRef?: string;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-11b',
+    {
+      idempotencyRef:
+        input.idempotencyRef ?? `reserve-release:${input.reserveId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-204', 'DEBIT', input.amount, input.sellerId),
+      line('LA-202', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
+
 /** P-04a: full refund decided before release. No fee. */
 export function refundHeldPosting(input: {
   orderId: string;

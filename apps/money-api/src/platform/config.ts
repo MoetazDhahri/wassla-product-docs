@@ -27,6 +27,8 @@ export const APP_CONFIG = {
     integerEnv('CARD_3DS_WINDOW_SECONDS', 300) * 1000,
   cardFxRateMicro: integerEnv('CARD_FX_RATE_MICRO', 3_400_000),
   cardFxFeeBps: integerEnv('CARD_FX_FEE_BPS', 200),
+  /** P1-047 [CONFIRM]: how long a release reserve is held before P-11b. */
+  reserveHoldDays: integerEnv('RESERVE_HOLD_DAYS', 30),
   /** TODO(P2): replace this sandbox Ops token with real authentication. */
   opsToken: process.env['OPS_TOKEN'] ?? 'sandbox-ops-token',
 } as const;

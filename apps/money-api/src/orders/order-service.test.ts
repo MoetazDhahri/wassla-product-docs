@@ -184,6 +184,41 @@ test('a non-zero reserve withholds part of the release', () => {
   assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 320);
   assert.equal(ledger.integrityCheck().ok, true);
   assert.equal(ledger.coverageCheck('EUR').ok, true);
+
+  const early = orders.releaseMaturedReserves();
+  assert.equal(early.released.length, 0);
+  clock.advanceDomain(DURATION.days(31));
+  const matured = orders.releaseMaturedReserves();
+  assert.equal(matured.released.length, 1);
+  assert.equal(matured.released[0]?.amountMinor, 768);
+  assert.equal(ledger.getBalance('LA-204', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 7680);
+  assert.equal(orders.releaseMaturedReserves().released.length, 0);
+  assert.equal(ledger.integrityCheck().ok, true);
+});
+
+test('an open chargeback blocks its reserve release', () => {
+  const { orders, ledger, db, clock } = setup();
+  const now = clock.now().toISOString();
+  db.prepare(
+    `INSERT INTO seller_settings
+       (seller_id, kyc_level, receive_currency, reserve_bps, created_at, updated_at)
+     VALUES (?, 'L2', 'EUR', 1000, ?, ?)`,
+  ).run(SELLER, now, now);
+
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+  orders.signalDelivery(order.id, 'CARRIER');
+  orders.confirm(order.id, 'BUYER');
+  orders.openChargeback(order.id, {
+    partnerCaseRef: 'cb-reserve-open',
+    amountMinor: 500,
+  });
+
+  clock.advanceDomain(DURATION.days(31));
+  const run = orders.releaseMaturedReserves();
+  assert.equal(run.released.length, 0);
+  assert.equal(ledger.getBalance('LA-204', SELLER, 'EUR').minor, 768);
 });
 
 test('a replayed valid capture is accepted once and ignored', () => {

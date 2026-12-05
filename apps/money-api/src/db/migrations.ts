@@ -592,5 +592,23 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE orders ADD COLUMN partner_charge_timestamp TEXT;
     `,
   },
+  {
+    version: 18,
+    name: 'reserve_holds',
+    sql: `
+      CREATE TABLE reserve_holds (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL,
+        seller_id TEXT NOT NULL,
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        created_at TEXT NOT NULL,
+        released_at TEXT
+      );
+
+      CREATE INDEX idx_reserve_holds_due
+        ON reserve_holds (released_at, created_at);
+    `,
+  },
 ];
 
