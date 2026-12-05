@@ -7,6 +7,7 @@ import { OrderService } from '../orders/order-service.js';
 import { TimerStore } from '../orders/timers.js';
 import { Clock } from '../platform/clock.js';
 import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
+import { StepUpService } from '../platform/step-up.js';
 import { seedDemoState } from '../seed.js';
 import { WalletService } from '../wallet/wallet-service.js';
 
@@ -34,7 +35,8 @@ export function resetDemo(databasePath: string): void {
     new TimerStore(db),
   );
   const wallet = new WalletService(db, ledger, clock, orders);
-  const cards = new CardService(db, ledger, clock);
+  const stepUp = new StepUpService(db, clock);
+  const cards = new CardService(db, ledger, clock, stepUp);
   const result = seedDemoState({ orders, wallet, cards });
   db.close();
 

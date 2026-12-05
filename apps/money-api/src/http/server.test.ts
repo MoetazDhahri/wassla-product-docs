@@ -58,7 +58,7 @@ async function startApi(
   );
   const timers = new TimerService(db, clock, store, orders);
   const wallet = new WalletService(db, ledger, clock, orders);
-  const cards = new CardService(db, ledger, clock);
+  const cards = new CardService(db, ledger, clock, stepUp);
   const passports = new PassportService(db, clock);
   const linkedAccounts = new LinkedAccountService(db, clock);
   const qrPayments = new QrPaymentService(db, ledger, clock);
@@ -566,6 +566,71 @@ test('HTTP: wallet level, top-up, FX quote, execution and history', async () => 
   }
 });
 
+test('HTTP: enabling auto-payout needs a PAYOUT step-up, disabling does not', async () => {
+  const api = await startApi();
+  try {
+    const blocked = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/settings',
+      { autoPayoutEnabled: true },
+      nextKey('auto-payout-blocked'),
+    );
+    assert.equal(blocked.status, 401);
+    assert.equal(
+      (blocked.body['error'] as Record<string, unknown>)['code'],
+      'STEP_UP_REQUIRED',
+    );
+
+    const requested = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/step-up',
+      { purpose: 'PAYOUT' },
+      nextKey('auto-payout-step-up'),
+    );
+    assert.equal(requested.status, 200);
+    const challenge = requested.body['data'] as Record<string, unknown>;
+    const stepUpId = String(
+      (challenge['challenge'] as Record<string, unknown>)['id'],
+    );
+    const verified = await api.call(
+      'POST',
+      `/v1/step-up/${stepUpId}/verify`,
+      { code: String(challenge['code']) },
+      nextKey('auto-payout-verify'),
+    );
+    assert.equal(verified.status, 200);
+
+    const enabled = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/settings',
+      { autoPayoutEnabled: true, stepUpId },
+      nextKey('auto-payout-enable'),
+    );
+    assert.equal(enabled.status, 200);
+    const settings = enabled.body['data'] as Record<string, unknown>;
+    assert.equal(
+      (settings['settings'] as Record<string, unknown>)['autoPayoutEnabled'],
+      true,
+    );
+
+    const disabled = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/settings',
+      { autoPayoutEnabled: false },
+      nextKey('auto-payout-disable'),
+    );
+    assert.equal(disabled.status, 200);
+    assert.equal(
+      ((disabled.body['data'] as Record<string, unknown>)[
+        'settings'
+      ] as Record<string, unknown>)['autoPayoutEnabled'],
+      false,
+    );
+  } finally {
+    await api.close();
+  }
+});
+
 test('HTTP: a payout needs a verified, single-use OTP step-up', async () => {
   const api = await startApi({ stepUp: true });
   try {
@@ -866,10 +931,41 @@ test('HTTP: card issue, authorization, settlement and secret session', async () 
       'SETTLED',
     );
 
-    const session = await api.call(
+    const blocked = await api.call(
       'POST',
       `/v1/cards/${String(card['id'])}/secret-session`,
       {},
+      nextKey('card-secret-blocked'),
+    );
+    assert.equal(blocked.status, 401);
+    assert.equal(
+      (blocked.body['error'] as Record<string, unknown>)['code'],
+      'STEP_UP_REQUIRED',
+    );
+
+    const requested = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/step-up',
+      { purpose: 'CARD_REVEAL' },
+      nextKey('card-secret-step-up'),
+    );
+    assert.equal(requested.status, 200);
+    const challenge = requested.body['data'] as Record<string, unknown>;
+    const stepUpId = String(
+      (challenge['challenge'] as Record<string, unknown>)['id'],
+    );
+    const verify = await api.call(
+      'POST',
+      `/v1/step-up/${stepUpId}/verify`,
+      { code: String(challenge['code']) },
+      nextKey('card-secret-verify'),
+    );
+    assert.equal(verify.status, 200);
+
+    const session = await api.call(
+      'POST',
+      `/v1/cards/${String(card['id'])}/secret-session`,
+      { stepUpId },
       nextKey('card-secret'),
     );
     assert.equal(session.status, 200);
@@ -877,6 +973,14 @@ test('HTTP: card issue, authorization, settlement and secret session', async () 
     assert.ok(String(sessionData['widgetUrl']).startsWith('https://'));
     assert.equal('pan' in sessionData, false);
     assert.equal('cvv' in sessionData, false);
+
+    const reuse = await api.call(
+      'POST',
+      `/v1/cards/${String(card['id'])}/secret-session`,
+      { stepUpId },
+      nextKey('card-secret-reuse'),
+    );
+    assert.equal(reuse.status, 401);
 
     const cards = await api.call('GET', '/v1/sellers/seller-hamdi/cards');
     assert.equal((cards.body['data'] as unknown[]).length, 1);

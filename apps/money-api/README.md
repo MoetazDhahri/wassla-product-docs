@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 166 tests across the domain and the service
+npm test          # 167 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -153,7 +153,9 @@ stable machine code from `packages/domain`.
 8. **OTP is sandbox-only.** `POST /v1/sellers/:id/step-up` returns the six-digit
    code in the response so the demo can finish the flow. Production must send it
    over SMS/WhatsApp and never return it from the API. The challenge is
-   single-use, purpose-bound and expires after five minutes.
+   single-use, purpose-bound and expires after five minutes. Payouts, refunds,
+   card secret reveals (`CARD_REVEAL`) and turning auto-payout on (`PAYOUT`)
+   all require a verified challenge.
 9. **Reconciliation is sandbox-shaped.** The partner balance defaults to the
    internal `LA-101` balance; `POST /v1/sandbox/reconciliation/mismatch` injects
    a difference. A real statement file replaces this without changing the run

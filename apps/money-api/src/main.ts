@@ -46,7 +46,7 @@ const orders = new OrderService(
 );
 const timers = new TimerService(db, clock, timerStore, orders);
 const wallet = new WalletService(db, ledger, clock, orders);
-const cards = new CardService(db, ledger, clock);
+const cards = new CardService(db, ledger, clock, stepUp);
 const passports = new PassportService(db, clock);
 const linkedAccounts = new LinkedAccountService(db, clock);
 const qrPayments = new QrPaymentService(db, ledger, clock);

@@ -32,6 +32,8 @@ Status is about this repository, not about merging to `main`.
 | Secret config | Production refuses to start without `PARTNER_WEBHOOK_SECRET`; sandbox/test keep the default only off production. |
 | Ops guard | All `/v1/ops/*` routes require `X-Ops-Token`; missing/wrong token returns 401 `OPS_TOKEN_INVALID`. TODO(P2): real auth. |
 | Line endings | `.gitattributes` sets `* text=auto eol=lf`. |
+| `P1-054` reveal | Card secret session requires a verified, single-use `CARD_REVEAL` step-up. Replaying the proof returns `STEP_UP_REQUIRED`; each reveal emits `card.secret.session.opened` and the response never contains secrets. |
+| `P1-043` enable | Turning auto-payout on requires a verified, single-use `PAYOUT` step-up. Turning it off does not. |
 
 ## Partial
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LimitExceededError, TokenizationUnavailableError } from '@wassla/domain';
+import { LimitExceededError, StepUpRequiredError, TokenizationUnavailableError } from '@wassla/domain';
 import { APP_CONFIG } from '../platform/config.js';
 import { CardService } from './card-service.js';
 import { openDatabase } from '../db/database.js';
@@ -9,6 +9,7 @@ import { OrderService } from '../orders/order-service.js';
 import { TimerStore } from '../orders/timers.js';
 import { Clock } from '../platform/clock.js';
 import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
+import { StepUpService } from '../platform/step-up.js';
 import { WalletService } from '../wallet/wallet-service.js';
 
 const SELLER = 'seller-hamdi';
@@ -18,6 +19,7 @@ function setup(topUpMinor = 50_000): {
   wallet: WalletService;
   ledger: LedgerRepository;
   clock: Clock;
+  stepUp: StepUpService;
 } {
   const db = openDatabase(':memory:');
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
@@ -32,7 +34,14 @@ function setup(topUpMinor = 50_000): {
   const wallet = new WalletService(db, ledger, clock, orders);
   wallet.setKycLevel(SELLER, 'L2');
   wallet.topUp(SELLER, { amountMinor: topUpMinor, ownName: true });
-  return { cards: new CardService(db, ledger, clock), wallet, ledger, clock };
+  const stepUp = new StepUpService(db, clock);
+  return {
+    cards: new CardService(db, ledger, clock, stepUp),
+    wallet,
+    ledger,
+    clock,
+    stepUp,
+  };
 }
 
 test('cards need L2; one open card per currency; no secrets are stored', () => {
@@ -49,6 +58,10 @@ test('cards need L2; one open card per currency; no secrets are stored', () => {
     l1db,
     new LedgerRepository(l1db),
     new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z')),
+    new StepUpService(
+      l1db,
+      new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z')),
+    ),
   );
   assert.throws(
     () => l1cards.issueCard('seller-l1', 'EUR'),
@@ -168,13 +181,23 @@ test('terminating a card expires open holds', () => {
   assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 50_000);
 });
 
-test('the secret session points at the partner and stores no secrets', () => {
-  const { cards } = setup();
+test('the secret session needs a single-use CARD_REVEAL step-up', () => {
+  const { cards, stepUp } = setup();
   const card = cards.issueCard(SELLER, 'EUR');
-  const session = cards.secretSession(card.id);
+  assert.throws(() => cards.secretSession(card.id), StepUpRequiredError);
+
+  const { challenge, code } = stepUp.request(SELLER, 'CARD_REVEAL');
+  stepUp.verify(challenge.id, code);
+  const session = cards.secretSession(card.id, challenge.id);
   assert.match(session.widgetUrl, /^https:\/\/sandbox\.partner\.example\//);
   assert.equal('pan' in session, false);
   assert.equal('cvv' in session, false);
+
+  // The proof is consumed: the same token cannot reopen the widget.
+  assert.throws(
+    () => cards.secretSession(card.id, challenge.id),
+    StepUpRequiredError,
+  );
 });
 
 test('wallet-pay tokenization fails closed in the sandbox', () => {

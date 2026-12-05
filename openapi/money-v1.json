@@ -678,7 +678,8 @@
                   "autoPayoutEnabled": { "type": "boolean" },
                   "autoPayoutThresholdMinor": { "type": "integer", "minimum": 0 },
                   "reserveBps": { "type": "integer", "minimum": 0, "maximum": 10000 },
-                  "autoPayoutCurrency": { "type": "string", "enum": ["EUR", "TND"] }
+                  "autoPayoutCurrency": { "type": "string", "enum": ["EUR", "TND"] },
+                  "stepUpId": { "type": "string", "description": "Verified PAYOUT step-up; required only when turning auto-payout on" }
                 }
               }
             }
@@ -993,8 +994,22 @@
       "post": {
         "operationId": "cardSecretSession",
         "tags": ["Wallet"],
-        "summary": "Return a partner widget URL; no PAN or CVV",
+        "summary": "Return a partner widget URL after a CARD_REVEAL step-up; no PAN or CVV",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["stepUpId"],
+                "properties": {
+                  "stepUpId": { "type": "string", "description": "Verified, single-use CARD_REVEAL step-up" }
+                }
+              }
+            }
+          }
+        },
         "responses": { "200": { "description": "Short-lived widget URL" } }
       }
     },

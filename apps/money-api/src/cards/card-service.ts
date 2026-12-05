@@ -16,6 +16,7 @@ import { emitOutbox } from '../orders/events.js';
 import type { Clock } from '../platform/clock.js';
 import { APP_CONFIG } from '../platform/config.js';
 import { LEVEL_LIMITS, type KycLevel } from '../platform/limits.js';
+import type { StepUpVerifier } from '../platform/step-up.js';
 
 export type CardStatus = 'ACTIVE' | 'FROZEN' | 'TERMINATED';
 
@@ -190,6 +191,7 @@ export class CardService {
     private readonly db: Db,
     private readonly ledger: LedgerRepository,
     private readonly clock: Clock,
+    private readonly stepUp: StepUpVerifier,
   ) {}
 
   issueCard(sellerId: string, currency: CurrencyCode): CardRecord {
@@ -738,11 +740,13 @@ export class CardService {
   }
 
   /** BR-CRD-05: the secret widget is on the partner; Wassla stores nothing. */
-  secretSession(cardId: string): {
+  secretSession(cardId: string, stepUpId?: string): {
     cardId: string;
     widgetUrl: string;
     expiresAt: string;
-  } {    const card = this.requireCard(cardId);
+  } {
+    const card = this.requireCard(cardId);
+    this.stepUp.assertVerified(stepUpId, 'CARD_REVEAL');
     if (card.status === 'TERMINATED') {
       throw new ValidationError('this card is terminated');
     }

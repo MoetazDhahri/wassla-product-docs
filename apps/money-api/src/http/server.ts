@@ -795,7 +795,10 @@ async function handle(
         case 'tokenize':
           return context.cards.tokenize(cardId);
         default:
-          return context.cards.secretSession(cardId);
+          return context.cards.secretSession(
+            cardId,
+            optionalString(body, 'stepUpId'),
+          );
       }
     });
     return;
@@ -869,6 +872,15 @@ async function handle(
   }
   if (settingsPath?.[1] !== undefined && method === 'POST') {
     const sellerId = decodeURIComponent(settingsPath[1]);
+    if (
+      body['autoPayoutEnabled'] === true &&
+      !context.wallet.getSettings(sellerId).settings.autoPayoutEnabled
+    ) {
+      context.stepUp.assertVerified(
+        optionalString(body, 'stepUpId'),
+        'PAYOUT',
+      );
+    }
     const kycLevel = optionalString(body, 'kycLevel');
     if (
       kycLevel !== undefined &&
