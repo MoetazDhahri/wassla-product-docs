@@ -51,6 +51,7 @@ The assistant accepts only the intents below. Anything else gets the help fallba
 | Show wallet balance | currency | none | Read-only balance card | n/a |
 | Help me ship | order reference | "Do you have the tracking number?" | Checklist and a button to SC-17 | n/a |
 | What are my numbers | period, metric | "This week or this month?" | Read-only Books summary | n/a |
+| Explain a fee | order amount or order reference | "Which order or amount should I use?" | Fee explanation from the fee service, never model arithmetic | n/a |
 | Improve my readiness | none | none | Two gaps from the score explanation | n/a |
 | Open a screen | screen name | none | Navigation only | n/a |
 
