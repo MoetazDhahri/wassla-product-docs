@@ -227,6 +227,9 @@ importers:
       '@wassla/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@wassla/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@wassla/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -365,6 +368,16 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  packages/auth:
+    dependencies:
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
   packages/bill-payments-sim: {}
 
   packages/config:
@@ -383,7 +396,11 @@ importers:
 
   packages/links: {}
 
-  packages/notifications: {}
+  packages/notifications:
+    dependencies:
+      '@wassla/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/observability:
     dependencies:
