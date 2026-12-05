@@ -55,6 +55,21 @@ export function formatDate(iso: string, lang: keyof typeof FORMAT_LOCALE): strin
   }).format(date);
 }
 
+/** Formats an ISO instant as date and time in Tunisia, for example "5 Dec 2026, 19:10". */
+export function formatDateTime(iso: string, lang: keyof typeof FORMAT_LOCALE): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(FORMAT_LOCALE[lang], {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Africa/Tunis',
+  }).format(date);
+}
+
 /** Formats EUR cents for display. Digits are always Western, even in Arabic. */
 export function formatEuro(minor: number, lang: keyof typeof FORMAT_LOCALE): string {
   return new Intl.NumberFormat(FORMAT_LOCALE[lang], { style: 'currency', currency: 'EUR' }).format(

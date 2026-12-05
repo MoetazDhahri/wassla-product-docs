@@ -25,6 +25,8 @@ sign in. The session is kept in memory only; persisting the refresh token needs
 | Screen | Route | API | Notes |
 |---|---|---|---|
 | Sign in (SC-01/02) | `/` until signed in | `POST /v1/auth/otp/request`, `/verify`, `/v1/auth/logout` | E.164 normalisation (bare 8 digits get +216), resend countdown from `resend_after_seconds`, same idempotency key on retry, sign out clears the device even if offline. |
+| Orders list | `/orders` | `GET /v1/orders` | Filter chips use the contract's single `state` query; cursor pagination; state shown as symbol and plain words (seller wording, e.g. "Paid, held safely"); unknown states shown neutral. |
+| Order detail and timeline | `/orders/[id]` | `GET /v1/orders/{id}`, `GET /v1/orders/{id}/events` | Both load together or neither shows. History sorted oldest first with who did it; times shown in Tunisia time; unknown event types shown as "Update". Read-only: the contract has no seller action on an order yet. |
 | SC-13 My links | `/` (home after sign-in) | `GET /v1/links` | Loading, empty, error and retry states; cursor pagination ("Show more" keeps what is on screen if a page fails); status chips with symbol and words, unknown statuses shown as disabled; a 401 sends the seller back to sign-in. |
 | SC-11 Create link | `/links/new` | `POST /v1/links` | Live "Buyer pays", fee and "You receive" from `@wassla/domain`. One idempotency key per payload; retry reuses it. |
 

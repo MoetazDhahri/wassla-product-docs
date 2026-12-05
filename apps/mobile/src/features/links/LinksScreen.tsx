@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
+import { SectionNav, type Section } from '../../components/SectionNav';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDate, formatEuro } from '../../lib/money-input';
@@ -15,7 +16,13 @@ type State =
   | { kind: 'failed'; messageKey: MessageKey };
 
 /** SC-13 My links: the seller's payment links, newest first, with a status on each. */
-export function LinksScreen({ onCreate }: { onCreate: () => void }) {
+export function LinksScreen({
+  onCreate,
+  onNavigate,
+}: {
+  onCreate: () => void;
+  onNavigate?: (section: Section) => void;
+}) {
   const client = useApi();
   const { signOut } = useSession();
   const { t, lang } = useI18n();
@@ -73,6 +80,7 @@ export function LinksScreen({ onCreate }: { onCreate: () => void }) {
 
   return (
     <Screen>
+      <SectionNav active="links" onNavigate={onNavigate} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text variant="title-l">{t('links.title')}</Text>
         <Button label={t('links.action.new')} onPress={onCreate} testID="new-link" />

@@ -6,7 +6,10 @@ export default function Index() {
   const router = useRouter();
   return (
     <AuthGate>
-      <LinksScreen onCreate={() => router.push('/links/new')} />
+      <LinksScreen
+        onCreate={() => router.push('/links/new')}
+        onNavigate={(section) => router.replace(section === 'orders' ? '/orders' : '/')}
+      />
     </AuthGate>
   );
 }
