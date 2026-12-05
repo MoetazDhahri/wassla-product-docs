@@ -46,6 +46,7 @@ import {
   type EntryValues,
 } from './entry-validate';
 import { gradeLook, sourceLabelKey } from './look';
+import { systemNow } from '../../lib/clock';
 
 const KINDS: EntryKind[] = ['income', 'expense'];
 const CURRENCIES: Currency[] = ['EUR', 'TND'];
@@ -61,7 +62,7 @@ export function EntryScreen({
   onBack,
   pickPhoto,
   queue = defaultEntryQueue,
-  now = () => new Date(),
+  now = systemNow,
   initialKind = 'income',
   defaultCurrency = 'EUR',
 }: {

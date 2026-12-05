@@ -18,6 +18,7 @@ import {
   type CollectionBatch,
   type CollectionItem,
 } from './collections-api';
+import { systemNow } from '../../lib/clock';
 
 /** Reminders go out between 08:00 and 20:00 Tunis time only (BR-AI-09). */
 export const SEND_WINDOW = { from: 8, to: 20 } as const;
@@ -36,7 +37,7 @@ export function CollectionsScreen({
   batchId,
   onBack,
   onOpenCustomer,
-  now = () => new Date(),
+  now = systemNow,
 }: {
   batchId: string;
   onBack: () => void;

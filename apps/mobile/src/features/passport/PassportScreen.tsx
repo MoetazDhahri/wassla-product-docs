@@ -17,13 +17,14 @@ import {
 } from './passport-api';
 import { PASSPORT_FIELD_KEYS, isOutdated, missing } from './readiness';
 import { Alert, Bar, Card, Failed, Fact, Loading } from './ui';
+import { systemNow } from '../../lib/clock';
 
 /** SC-38 Passport: how ready the activity record is, what it contains, and the PDF. */
 export function PassportScreen({
   onShare,
   onOpenConsents,
   openUrl = (url) => Linking.openURL(url),
-  now = () => new Date(),
+  now = systemNow,
 }: {
   /** Opens SC-41 "Share file with partner". */
   onShare: () => void;

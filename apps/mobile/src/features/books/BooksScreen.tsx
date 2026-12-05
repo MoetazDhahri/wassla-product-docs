@@ -21,6 +21,7 @@ import { dayInstant, periodRange, type Period } from './dates';
 import { defaultEntryQueue, type EntryQueue, type QueuedEntry } from './entry-queue';
 import { KeyedAttempt } from './core';
 import { gradeLook, sourceLabelKey } from './look';
+import { systemNow } from '../../lib/clock';
 
 const PERIODS: Period[] = ['week', 'month'];
 const CURRENCIES: Currency[] = ['EUR', 'TND'];
@@ -30,7 +31,7 @@ export function BooksScreen({
   onOpenEntry,
   onVoice,
   defaultCurrency = 'EUR',
-  now = () => new Date(),
+  now = systemNow,
   queue = defaultEntryQueue,
 }: {
   /** Opens one entry, or the blank form with the id `new`. */

@@ -11,6 +11,7 @@ import { usePaged } from '../../lib/usePaged';
 import { Alert, Failed, Loading } from '../passport/ui';
 import { fetchConsentsPage, revokeConsent, type Consent } from './consents-api';
 import { DAY_MS, fieldLabelKey } from './labels';
+import { systemNow } from '../../lib/clock';
 
 /** A share ending within this many days is highlighted (NT-P03 reminds three days before). */
 export const EXPIRING_WITHIN_DAYS = 3;
@@ -27,7 +28,7 @@ export function daysLeft(consent: Consent, now: Date): number | null {
 export function ConsentsScreen({
   onOpenPassport,
   onNew,
-  now = () => new Date(),
+  now = systemNow,
 }: {
   /** "Open my Passport" from the empty state. */
   onOpenPassport: () => void;

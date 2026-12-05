@@ -21,6 +21,7 @@ import {
 } from './consents-api';
 import { DAY_MS, DURATIONS, SHARE_FIELDS, fieldLabelKey, type Duration } from './labels';
 import { StepUpSheet } from './StepUpSheet';
+import { systemNow } from '../../lib/clock';
 
 /**
  * SC-41 Share file with partner: who, exactly which fields, for how long. Nothing is sent
@@ -30,7 +31,7 @@ export function ShareScreen({
   onBack,
   onOpenPassport,
   onOpenConsents,
-  now = () => new Date(),
+  now = systemNow,
 }: {
   /** "Do not share": leaves without sending anything. */
   onBack: () => void;
