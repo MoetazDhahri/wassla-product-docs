@@ -1,15 +1,15 @@
 import { useRouter } from 'expo-router';
 import { AuthGate } from '../src/auth/AuthGate';
 import { sectionPath } from '../src/components/SectionNav';
-import { LinksScreen } from '../src/features/links/LinksScreen';
+import { HomeScreen } from '../src/features/home/HomeScreen';
 
 export default function Index() {
   const router = useRouter();
   return (
     <AuthGate>
-      <LinksScreen
+      <HomeScreen
         onCreate={() => router.push('/links/new')}
-        onOpen={(id) => router.push({ pathname: '/links/[id]', params: { id } })}
+        onSeeAll={() => router.push('/transactions')}
         onNavigate={(section) => router.replace(sectionPath(section))}
       />
     </AuthGate>
