@@ -1,7 +1,19 @@
 import { ChipTabs } from '@wassla/ui';
 import { useI18n } from '../i18n/I18nProvider';
 
-export type Section = 'links' | 'orders';
+export type Section = 'links' | 'orders' | 'settings';
+
+/** The route each section lives at. Kept in one place so every screen navigates the same way. */
+export function sectionPath(section: Section): '/' | '/orders' | '/settings' {
+  switch (section) {
+    case 'orders':
+      return '/orders';
+    case 'settings':
+      return '/settings';
+    case 'links':
+      return '/';
+  }
+}
 
 /** Switches between the seller's main sections. Hidden when the screen has no router wired. */
 export function SectionNav({
@@ -22,6 +34,7 @@ export function SectionNav({
       items={[
         { key: 'links', label: t('nav.links') },
         { key: 'orders', label: t('nav.orders') },
+        { key: 'settings', label: t('nav.settings') },
       ]}
     />
   );

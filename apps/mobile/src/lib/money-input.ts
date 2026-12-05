@@ -43,7 +43,7 @@ const FORMAT_LOCALE = {
   en: 'en-IE',
 } as const;
 
-/** Formats an ISO date for display, for example "12 Dec 2026". Digits are always Western. */
+/** Formats an ISO instant as a date in Tunisia, for example "12 Dec 2026". Digits are always Western. */
 export function formatDate(iso: string, lang: keyof typeof FORMAT_LOCALE): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
@@ -51,7 +51,7 @@ export function formatDate(iso: string, lang: keyof typeof FORMAT_LOCALE): strin
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: 'UTC',
+    timeZone: 'Africa/Tunis',
   }).format(date);
 }
 

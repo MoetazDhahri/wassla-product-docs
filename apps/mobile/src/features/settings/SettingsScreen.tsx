@@ -1,0 +1,371 @@
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import {
+  Button,
+  ChipTabs,
+  Screen,
+  StatusChip,
+  Text,
+  TextField,
+  Toggle,
+  color,
+  radius,
+  space,
+  type Lang,
+} from '@wassla/ui';
+import { useApi } from '../../api/ApiProvider';
+import { SectionNav, type Section } from '../../components/SectionNav';
+import { useI18n } from '../../i18n/I18nProvider';
+import type { MessageKey } from '../../i18n/messages';
+import { newIdempotencyKey } from '../../lib/idempotency';
+import { formatDate, formatEuro } from '../../lib/money-input';
+import { useResource } from '../../lib/useResource';
+import { useSignOut } from '../sign-in/useSignOut';
+import {
+  fetchLimits,
+  fetchProfile,
+  saveProfile,
+  type Limits,
+  type NotificationPreferences,
+  type SellerProfile,
+  type SellerProfileUpdate,
+} from './settings-api';
+
+/** Language names are shown in their own language so a seller can always find theirs. */
+const LANGUAGES: { key: Lang; label: string }[] = [
+  { key: 'ar-TN', label: 'العربية' },
+  { key: 'fr', label: 'Français' },
+  { key: 'en', label: 'English' },
+];
+
+/** Settings: profile, limits, language and notifications. */
+export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section) => void }) {
+  const client = useApi();
+  const { t, setLang } = useI18n();
+  const signOut = useSignOut();
+  const profile = useResource(useCallback(() => fetchProfile(client), [client]));
+  const limits = useResource(useCallback(() => fetchLimits(client), [client]));
+
+  const [name, setName] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<MessageKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState<MessageKey | null>(null);
+  const [savedNote, setSavedNote] = useState(false);
+  // One key per payload: a retry of the same save reuses it.
+  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+
+  /** Sends one change and shows the profile exactly as the server now has it. */
+  const save = async (body: SellerProfileUpdate): Promise<boolean> => {
+    const fingerprint = JSON.stringify(body);
+    if (attempt.current?.fingerprint !== fingerprint) {
+      attempt.current = { fingerprint, key: newIdempotencyKey() };
+    }
+    setBusy(true);
+    setSaveError(null);
+    setSavedNote(false);
+    const result = await saveProfile(client, body, attempt.current.key);
+    setBusy(false);
+    if (!result.ok) {
+      if (result.unauthenticated) void signOut();
+      else setSaveError(result.messageKey);
+      return false;
+    }
+    attempt.current = null;
+    profile.set(result.value);
+    setSavedNote(true);
+    return true;
+  };
+
+  const saveName = async (current: SellerProfile) => {
+    const value = (name ?? current.display_name).trim();
+    if (value === '' || value.length > 80) {
+      setNameError('settings.error.nameRequired');
+      return;
+    }
+    if (await save({ display_name: value })) setName(null);
+  };
+
+  const chooseLanguage = async (language: Lang) => {
+    if (await save({ language })) setLang(language);
+  };
+
+  const toggle = (
+    current: SellerProfile,
+    channel: keyof NotificationPreferences,
+    next: boolean,
+  ) => {
+    // The contract replaces the whole object, so send all three channels.
+    void save({
+      notification_preferences: { ...current.notification_preferences, [channel]: next },
+    });
+  };
+
+  const ready = profile.state.kind === 'ready' ? profile.state.value : null;
+
+  return (
+    <Screen>
+      <SectionNav active="settings" onNavigate={onNavigate} />
+      <Text variant="title-l">{t('settings.title')}</Text>
+
+      {saveError ? (
+        <Alert testID="settings-save-error" text={t(saveError)} />
+      ) : savedNote ? (
+        <View accessibilityRole="alert" testID="settings-saved">
+          <Text tone="secondary">{t('settings.saved')}</Text>
+        </View>
+      ) : null}
+
+      {profile.state.kind === 'loading' ? (
+        <Loading testID="profile-loading" text={t('settings.loading')} />
+      ) : null}
+      {profile.state.kind === 'failed' ? (
+        <View style={{ gap: space.s3 }}>
+          <Alert testID="profile-error" text={t(profile.state.messageKey)} />
+          <Button
+            label={t('links.action.retry')}
+            variant="secondary"
+            onPress={() => void profile.reload()}
+            testID="retry-profile"
+          />
+        </View>
+      ) : null}
+
+      {ready ? (
+        <ProfileSections
+          profile={ready}
+          name={name ?? ready.display_name}
+          nameError={nameError}
+          busy={busy}
+          onName={(text) => {
+            setName(text);
+            setNameError(null);
+          }}
+          onSaveName={() => void saveName(ready)}
+          onLanguage={(language) => void chooseLanguage(language)}
+          onToggle={(channel, next) => toggle(ready, channel, next)}
+        />
+      ) : null}
+
+      <Card title={t('settings.limits.title')} testID="limits-card">
+        {limits.state.kind === 'loading' ? (
+          <Loading testID="limits-loading" text={t('settings.loading')} />
+        ) : null}
+        {limits.state.kind === 'failed' ? (
+          <View style={{ gap: space.s3 }}>
+            <Alert testID="limits-error" text={t(limits.state.messageKey)} />
+            <Button
+              label={t('links.action.retry')}
+              variant="secondary"
+              onPress={() => void limits.reload()}
+              testID="retry-limits"
+            />
+          </View>
+        ) : null}
+        {limits.state.kind === 'ready' ? <LimitsBody limits={limits.state.value} /> : null}
+      </Card>
+
+      <Button
+        label={t('signIn.action.signOut')}
+        variant="secondary"
+        onPress={() => void signOut()}
+        testID="sign-out-settings"
+      />
+    </Screen>
+  );
+}
+
+function ProfileSections({
+  profile,
+  name,
+  nameError,
+  busy,
+  onName,
+  onSaveName,
+  onLanguage,
+  onToggle,
+}: {
+  profile: SellerProfile;
+  name: string;
+  nameError: MessageKey | null;
+  busy: boolean;
+  onName: (text: string) => void;
+  onSaveName: () => void;
+  onLanguage: (language: Lang) => void;
+  onToggle: (channel: keyof NotificationPreferences, next: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const prefs = profile.notification_preferences;
+  return (
+    <>
+      <Card title={t('settings.profile.title')} testID="profile-card">
+        <TextField
+          label={t('settings.field.displayName')}
+          value={name}
+          onChangeText={onName}
+          error={nameError ? t(nameError) : undefined}
+          maxLength={80}
+          testID="field-display-name"
+        />
+        <Button
+          label={t('settings.action.saveName')}
+          variant="secondary"
+          disabled={name.trim() === profile.display_name}
+          loading={busy}
+          onPress={onSaveName}
+          testID="save-name"
+        />
+        <Fact label={t('settings.profile.activity')} value={profile.activity_type} />
+        <Fact label={t('settings.profile.governorate')} value={profile.governorate} />
+        <View style={{ gap: space.s1 }}>
+          <Text tone="secondary">{t('settings.profile.kyc')}</Text>
+          <StatusChip
+            label={t('settings.kyc.level', { level: profile.kyc_level.replace('L', '') })}
+            tone={profile.kyc_level === 'L0' ? 'warning' : 'success'}
+            glyph={profile.kyc_level === 'L0' ? '○' : '✓'}
+            testID="kyc-level"
+          />
+        </View>
+      </Card>
+
+      <Card title={t('settings.language.title')} testID="language-card">
+        <ChipTabs
+          testID="language"
+          accessibilityLabel={t('settings.language.label')}
+          active={profile.language}
+          onSelect={(key) => !busy && onLanguage(key as Lang)}
+          items={LANGUAGES}
+        />
+      </Card>
+
+      <Card title={t('settings.notifications.title')} testID="notifications-card">
+        <Toggle
+          label={t('settings.notifications.push')}
+          value={prefs.push}
+          disabled={busy}
+          onChange={(next) => onToggle('push', next)}
+          testID="toggle-push"
+        />
+        <Toggle
+          label={t('settings.notifications.sms')}
+          value={prefs.sms}
+          disabled={busy}
+          onChange={(next) => onToggle('sms', next)}
+          testID="toggle-sms"
+        />
+        <Toggle
+          label={t('settings.notifications.email')}
+          value={prefs.email}
+          disabled={busy}
+          onChange={(next) => onToggle('email', next)}
+          testID="toggle-email"
+        />
+      </Card>
+    </>
+  );
+}
+
+function LimitsBody({ limits }: { limits: Limits }) {
+  const { t, lang } = useI18n();
+  const share =
+    limits.monthly_minor > 0
+      ? Math.min(100, Math.round((limits.used_this_month_minor / limits.monthly_minor) * 100))
+      : 0;
+  return (
+    <>
+      <Fact
+        label={t('settings.limits.perOrder')}
+        value={formatEuro(limits.per_order_minor, lang)}
+      />
+      <Fact label={t('settings.limits.monthly')} value={formatEuro(limits.monthly_minor, lang)} />
+      <View
+        testID="limits-bar"
+        accessibilityRole="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={limits.monthly_minor}
+        aria-valuenow={limits.used_this_month_minor}
+        style={{
+          height: 8,
+          borderRadius: radius.full,
+          backgroundColor: color.borderSubtle,
+          overflow: 'hidden',
+        }}
+      >
+        <View style={{ width: `${share}%`, height: 8, backgroundColor: color.actionPrimary }} />
+      </View>
+      <Fact
+        label={t('settings.limits.used')}
+        value={formatEuro(limits.used_this_month_minor, lang)}
+      />
+      <Fact
+        label={t('settings.limits.remaining')}
+        value={formatEuro(limits.remaining_this_month_minor, lang)}
+      />
+      <Text variant="caption" tone="muted">
+        {t('settings.limits.resets', { date: formatDate(limits.resets_at, lang) })}
+      </Text>
+      {limits.level !== 'L3' ? (
+        <Text variant="caption" tone="secondary" testID="limits-raise">
+          {t('settings.limits.raise')}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+function Card({ title, testID, children }: { title: string; testID: string; children: ReactNode }) {
+  return (
+    <View
+      testID={testID}
+      style={{
+        gap: space.s3,
+        padding: space.s4,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: color.borderSubtle,
+        backgroundColor: color.surfaceRaised,
+      }}
+    >
+      <Text variant="heading">{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}>
+      <Text tone="secondary">{label}</Text>
+      <Text>{value}</Text>
+    </View>
+  );
+}
+
+function Loading({ text, testID }: { text: string; testID: string }) {
+  return (
+    <View
+      testID={testID}
+      accessibilityRole="progressbar"
+      style={{ flexDirection: 'row', gap: space.s2, alignItems: 'center' }}
+    >
+      <ActivityIndicator color={color.actionPrimary} />
+      <Text tone="secondary">{text}</Text>
+    </View>
+  );
+}
+
+function Alert({ text, testID }: { text: string; testID: string }) {
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{
+        padding: space.s3,
+        borderRadius: radius.md,
+        backgroundColor: color.dangerBackground,
+      }}
+    >
+      <Text tone="danger" testID={testID}>
+        {text}
+      </Text>
+    </View>
+  );
+}
