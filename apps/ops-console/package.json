@@ -1,0 +1,17 @@
+{
+  "name": "@wassla/ops-console",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wassla internal ops console (Next.js). Foundation stub until P2-016.",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@wassla/api-client": "workspace:*",
+    "@wassla/design-tokens": "workspace:*",
+    "@wassla/ui": "workspace:*"
+  }
+}

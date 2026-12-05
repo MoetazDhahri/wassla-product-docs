@@ -11,8 +11,21 @@ desktop.ini
 # Logs and temporary files
 *.log
 tmp/
-# Local secrets written by `elevenlabs onboard`
-/.env
-/.env.local
-/.env.*
-!/.env.example
+*.tsbuildinfo
+.turbo/
+coverage/
+
+# Node
+node_modules/
+
+# Build output (design-tokens dist is committed on purpose)
+dist/
+!packages/design-tokens/dist/
+.next/
+
+# Local databases and secrets
+wassla-*.db
+.env
+.env.*
+!.env.example
+!.env.*.example
