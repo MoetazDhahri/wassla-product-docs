@@ -789,6 +789,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/limits/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a seller's KYC limits for an amount (server-to-server)
+         * @description The v0 limit function P1 calls at link creation, checkout start and
+         *     release. Amounts are integer minor units in `currency`; catalog limits
+         *     are EUR and TND is compared at the planning rate (`BR-FX-06`).
+         *     `P2-015`.
+         */
+        post: operations["checkLimits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/risk/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess order risk before capture (server-to-server)
+         * @description The v0 stub P1 calls before capture. The signature and response shape
+         *     are frozen; every verdict is `ALLOW` with no reasons until the rules
+         *     engine lands (`P2-015`, extended by `P2-033`/`P2-034`).
+         */
+        post: operations["assessRisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1302,6 +1347,46 @@ export interface components {
             parties: components["schemas"]["ContractParty"][];
             /** Format: date-time */
             created_at: string;
+        };
+        /** @enum {string} */
+        LimitLevel: "L0" | "L1" | "L2" | "L3";
+        /** @enum {string} */
+        LimitCurrency: "EUR" | "TND";
+        /** @enum {string} */
+        LimitReasonCode: "kyc_level_too_low" | "amount_not_positive" | "unsupported_currency" | "per_order_limit_exceeded" | "monthly_limit_exceeded";
+        CheckLimitsRequest: {
+            level: components["schemas"]["LimitLevel"];
+            amount_minor: number;
+            used_this_month_minor: number;
+            currency: components["schemas"]["LimitCurrency"];
+        };
+        LimitCheck: {
+            allowed: boolean;
+            reason_code: components["schemas"]["LimitReasonCode"] | null;
+            level: components["schemas"]["LimitLevel"];
+            currency: components["schemas"]["LimitCurrency"];
+            amount_minor: number;
+            per_order_limit_minor: number;
+            monthly_limit_minor: number;
+            used_this_month_minor: number;
+            remaining_per_order_minor: number;
+            remaining_this_month_minor: number;
+        };
+        /** @enum {string} */
+        RiskVerdict: "ALLOW" | "REVIEW" | "BLOCK";
+        AssessRiskRequest: {
+            /** Format: uuid */
+            seller_id: string;
+            /** Format: uuid */
+            order_id: string;
+            total_minor: number;
+            currency?: components["schemas"]["LimitCurrency"];
+            level?: components["schemas"]["LimitLevel"];
+        };
+        RiskAssessment: {
+            verdict: components["schemas"]["RiskVerdict"];
+            reasons: string[];
+            rules_version: number;
         };
     };
     responses: {
@@ -4070,6 +4155,110 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    checkLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "level": "L1",
+                 *       "amount_minor": 30000,
+                 *       "used_this_month_minor": 8000,
+                 *       "currency": "EUR"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CheckLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description Allowed or refused with a reason code and the remaining amount. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "allowed": true,
+                     *       "reason_code": null,
+                     *       "level": "L1",
+                     *       "currency": "EUR",
+                     *       "amount_minor": 30000,
+                     *       "per_order_limit_minor": 30000,
+                     *       "monthly_limit_minor": 100000,
+                     *       "used_this_month_minor": 8000,
+                     *       "remaining_per_order_minor": 0,
+                     *       "remaining_this_month_minor": 62000
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LimitCheck"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    assessRisk: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                 *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                 *       "total_minor": 8000,
+                 *       "currency": "EUR",
+                 *       "level": "L1"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AssessRiskRequest"];
+            };
+        };
+        responses: {
+            /** @description The risk verdict and the reasons behind it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "verdict": "ALLOW",
+                     *       "reasons": [],
+                     *       "rules_version": 0
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RiskAssessment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["InternalError"];
         };
     };

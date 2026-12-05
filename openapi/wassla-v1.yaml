@@ -69,6 +69,8 @@ tags:
     description: Buyer problem reports and the Ops dispute queue.
   - name: ops
     description: Staff-only queues, cases and sandbox controls.
+  - name: internal
+    description: Server-to-server limit and risk contracts. Never exposed to seller or buyer clients.
   - name: money
     description: Fee and FX preview, and the seller money read models.
 security:
@@ -2081,6 +2083,97 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/internal/limits/check:
+    post:
+      tags: [internal]
+      operationId: checkLimits
+      summary: Check a seller's KYC limits for an amount (server-to-server)
+      description: |
+        The v0 limit function P1 calls at link creation, checkout start and
+        release. Amounts are integer minor units in `currency`; catalog limits
+        are EUR and TND is compared at the planning rate (`BR-FX-06`).
+        `P2-015`.
+      security:
+        - internalAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckLimitsRequest'
+            example:
+              level: L1
+              amount_minor: 30000
+              used_this_month_minor: 8000
+              currency: EUR
+      responses:
+        '200':
+          description: Allowed or refused with a reason code and the remaining amount.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LimitCheck'
+              example:
+                allowed: true
+                reason_code: null
+                level: L1
+                currency: EUR
+                amount_minor: 30000
+                per_order_limit_minor: 30000
+                monthly_limit_minor: 100000
+                used_this_month_minor: 8000
+                remaining_per_order_minor: 0
+                remaining_this_month_minor: 62000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/internal/risk/assess:
+    post:
+      tags: [internal]
+      operationId: assessRisk
+      summary: Assess order risk before capture (server-to-server)
+      description: |
+        The v0 stub P1 calls before capture. The signature and response shape
+        are frozen; every verdict is `ALLOW` with no reasons until the rules
+        engine lands (`P2-015`, extended by `P2-033`/`P2-034`).
+      security:
+        - internalAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessRiskRequest'
+            example:
+              seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+              order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+              total_minor: 8000
+              currency: EUR
+              level: L1
+      responses:
+        '200':
+          description: The risk verdict and the reasons behind it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskAssessment'
+              example:
+                verdict: ALLOW
+                reasons: []
+                rules_version: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     sellerAuth:
@@ -2097,6 +2190,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Staff access token with multi-factor sign-in.
+    internalAuth:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
+      description: Shared secret for server-to-server limit and risk calls. Never exposed to clients.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -3517,3 +3615,110 @@ components:
         created_at:
           type: string
           format: date-time
+    LimitLevel:
+      type: string
+      enum: [L0, L1, L2, L3]
+    LimitCurrency:
+      type: string
+      enum: [EUR, TND]
+    LimitReasonCode:
+      type: string
+      enum:
+        - kyc_level_too_low
+        - amount_not_positive
+        - unsupported_currency
+        - per_order_limit_exceeded
+        - monthly_limit_exceeded
+    CheckLimitsRequest:
+      type: object
+      additionalProperties: false
+      required: [level, amount_minor, used_this_month_minor, currency]
+      properties:
+        level:
+          $ref: '#/components/schemas/LimitLevel'
+        amount_minor:
+          type: integer
+          minimum: 0
+        used_this_month_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/LimitCurrency'
+    LimitCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - allowed
+        - reason_code
+        - level
+        - currency
+        - amount_minor
+        - per_order_limit_minor
+        - monthly_limit_minor
+        - used_this_month_minor
+        - remaining_per_order_minor
+        - remaining_this_month_minor
+      properties:
+        allowed:
+          type: boolean
+        reason_code:
+          oneOf:
+            - $ref: '#/components/schemas/LimitReasonCode'
+            - type: 'null'
+        level:
+          $ref: '#/components/schemas/LimitLevel'
+        currency:
+          $ref: '#/components/schemas/LimitCurrency'
+        amount_minor:
+          type: integer
+          minimum: 0
+        per_order_limit_minor:
+          type: integer
+          minimum: 0
+        monthly_limit_minor:
+          type: integer
+          minimum: 0
+        used_this_month_minor:
+          type: integer
+          minimum: 0
+        remaining_per_order_minor:
+          type: integer
+          minimum: 0
+        remaining_this_month_minor:
+          type: integer
+          minimum: 0
+    RiskVerdict:
+      type: string
+      enum: [ALLOW, REVIEW, BLOCK]
+    AssessRiskRequest:
+      type: object
+      additionalProperties: false
+      required: [seller_id, order_id, total_minor]
+      properties:
+        seller_id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        total_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/LimitCurrency'
+        level:
+          $ref: '#/components/schemas/LimitLevel'
+    RiskAssessment:
+      type: object
+      additionalProperties: false
+      required: [verdict, reasons, rules_version]
+      properties:
+        verdict:
+          $ref: '#/components/schemas/RiskVerdict'
+        reasons:
+          type: array
+          items:
+            type: string
+        rules_version:
+          type: integer
+          minimum: 0
