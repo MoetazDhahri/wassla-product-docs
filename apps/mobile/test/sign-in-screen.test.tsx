@@ -237,7 +237,12 @@ describe('SignInScreen', () => {
       .mockResolvedValueOnce(json(CHALLENGE, 201))
       .mockResolvedValueOnce(json(TOKENS, 200))
       .mockResolvedValueOnce(json({}, 200))
-      .mockRejectedValue(new TypeError('fetch failed'));
+      .mockImplementation(async (input: Request) => {
+        if (new URL(input.url).pathname === '/v1/auth/logout') {
+          throw new TypeError('fetch failed');
+        }
+        return json({}, 200);
+      });
     await reachCodeStep(fetchMock);
     type('field-code', '123456');
     fireEvent.click(screen.getByTestId('verify-code'));
