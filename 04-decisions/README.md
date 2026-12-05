@@ -37,6 +37,7 @@ Related: [Root README](../README.md) · [Documentation guide](../00-product/00-d
 | ADR-019 | Scope strategy: MoSCoW, cut line | Accepted for hackathon | 2026-12-05 | P3 | [ADR-019](ADR-019-scope-and-cut-line.md) |
 | ADR-020 | Simulation transparency | Accepted for hackathon | 2026-12-05 | P3 | [ADR-020](ADR-020-simulation-transparency.md) |
 | ADR-021 | Chat is built in-house on PostgreSQL, with cursor polling and push | Accepted for hackathon | 2026-12-05 | P4 | [ADR-021](ADR-021-chat-transport-and-build-in-house.md) |
+| ADR-022 | Autonomous AI actions and bill payments | Proposed (simulation only; real money `[CONFIRM]`) | 2026-12-05 | P4 | [ADR-022](ADR-022-autonomous-ai-actions-and-bill-payments.md) |
 
 ## 3. Open decisions that need the user
 
@@ -61,6 +62,7 @@ Each item needs an answer from the user, the team, the partner or a lawyer. Unti
 | 15 | **Digit style in Arabic screens** (Western or Arabic-Indic) | Affects every amount and date display | Western digits for amounts until design review decides | ADR-014 |
 | 16 | **Who owns the lawyer and bank questions** and who contacts them | The checklist only works if someone sends the questions | P2 owns the checklist; the user opens the first contacts | ADR-005, ADR-015 |
 | 17 | **Marketing claims** such as "no similar product exists" | An unverified claim can mislead and create legal exposure | Present it only as a research finding to be re-checked in interviews | ADR-020, RSK-40 |
+| 18 | **Partner authority for autonomous bill payments** (ADR-022): may the agent initiate bill payments and own-bank transfers from `AVAILABLE`, and what mandate wording is enforceable? | Full autonomy A4 depends on it; the bank and lawyer must answer | Simulation only; no real-money A4; the demo labels it simulated | ADR-022, LEG-01, LEG-03, LEG-07, LEG-12 |
 
 ## 4. Proposed catalog additions
 

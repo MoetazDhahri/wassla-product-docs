@@ -2,7 +2,7 @@
 
 Purpose: define how the agents, the voice pipeline and the models are built so that they are useful in darija, can never move money, and can be tested and audited.
 Owner: P4
-Related: [System overview](01-system-overview.md) · [Backend architecture](02-backend-architecture.md) · [Data model](04-data-model.md) · [API and events](05-api-and-events.md) · [Security and privacy](08-security-and-privacy.md) · [Testing and quality](10-testing-and-quality.md) · [AI agents behavior](../01-business-logic/09-ai-agents-behavior.md) · [Business rules catalog](../01-business-logic/00-business-rules-catalog.md) · [ADR-010](../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-011](../04-decisions/ADR-011-darija-speech-strategy.md) · [ADR-015](../04-decisions/ADR-015-data-residency-and-privacy.md)
+Related: [System overview](01-system-overview.md) · [Backend architecture](02-backend-architecture.md) · [Data model](04-data-model.md) · [API and events](05-api-and-events.md) · [Security and privacy](08-security-and-privacy.md) · [Testing and quality](10-testing-and-quality.md) · [AI agents behavior](../01-business-logic/09-ai-agents-behavior.md) · [Autonomous bill payments](../01-business-logic/15-autonomous-bill-payments.md) · [Business rules catalog](../01-business-logic/00-business-rules-catalog.md) · [ADR-010](../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-011](../04-decisions/ADR-011-darija-speech-strategy.md) · [ADR-015](../04-decisions/ADR-015-data-residency-and-privacy.md) · [ADR-022](../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md)
 
 What each agent says and decides is in [09-ai-agents-behavior.md](../01-business-logic/09-ai-agents-behavior.md). This file is about the machinery around the models. The model is never trusted: it proposes, deterministic code checks, and a human confirms on a screen (`BR-AI-03`, `ADR-010`).
 
@@ -355,6 +355,24 @@ Audit entries are written through the `audit` module in the same transaction as 
 | Rollout | A flag selects the active version per agent, allowing a quick rollback without redeploying |
 | Languages | Prompts exist for `ar-TN`, `fr`, `en`; the evaluation covers all three |
 | Secrets | No secrets or personal data in prompts |
+
+## 16. Proposed autonomy extension (not in v1)
+
+This section is `[PROPOSED]` and does not change the v1 registry, policy engine or tests. It is the architecture note for [ADR-022](../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md) and [file 15](../01-business-logic/15-autonomous-bill-payments.md).
+
+| Area | Proposed change |
+|---|---|
+| Tool class | Add a `money` effect alongside `read`, `write` and `recommend` |
+| Bill-payment tools | `execute_bill_payment`, `schedule_bill_payment`, `cancel_scheduled_payment`, `transfer_to_own_rib`, `settle_wassla_fee`, read tools for bills, billers, mandates and payment history |
+| Authority | A valid, active, versioned mandate from the seller replaces the per-payment confirmation for in-mandate payments |
+| Policy | Mandate, biller, category, source, caps, velocity, duplicate, amount source, risk, KYC, partner and step-up checks before execution |
+| Step-up | New biller, first payment, amount above the threshold, changed amount or anomaly |
+| Audit | Add mandate version and biller reference to every read, execution, block and exception |
+| Kill switch | Global, per seller and per biller category |
+| Money safety | Source is `AVAILABLE` only; never `HELD`, escrow, cards, 3-D Secure, refunds or releases |
+| Real money | Disabled until the partner, legal and regulatory rows are answered |
+
+The v1 package `@wassla/ai` deliberately has no money tool; the A4 tools are added only after ADR-022 is accepted and the mandate service exists.
 
 ## Proposed catalog additions
 
