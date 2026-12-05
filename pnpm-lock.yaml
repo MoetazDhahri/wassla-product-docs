@@ -459,6 +459,8 @@ importers:
         specifier: workspace:*
         version: link:../domain
 
+  packages/crypto: {}
+
   packages/design-tokens: {}
 
   packages/domain:
