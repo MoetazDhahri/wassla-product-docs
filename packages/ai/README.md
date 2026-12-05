@@ -2,12 +2,12 @@
 
 **Purpose:** the dependency-free foundation for every Wassla agent: a fixed tool registry, a deterministic policy engine, secret redaction, the confirmation gate, provider fallback, versioned prompts and per-run budgets.
 **Owner:** Moetaz (AI runtime), with Hajer (AI behavior) and Chochane (safety review)
-**Tickets:** `P4-022` AI platform foundation · `P4-023` tool registry, policy engine and confirmation gate
+**Tickets:** `P4-022` AI module foundation · `P4-023` tool registry, policy engine and confirmation gate
 **Related:** [AI architecture](../../02-architecture/07-ai-architecture.md) · [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [AI conversation style](../../03-design/09-ai-conversation-style.md) · [Agent guardrails](../../04-decisions/ADR-010-ai-agent-guardrails.md) · [Data residency and privacy](../../04-decisions/ADR-015-data-residency-and-privacy.md) · [P4 backlog](../../06-workstreams/p4-business-intelligence-backlog.md) · [BOM](../../08-engineering-spec/01-tech-stack-bill-of-materials.md)
 
 ---
 
-> **Status:** foundation, not the full `apps/api` module. This package has no database, network or model dependency. It is wired into the NestJS `agents` module after the monorepo and audit service exist. Node 24.3+ runs the TypeScript tests directly.
+> **Status:** foundation, not the full `apps/api` module. This package has no database, network or model dependency. It is wired into the NestJS `agents` module after the monorepo and audit service exist. Node 24.3+ runs the TypeScript tests directly. The AI is a module behind the mobile application and API, not a separate platform.
 
 ## 1. What is implemented
 
