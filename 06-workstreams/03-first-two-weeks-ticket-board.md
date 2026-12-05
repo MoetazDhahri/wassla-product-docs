@@ -57,7 +57,7 @@
 | Ticket | Must finish | Output / evidence |
 |---|---|---|
 | `P4-014` Darija benchmark | Start | First test set and candidate scoring plan |
-| `P4-022` AI platform | Start | Provider abstraction, model config, prompt store; audit hook after `P2-008` |
+| `P4-022` AI module | Start | Provider abstraction, model config, prompt store; audit hook after `P2-008` |
 | `P3-006` Client use | Yes | Buyer/ops app runs against the mock |
 | Review `P2-003`, `P2-004` | Yes | Buyer and ops shapes reviewed without inventing fields |
 
@@ -111,7 +111,7 @@ Work package: [`P4-014` Darija benchmark](assignments/moetaz/P4-014-darija-bench
 
 | Ticket | Must finish | Output / evidence |
 |---|---|---|
-| `P4-022` AI platform | Yes | Provider switch by config; audit hook; typed unavailable |
+| `P4-022` AI module | Yes | Provider switch by config; audit hook; typed unavailable |
 | `P4-023` Tool registry and gate | Yes | No money tool; proposal until confirmation; deny unknown tool |
 | `P4-024` Evaluation harness | Yes | Golden set runs; per-field accuracy; demo subset tagged |
 | `P3-007` Buyer link page | Yes | Against mock; total in EUR; expired/sold-out states |

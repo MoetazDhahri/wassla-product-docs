@@ -248,7 +248,7 @@ Acceptance criteria:
 - The reviewer of a taken ticket is its original reviewer's pair partner, not P4.
 - If no help is needed, the time is moved to P4-022 and P4-023.
 
-### P4-022 · AI platform foundation
+### P4-022 · AI module foundation
 Features: S-09 · Size M · Reviewer P3 and P2 · Deps: P2-005, P2-008 · Read: BL09, AR07, ADR-010
 Create the `agents` module: provider abstraction for the language model, model configuration (stronger model for the assistant, faster model for parsing), prompt store, and audit hooks.
 Acceptance criteria:

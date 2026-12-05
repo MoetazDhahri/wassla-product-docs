@@ -16,7 +16,9 @@
 | **Chochane** | P2 Trust | Own identity, limits, disputes, security, ops and the API contract |
 | **Hadyl** | P4 Business core | Own links, shipping, fees, FX, notifications, chat, Books and read models |
 | **Hajer** | P3 Seller + AI UX | Own the seller app, design system, i18n/RTL and agent confirmation UX |
-| **Moetaz** | P3 Buyer/Ops + AI platform | Own checkout, buyer chat, ops UI and the AI runtime |
+| **Moetaz** | P3 Buyer/Ops + AI runtime | Own checkout, buyer chat, ops UI and the AI runtime |
+
+**Product shape:** Wassla is a mobile application for sellers. The buyer pays through a web checkout; the ops console is internal. The AI agents are a module inside the app and API, not a separate platform.
 
 **AI agents are jointly owned by Moetaz and Hajer.** Moetaz is accountable for the runtime, tools, provider calls and evaluation harness. Hajer is accountable for prompts, conversation design, confirmation UX and the golden set. Chochane reviews safety and privacy. Hadyl owns the data the agents read.
 
