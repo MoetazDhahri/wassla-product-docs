@@ -152,3 +152,16 @@ test("off-topic guard blocks unrelated topics and allows selling tasks", () => {
   assert.equal(isClearlyOffTopic("record a sale of 150 dinars"), false);
   assert.match(OFF_TOPIC_MESSAGE, /Wassla/);
 });
+
+test("GLM retries a 429 and then succeeds", async () => {
+  let calls = 0;
+  const fetchImpl = async (): Promise<Response> => {
+    calls += 1;
+    if (calls === 1) return new Response("busy", { status: 429, headers: { "Retry-After": "0" } });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const provider = new GlmProvider({ apiKey: "test-key", fetchImpl, maxRetries: 1, retryBaseMs: 0 });
+  const result = await provider.complete({ agent: "assistant", locale: "en", messages: [], tools: [] });
+  assert.equal(calls, 2);
+  assert.equal(result.content, "OK");
+});

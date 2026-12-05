@@ -11,6 +11,8 @@ export interface GlmProviderOptions {
   temperature?: number;
   maxTokens?: number;
   thinking?: "enabled" | "disabled";
+  maxRetries?: number;
+  retryBaseMs?: number;
 }
 
 interface GlmMessage {
@@ -39,6 +41,8 @@ export class GlmProvider implements ModelProvider {
   private readonly temperature: number;
   private readonly maxTokens: number;
   private readonly thinking: "enabled" | "disabled";
+  private readonly maxRetries: number;
+  private readonly retryBaseMs: number;
 
   constructor(options: GlmProviderOptions) {
     if (!options.apiKey) throw new Error("GLM_API_KEY is required");
@@ -51,6 +55,8 @@ export class GlmProvider implements ModelProvider {
     this.temperature = options.temperature ?? 0.7;
     this.maxTokens = options.maxTokens ?? 1_000;
     this.thinking = options.thinking ?? "disabled";
+    this.maxRetries = options.maxRetries ?? 2;
+    this.retryBaseMs = options.retryBaseMs ?? 500;
   }
 
   async complete(request: ModelRequest): Promise<ModelResponse> {
@@ -70,32 +76,53 @@ export class GlmProvider implements ModelProvider {
       }
     }));
 
-    try {
-      const response = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: this.model,
-          messages: request.messages.map((message) => ({
-            role: message.role,
-            content: message.content
-          })),
-          tools: tools.length > 0 ? tools : undefined,
-          tool_choice: tools.length > 0 ? "auto" : undefined,
-          thinking: { type: this.thinking },
-          temperature: this.temperature,
-          max_tokens: this.maxTokens,
-          stream: false
-        }),
-        signal: controller.signal
-      });
+    const body = JSON.stringify({
+      model: this.model,
+      messages: request.messages.map((message) => ({
+        role: message.role,
+        content: message.content
+      })),
+      tools: tools.length > 0 ? tools : undefined,
+      tool_choice: tools.length > 0 ? "auto" : undefined,
+      thinking: { type: this.thinking },
+      temperature: this.temperature,
+      max_tokens: this.maxTokens,
+      stream: false
+    });
 
-      if (!response.ok) {
+    let response: Response | undefined;
+
+    try {
+      for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+        response = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${this.apiKey}`,
+            "Content-Type": "application/json"
+          },
+          body,
+          signal: controller.signal
+        });
+
+        if (response.ok) break;
+
+        if (
+          (response.status === 429 || response.status === 503) &&
+          attempt < this.maxRetries
+        ) {
+          const retryAfter = Number(response.headers.get("retry-after"));
+          const waitMs =
+            Number.isFinite(retryAfter) && retryAfter > 0
+              ? retryAfter * 1000
+              : this.retryBaseMs * 2 ** attempt;
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          continue;
+        }
+
         throw new ProviderUnavailableError(`GLM returned HTTP ${response.status}`);
       }
+
+      if (!response?.ok) throw new ProviderUnavailableError("GLM request failed");
 
       const data = (await response.json()) as GlmResponse;
       const message = data.choices?.[0]?.message;
