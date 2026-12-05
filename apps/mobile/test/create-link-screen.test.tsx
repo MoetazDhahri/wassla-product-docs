@@ -93,7 +93,8 @@ describe('CreateLinkScreen', () => {
     fireEvent.click(screen.getByTestId('create-link'));
 
     await waitFor(() => expect(screen.getByText('Link ready')).toBeTruthy());
-    expect(screen.getByTestId('share-url').textContent).toBe(LINK.share_url);
+    expect(screen.getByTestId('link-share-url').textContent).toBe(LINK.share_url);
+    expect(screen.getByTestId('share-qr')).toBeTruthy();
 
     const { request, body } = await sentRequest(fetchMock);
     expect(request.method).toBe('POST');

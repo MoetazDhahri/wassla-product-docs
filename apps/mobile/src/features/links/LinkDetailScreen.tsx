@@ -16,6 +16,7 @@ import {
   type EditValues,
 } from './edit-validate';
 import type { Link } from './fetch-links';
+import { ShareLinkCard } from './ShareLinkCard';
 import { disableLink, fetchLink, updateLink, type LinkFailure } from './link-api';
 import { linkStatusLook } from './status';
 
@@ -317,12 +318,7 @@ function Facts({ link }: { link: Link }) {
       <Fact label={t('linkDetail.shipping')} value={formatEuro(link.shipping_minor, lang)} />
       <Fact label={t('linkDetail.available')} value={String(link.quantity_available)} />
       <Fact label={t('linkDetail.expires')} value={formatDate(link.expires_at, lang)} />
-      <View style={{ gap: space.s1 }}>
-        <Text tone="secondary">{t('linkDetail.share')}</Text>
-        <Text testID="link-share-url" selectable>
-          {link.share_url}
-        </Text>
-      </View>
+      <ShareLinkCard url={link.share_url} title={link.title} />
     </View>
   );
 }
