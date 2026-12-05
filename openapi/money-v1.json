@@ -977,6 +977,18 @@
           }
         }
       }
+    },
+    "/v1/ops/orders/{orderId}/clear-risk": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "post": {
+        "operationId": "clearRiskHold",
+        "tags": ["Ops"],
+        "summary": "P1-031 clear a REVIEW verdict and allow the release",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Order risk verdict ALLOW", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } }
+        }
+      }
     }
   },
   "components": {

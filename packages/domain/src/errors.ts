@@ -163,6 +163,38 @@ export class ReconciliationFreezeError extends DomainError {
   }
 }
 
+/** P1-030: a limit check refused the order or checkout. */
+export class LimitExceededError extends DomainError {
+  readonly reason: string;
+
+  constructor(reason: string, detail: string) {
+    super(`LIMIT_${reason.toUpperCase()}`, detail, 422);
+    this.reason = reason;
+  }
+}
+
+/** P1-031: the risk verdict blocks the payment before capture. */
+export class RiskBlockedError extends DomainError {
+  constructor() {
+    super(
+      'RISK_BLOCKED',
+      'This payment cannot proceed. Please contact support.',
+      422,
+    );
+  }
+}
+
+/** P1-031: a review verdict holds the money until Ops clears it. */
+export class RiskReviewHoldError extends DomainError {
+  constructor() {
+    super(
+      'RISK_REVIEW_HOLD',
+      'This order needs an Ops review before the funds can be released.',
+      409,
+    );
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

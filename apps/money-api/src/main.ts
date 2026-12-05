@@ -7,7 +7,9 @@ import { TimerService, TimerStore } from './orders/timers.js';
 import { seedDemo } from './seed.js';
 import { Clock, type ClockMode } from './platform/clock.js';
 import { IdempotencyStore } from './platform/idempotency.js';
+import { SandboxLimitService } from './platform/limits.js';
 import { SandboxPartnerAdapter } from './platform/partner-adapter.js';
+import { SandboxRiskAssessor } from './platform/risk.js';
 import { StepUpService } from './platform/step-up.js';
 import { WalletService } from './wallet/wallet-service.js';
 
@@ -24,7 +26,18 @@ const reconciliation = new ReconciliationService(db, ledger, clock);
 const adapter = new SandboxPartnerAdapter();
 const timerStore = new TimerStore(db);
 const stepUp = new StepUpService(db, clock);
-const orders = new OrderService(db, ledger, clock, adapter, timerStore, stepUp);
+const limits = new SandboxLimitService(db, clock);
+const risk = new SandboxRiskAssessor(db);
+const orders = new OrderService(
+  db,
+  ledger,
+  clock,
+  adapter,
+  timerStore,
+  stepUp,
+  limits,
+  risk,
+);
 const timers = new TimerService(db, clock, timerStore, orders);
 const wallet = new WalletService(db, ledger, clock, orders);
 const idempotency = new IdempotencyStore(db);

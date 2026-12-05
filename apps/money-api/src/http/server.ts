@@ -610,6 +610,15 @@ async function handle(
     return;
   }
 
+  const clearRisk = path.match(/^\/v1\/ops\/orders\/([^/]+)\/clear-risk$/);
+  if (method === 'POST' && clearRisk?.[1] !== undefined) {
+    const orderId = decodeURIComponent(clearRisk[1]);
+    await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+      context.orders.clearRisk(orderId),
+    );
+    return;
+  }
+
   if (method === 'POST' && path === '/v1/sandbox/fee-sweep') {
     sendJson(response, 200, { data: context.orders.sweepFees() });
     return;

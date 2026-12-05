@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 98 tests across the domain and the service
+npm test          # 103 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -82,6 +82,7 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/sandbox/partner-outcomes` | P1-036 |
 | POST | `/v1/ledger/reconciliation` · GET | P1-044 |
 | POST | `/v1/sandbox/reconciliation/mismatch` | P1-044 |
+| POST | `/v1/ops/orders/:id/clear-risk` | P1-031 |
 | GET | `/v1/sellers/:id/payouts` | P1-028 / P1-039 |
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
 | GET | `/v1/ops/orders` | P1-024 |
@@ -142,6 +143,10 @@ stable machine code from `packages/domain`.
    internal `LA-101` balance; `POST /v1/sandbox/reconciliation/mismatch` injects
    a difference. A real statement file replaces this without changing the run
    or freeze logic. Forced partner outcomes live in memory and reset on restart.
+10. **Limits and risk are sandbox adapters.** `SandboxLimitService` and
+    `SandboxRiskAssessor` implement the `LimitChecker` / `RiskAssessor`
+    interfaces that P2's real `checkLimits` / `assessRisk` will replace. Limits
+    use the catalog numbers; risk reviews orders at €1,000 and blocks L0.
 
 ## Contract
 
@@ -153,10 +158,9 @@ every state-changing order command declares `Idempotency-Key`. See
 
 ## Ticket coverage
 
-`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-029`, `P1-032`–`P1-033`,
-`P1-036`, `P1-037`, `P1-038`–`P1-043`, `P1-044`, `P1-045`, `P1-046`–`P1-048`.
-Not yet built: the P2-owned limit/risk integrations (`P1-030`, `P1-031`) and
-the Could-wave cards (`C-01`, `C-13`).
+`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-048`.
+Every P1 Must and Should ticket is represented. Not yet built: the Could-wave
+cards (`C-01`, `C-13`).
 
 ## Suggested next branches
 

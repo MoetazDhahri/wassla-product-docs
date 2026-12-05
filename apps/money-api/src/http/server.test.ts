@@ -9,6 +9,8 @@ import { TimerService, TimerStore } from '../orders/timers.js';
 import { Clock } from '../platform/clock.js';
 import { IdempotencyStore } from '../platform/idempotency.js';
 import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
+import { SandboxLimitService } from '../platform/limits.js';
+import { SandboxRiskAssessor } from '../platform/risk.js';
 import { StepUpService } from '../platform/step-up.js';
 import { WalletService } from '../wallet/wallet-service.js';
 import { createAppServer } from './server.js';
@@ -43,6 +45,8 @@ async function startApi(
     adapter,
     store,
     options.stepUp === true ? stepUp : undefined,
+    new SandboxLimitService(db, clock),
+    new SandboxRiskAssessor(db),
   );
   const timers = new TimerService(db, clock, store, orders);
   const wallet = new WalletService(db, ledger, clock, orders);
@@ -778,5 +782,106 @@ test('HTTP: reconciliation mismatch freezes payouts until fixed', async () => {
     await api.close();
   }
 });
+
+test('HTTP: review verdict holds the release until Ops clears the risk', async () => {
+  const api = await startApi();
+  try {
+    await api.call(
+      'POST',
+      '/v1/sandbox/sellers/seller-hamdi/level',
+      { level: 'L3' },
+      nextKey('level-risk'),
+    );
+    const created = await api.call(
+      'POST',
+      '/v1/orders',
+      {
+        sellerId: 'seller-hamdi',
+        itemTitle: 'High value order',
+        unitPriceMinor: 119_000,
+        quantity: 1,
+        shippingMinor: 1000,
+      },
+      nextKey('create-risk'),
+    );
+    const orderId = (created.body['data'] as Record<string, unknown>)[
+      'id'
+    ] as string;
+    const paid = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/pay`,
+      {},
+      nextKey('pay-risk'),
+    );
+    const payment = (paid.body['data'] as Record<string, unknown>)[
+      'payment'
+    ] as Record<string, unknown>;
+    await api.call('POST', `/v1/orders/${orderId}/capture`, {
+      chargeRef: payment['chargeRef'],
+      signature: payment['signature'],
+      amountMinor: 120_000,
+      currency: 'EUR',
+    });
+    await api.call(
+      'POST',
+      `/v1/orders/${orderId}/ship`,
+      {
+        carrier: 'Aramex',
+        trackingNumber: 'TN-RISK',
+        parcelPhotoId: 'p1',
+        receiptPhotoId: 'p2',
+      },
+      nextKey('ship-risk'),
+    );
+    await api.call(
+      'POST',
+      `/v1/orders/${orderId}/deliver`,
+      { source: 'CARRIER' },
+      nextKey('deliver-risk'),
+    );
+
+    const held = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/confirm`,
+      {},
+      nextKey('confirm-risk'),
+    );
+    assert.equal(held.status, 409);
+    assert.equal(
+      (held.body['error'] as Record<string, unknown>)['code'],
+      'RISK_REVIEW_HOLD',
+    );
+
+    const queue = await api.call('GET', '/v1/ops/orders');
+    assert.ok(
+      (queue.body['data'] as Array<Record<string, unknown>>).some(
+        (row) => row['id'] === orderId,
+      ),
+    );
+
+    const cleared = await api.call(
+      'POST',
+      `/v1/ops/orders/${orderId}/clear-risk`,
+      {},
+      nextKey('clear-risk'),
+    );
+    assert.equal(cleared.status, 200);
+
+    const released = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/release`,
+      {},
+      nextKey('release-risk'),
+    );
+    assert.equal(released.status, 200);
+    assert.equal(
+      (released.body['data'] as Record<string, unknown>)['state'],
+      'RELEASED',
+    );
+  } finally {
+    await api.close();
+  }
+});
+
 
 

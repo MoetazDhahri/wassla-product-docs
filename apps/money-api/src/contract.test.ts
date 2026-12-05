@@ -75,6 +75,7 @@ const EXPECTED_PATHS = [
   '/v1/sandbox/partner-outcomes',
   '/v1/ledger/coverage',
   '/v1/ops/orders',
+  '/v1/ops/orders/{orderId}/clear-risk',
 ];
 
 test('the contract is OpenAPI 3.1 and covers every implemented route', () => {
@@ -114,6 +115,7 @@ test('every state-changing order command declares Idempotency-Key', () => {
     '/v1/step-up/{challengeId}/verify',
     '/v1/sandbox/sellers/{sellerId}/level',
     '/v1/ledger/reconciliation',
+    '/v1/ops/orders/{orderId}/clear-risk',
     '/v1/sellers/{sellerId}/payouts',
     '/v1/payouts/{payoutId}/settle',
     '/v1/payouts/{payoutId}/fail',

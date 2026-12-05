@@ -6,10 +6,13 @@ import {
   GuardFailedError,
   HeldFundsNotWithdrawableError,
   InsufficientFundsError,
+  LimitExceededError,
   Money,
   NotFoundError,
   PartnerOperationFailedError,
   ReconciliationFreezeError,
+  RiskBlockedError,
+  RiskReviewHoldError,
   ValidationError,
   applyTransition,
   capturePosting,
@@ -34,7 +37,9 @@ import {
 import { withTransaction, type Db } from '../db/database.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import { DAY_MS, DURATION, type Clock } from '../platform/clock.js';
+import type { LimitChecker } from '../platform/limits.js';
 import type { PartnerAdapter } from '../platform/partner-adapter.js';
+import type { RiskAssessor } from '../platform/risk.js';
 import type { StepUpVerifier } from '../platform/step-up.js';
 import { appendRawEvent, appendTransitionEvents, emitOutbox } from './events.js';
 import type { TimerStore } from './timers.js';
@@ -64,6 +69,7 @@ export interface Order {
   readonly manualReview: string;
   readonly partnerChargeRef: string | null;
   readonly chargebackStatus: 'NONE' | 'OPEN' | 'WON' | 'LOST';
+  readonly riskVerdict: 'ALLOW' | 'REVIEW' | 'BLOCK';
   readonly paidAt: string | null;
   readonly shippedAt: string | null;
   readonly deliveredAt: string | null;
@@ -93,6 +99,7 @@ interface OrderRow {
   manual_review: string;
   partner_charge_ref: string | null;
   chargeback_status: 'NONE' | 'OPEN' | 'WON' | 'LOST';
+  risk_verdict: 'ALLOW' | 'REVIEW' | 'BLOCK';
   paid_at: string | null;
   shipped_at: string | null;
   delivered_at: string | null;
@@ -201,6 +208,7 @@ interface OrderChanges {
   readonly partnerChargeRef?: string;
   readonly settlementCurrency?: 'EUR' | 'TND';
   readonly manualReview?: 'NONE' | 'NO_DELIVERY_SIGNAL' | 'MAX_HOLD';
+  readonly riskVerdict?: 'ALLOW' | 'REVIEW' | 'BLOCK';
 }
 
 function mapOrder(row: OrderRow): Order {
@@ -224,6 +232,7 @@ function mapOrder(row: OrderRow): Order {
     manualReview: row.manual_review,
     partnerChargeRef: row.partner_charge_ref,
     chargebackStatus: row.chargeback_status,
+    riskVerdict: row.risk_verdict,
     paidAt: row.paid_at,
     shippedAt: row.shipped_at,
     deliveredAt: row.delivered_at,
@@ -280,6 +289,8 @@ export class OrderService {
     private readonly adapter: PartnerAdapter,
     private readonly timers: TimerStore,
     private readonly stepUp?: StepUpVerifier,
+    private readonly limits?: LimitChecker,
+    private readonly risk?: RiskAssessor,
   ) {}
 
   createOrder(input: CreateOrderInput): Order {
@@ -303,6 +314,10 @@ export class OrderService {
     const total = unit.times(input.quantity).add(shipping);
     if (total.minor < 1000) {
       throw new ValidationError('the minimum order total is €10.00');
+    }
+    const limit = this.limits?.checkLink(input.sellerId, total.minor);
+    if (limit !== undefined && !limit.allowed) {
+      throw new LimitExceededError(limit.reason, limit.message);
     }
 
     return withTransaction(this.db, () => {
@@ -368,6 +383,7 @@ export class OrderService {
       .prepare(
         `SELECT * FROM orders
           WHERE manual_review <> 'NONE'
+             OR risk_verdict = 'REVIEW'
              OR state IN ('DISPUTED','CONFIRMED')
           ORDER BY updated_at`,
       )
@@ -375,8 +391,35 @@ export class OrderService {
     return rows.map(mapOrder);
   }
 
-  listPayouts(sellerId: string): readonly PayoutRecord[] {
-    const rows = this.db
+  clearRisk(orderId: string): Order {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      if (order.riskVerdict !== 'REVIEW') return order;
+      const now = this.clock.now();
+      const result = this.db
+        .prepare(
+          `UPDATE orders
+              SET risk_verdict = 'ALLOW', version = version + 1, updated_at = ?
+            WHERE id = ? AND version = ?`,
+        )
+        .run(now.toISOString(), orderId, order.version);
+      if (result.changes !== 1) {
+        throw new ConcurrencyConflictError(`order ${orderId}`);
+      }
+      appendRawEvent(this.db, {
+        orderId,
+        type: 'risk.cleared',
+        state: order.state,
+        orderVersionAfter: order.version + 1,
+        actorType: 'OPS',
+        occurredAt: now,
+        reasonCode: 'manual_clear',
+      });
+      return this.requireOrder(orderId);
+    });
+  }
+
+  listPayouts(sellerId: string): readonly PayoutRecord[] {    const rows = this.db
       .prepare(
         'SELECT * FROM payouts WHERE seller_id = ? ORDER BY created_at DESC',
       )
@@ -426,6 +469,19 @@ export class OrderService {
     return withTransaction(this.db, () => {
       const order = this.requireOrder(orderId);
       const now = this.clock.now();
+      const checkout = this.limits?.checkCheckout(
+        order.sellerId,
+        order.totalMinor,
+      );
+      if (checkout !== undefined && !checkout.allowed) {
+        throw new LimitExceededError(checkout.reason, checkout.message);
+      }
+      const risk = this.risk?.assess({
+        sellerId: order.sellerId,
+        totalMinor: order.totalMinor,
+        orderId,
+      }) ?? { verdict: 'ALLOW' as const, reasons: [] };
+      if (risk.verdict === 'BLOCK') throw new RiskBlockedError();
       const transition = applyTransition(order.state, 'T-02', {
         actor: 'BUYER',
         linkActive: true,
@@ -441,6 +497,7 @@ export class OrderService {
       this.updateOrder(order, transition, {
         state: transition.to,
         partnerChargeRef: payment.chargeRef,
+        riskVerdict: risk.verdict,
       });
       this.timers.schedule(
         orderId,
@@ -679,6 +736,7 @@ export class OrderService {
   }
 
   private releaseInternal(order: Order): Order {
+    if (order.riskVerdict === 'REVIEW') throw new RiskReviewHoldError();
     const now = this.clock.now();
     const gross = Money.of(order.totalMinor, order.currency);
     const fee = computeFee(gross);
@@ -1585,6 +1643,9 @@ export class OrderService {
     }
     if (changes.manualReview !== undefined) {
       columns.push(['manual_review', changes.manualReview]);
+    }
+    if (changes.riskVerdict !== undefined) {
+      columns.push(['risk_verdict', changes.riskVerdict]);
     }
 
     const assignments = columns.map(([column]) => `${column} = ?`).join(', ');
