@@ -1,0 +1,2616 @@
+# Proposal draft for team review. Not part of wassla-v1.yaml. See openapi/proposals/README.md.
+openapi: 3.1.0
+info:
+  title: 'Wassla API proposal: seller operations'
+  version: 0.1.0-proposal.1
+  summary: Proposed contract additions for review. Not yet part of wassla-v1.yaml.
+  description: >
+    # Wassla API proposal: seller operations
+
+
+    **Status: PROPOSAL for team review. Not merged into `wassla-v1.yaml`.** It covers the seller
+
+    screens in `03-design/04-screen-catalog.md` that had no endpoint in the live contract or in the
+
+    other two proposals: **verification, shipping and delivery, seller side of disputes, inventory,
+
+    collections, passport and scores, consents, notifications, devices, business profile and
+    support**.
+
+
+    It follows the live contract's conventions by reference (integer minor units, `Idempotency-Key`
+
+    on every state-changing call, `Accept-Language`, cursor pagination, the `Problem` shape) and
+
+    reuses `X-Step-Up-Grant` from the wallet proposal for `POST /v1/consents` (`BR-SEC-11`).
+
+
+    Operations marked `x-in-catalog: true` are listed in `05-api-and-events.md` section 2.
+
+    Everything else is new and needs the catalog updated if accepted.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:4013
+    description: Local proposal mock
+tags:
+  - name: verification
+    description: Verification status, documents and review. Owner P2.
+  - name: fulfilment
+    description: Shipping and delivery declaration. Owner P4.
+  - name: disputes
+    description: The seller side of disputes. Owner P4.
+  - name: inventory
+    description: Products and stock. Owner P4.
+  - name: collections
+    description: Reminder batches for customers who owe money. Owner P4.
+  - name: passport
+    description: Activity record and scores. Owner P4.
+  - name: consents
+    description: Sharing the seller's file with partners. Owner P2.
+  - name: notifications
+    description: The notification inbox. Owner P3.
+  - name: security
+    description: Signed-in devices. Owner P2.
+  - name: profile
+    description: Business details. Owner P2.
+  - name: support
+    description: Contacting support. Owner P3.
+security:
+  - sellerAuth: []
+paths:
+  /v1/kyc/status:
+    get:
+      tags:
+        - verification
+      operationId: getKycStatus
+      summary: Verification level, review status and what the next level needs
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KycStatus'
+              example:
+                level: L1
+                next_level: L2
+                review_status: DRAFT
+                submitted_at: null
+                checklist:
+                  - kind: ACTIVITY_PROOF
+                    state: MISSING
+                    reject_reason_key: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/kyc/documents:
+    post:
+      tags:
+        - verification
+      operationId: registerKycDocument
+      summary: Attach an uploaded document to the verification file
+      description:
+        Upload first with `POST /v1/uploads/intents`, then register the upload here. Replaces
+        an earlier document of the same kind.
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterKycDocumentRequest'
+            example:
+              kind: ACTIVITY_PROOF
+              upload_id: 018f1a00-0000-7000-8000-000000000901
+      responses:
+        '201':
+          description: The checklist item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KycChecklistItem'
+              example:
+                kind: ACTIVITY_PROOF
+                state: UPLOADED
+                reject_reason_key: null
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/kyc/submit:
+    post:
+      tags:
+        - verification
+      operationId: submitKycFile
+      summary: Send the verification file for review
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '202':
+          description: The file is under review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KycStatus'
+              example:
+                level: L1
+                next_level: L2
+                review_status: SUBMITTED
+                submitted_at: 2026-12-05T19:40:00Z
+                checklist:
+                  - kind: ACTIVITY_PROOF
+                    state: UPLOADED
+                    reject_reason_key: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/orders/{id}/shipment:
+    post:
+      tags:
+        - fulfilment
+      operationId: addShipment
+      summary: Add carrier, tracking number and photos to a paid order
+      description: Only for a paid order that has not shipped. The buyer is told it is on its way.
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/OrderId
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentRequest'
+            example:
+              carrier: ARAMEX
+              tracking_number: '1234567890'
+              photo_upload_ids:
+                - 018f1a00-0000-7000-8000-000000000901
+      responses:
+        '200':
+          description: The order is shipped.
+          content:
+            application/json:
+              schema:
+                $ref: ../wassla-v1.yaml#/components/schemas/Order
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f1a00-0000-7000-8000-000000000001
+                link_id: 018f1a00-0000-7000-8000-000000000002
+                state: SHIPPED
+                total_minor: 8000
+                currency: EUR
+                created_at: 2026-12-05T19:40:00Z
+                updated_at: 2026-12-05T19:40:00Z
+                version: 3
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: true
+      x-owner: P4
+  /v1/orders/{id}/delivery-declaration:
+    post:
+      tags:
+        - fulfilment
+      operationId: declareDelivery
+      summary: Declare that the order was delivered
+      description: Starts the buyer's 5-day window to confirm or report a problem (`BR-ORD-09`).
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/OrderId
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderDeliveryDeclarationRequest'
+            example:
+              note: Delivered by the carrier on 4 Dec.
+              proof_upload_ids:
+                - 018f1a00-0000-7000-8000-000000000901
+      responses:
+        '200':
+          description: The order is delivered, waiting for the buyer.
+          content:
+            application/json:
+              schema:
+                $ref: ../wassla-v1.yaml#/components/schemas/Order
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f1a00-0000-7000-8000-000000000001
+                link_id: 018f1a00-0000-7000-8000-000000000002
+                state: DELIVERED_PENDING
+                total_minor: 8000
+                currency: EUR
+                created_at: 2026-12-05T19:40:00Z
+                updated_at: 2026-12-05T19:40:00Z
+                version: 3
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: true
+      x-owner: P4
+  /v1/disputes:
+    get:
+      tags:
+        - disputes
+      operationId: listSellerDisputes
+      summary: The seller's disputes, newest first
+      parameters:
+        - $ref: '#/components/parameters/DisputeStateFilter'
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Disputes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerDisputeList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000601
+                    order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    order_public_ref: WSL-7F2K9Q
+                    state: OPEN
+                    reason: NOT_RECEIVED
+                    amount_minor: 8000
+                    currency: EUR
+                    buyer_text: The parcel never arrived.
+                    opened_at: 2026-12-05T19:40:00Z
+                    response_due_at: 2026-12-08T19:40:00Z
+                    decision_deadline: 2026-12-12T19:40:00Z
+                    evidence:
+                      - id: 018f1a00-0000-7000-8000-000000000611
+                        kind: TEXT
+                        url: null
+                        text: The parcel never arrived.
+                        from: BUYER
+                    timeline:
+                      - type: dispute.opened
+                        actor: buyer
+                        at: 2026-12-05T19:40:00Z
+                    seller_choice: null
+                    can_respond: true
+                    can_appeal: false
+                next_cursor: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: true
+      x-owner: P4
+  /v1/disputes/{id}:
+    get:
+      tags:
+        - disputes
+      operationId: getSellerDispute
+      summary: One dispute with the buyer's account, evidence and timeline
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The dispute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerDispute'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                order_public_ref: WSL-7F2K9Q
+                state: OPEN
+                reason: NOT_RECEIVED
+                amount_minor: 8000
+                currency: EUR
+                buyer_text: The parcel never arrived.
+                opened_at: 2026-12-05T19:40:00Z
+                response_due_at: 2026-12-08T19:40:00Z
+                decision_deadline: 2026-12-12T19:40:00Z
+                evidence:
+                  - id: 018f1a00-0000-7000-8000-000000000611
+                    kind: TEXT
+                    url: null
+                    text: The parcel never arrived.
+                    from: BUYER
+                timeline:
+                  - type: dispute.opened
+                    actor: buyer
+                    at: 2026-12-05T19:40:00Z
+                seller_choice: null
+                can_respond: true
+                can_appeal: false
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: true
+      x-owner: P4
+  /v1/disputes/{id}/response:
+    post:
+      tags:
+        - disputes
+      operationId: respondToDispute
+      summary: Agree to refund or disagree, with a reply and evidence
+      description:
+        Within 72 hours of the report. Agreeing refunds the buyer. Disagreeing sends it to a
+        decision.
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/DisputeId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputeResponseRequest'
+            example:
+              choice: DISAGREE
+              text: It was delivered, see the photo.
+              upload_ids:
+                - 018f1a00-0000-7000-8000-000000000901
+      responses:
+        '200':
+          description: The reply was recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerDispute'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                order_public_ref: WSL-7F2K9Q
+                state: SELLER_RESPONDED
+                reason: NOT_RECEIVED
+                amount_minor: 8000
+                currency: EUR
+                buyer_text: The parcel never arrived.
+                opened_at: 2026-12-05T19:40:00Z
+                response_due_at: 2026-12-08T19:40:00Z
+                decision_deadline: 2026-12-12T19:40:00Z
+                evidence:
+                  - id: 018f1a00-0000-7000-8000-000000000611
+                    kind: TEXT
+                    url: null
+                    text: The parcel never arrived.
+                    from: BUYER
+                timeline:
+                  - type: dispute.opened
+                    actor: buyer
+                    at: 2026-12-05T19:40:00Z
+                seller_choice: DISAGREE
+                can_respond: false
+                can_appeal: false
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: true
+      x-owner: P4
+  /v1/disputes/{id}/appeal:
+    post:
+      tags:
+        - disputes
+      operationId: appealDispute
+      summary: Appeal a decision
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/DisputeId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputeAppealRequest'
+            example:
+              text: 'New evidence: the carrier signed for it.'
+              upload_ids:
+                - 018f1a00-0000-7000-8000-000000000901
+      responses:
+        '200':
+          description: The appeal was recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerDispute'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                order_public_ref: WSL-7F2K9Q
+                state: APPEALED
+                reason: NOT_RECEIVED
+                amount_minor: 8000
+                currency: EUR
+                buyer_text: The parcel never arrived.
+                opened_at: 2026-12-05T19:40:00Z
+                response_due_at: 2026-12-08T19:40:00Z
+                decision_deadline: 2026-12-12T19:40:00Z
+                evidence:
+                  - id: 018f1a00-0000-7000-8000-000000000611
+                    kind: TEXT
+                    url: null
+                    text: The parcel never arrived.
+                    from: BUYER
+                timeline:
+                  - type: dispute.opened
+                    actor: buyer
+                    at: 2026-12-05T19:40:00Z
+                seller_choice: null
+                can_respond: true
+                can_appeal: false
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: true
+      x-owner: P4
+  /v1/products:
+    get:
+      tags:
+        - inventory
+      operationId: listProducts
+      summary: Products and stock
+      parameters:
+        - $ref: '#/components/parameters/LowStockOnly'
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Products.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000701
+                    name: Chemise coton
+                    unit: piece
+                    stock: 4
+                    low_stock_threshold: 5
+                    low_stock: true
+                    price_minor: 7000
+                    currency: EUR
+                    updated_at: 2026-12-05T19:40:00Z
+                next_cursor: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+    post:
+      tags:
+        - inventory
+      operationId: createProduct
+      summary: Add a product
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+            example:
+              name: Chemise coton
+              unit: piece
+              stock: 4
+              price_minor: 7000
+              currency: EUR
+              low_stock_threshold: 5
+      responses:
+        '201':
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000701
+                name: Chemise coton
+                unit: piece
+                stock: 4
+                low_stock_threshold: 5
+                low_stock: true
+                price_minor: 7000
+                currency: EUR
+                updated_at: 2026-12-05T19:40:00Z
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '422':
+          $ref: ../wassla-v1.yaml#/components/responses/UnprocessableEntity
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/products/{id}:
+    get:
+      tags:
+        - inventory
+      operationId: getProduct
+      summary: One product with its stock movements
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000701
+                name: Chemise coton
+                unit: piece
+                stock: 4
+                low_stock_threshold: 5
+                low_stock: true
+                price_minor: 7000
+                currency: EUR
+                updated_at: 2026-12-05T19:40:00Z
+                linked_link_ids:
+                  - 018f1a00-0000-7000-8000-000000000002
+                movements:
+                  - id: 018f1a00-0000-7000-8000-000000000731
+                    delta: -1
+                    reason: SALE
+                    at: 2026-12-05T19:40:00Z
+                    order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+    patch:
+      tags:
+        - inventory
+      operationId: updateProduct
+      summary: Change a product's name, unit, price or low-stock threshold
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+            example:
+              low_stock_threshold: 3
+      responses:
+        '200':
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000701
+                name: Chemise coton
+                unit: piece
+                stock: 4
+                low_stock_threshold: 3
+                low_stock: false
+                price_minor: 7000
+                currency: EUR
+                updated_at: 2026-12-05T19:40:00Z
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../wassla-v1.yaml#/components/responses/UnprocessableEntity
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/products/{id}/stock-adjustments:
+    post:
+      tags:
+        - inventory
+      operationId: adjustStock
+      summary: Add or remove stock with a reason
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentRequest'
+            example:
+              delta: 10
+              reason: RESTOCK
+      responses:
+        '201':
+          description: The product after the adjustment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000701
+                name: Chemise coton
+                unit: piece
+                stock: 14
+                low_stock_threshold: 5
+                low_stock: false
+                price_minor: 7000
+                currency: EUR
+                updated_at: 2026-12-05T19:40:00Z
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/collections/batches:
+    get:
+      tags:
+        - collections
+      operationId: listCollectionBatches
+      summary: Reminder batches proposed for the seller to approve
+      parameters:
+        - $ref: '#/components/parameters/BatchStateFilter'
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Batches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionBatchList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000801
+                    state: PENDING_APPROVAL
+                    created_at: 2026-12-05T19:40:00Z
+                    expires_at: 2026-12-06T19:40:00Z
+                    items:
+                      - counterparty_id: 018f1a00-0000-7000-8000-000000000821
+                        name: Salma B.
+                        amount_due_minor: 4500
+                        currency: EUR
+                        days_overdue: 12
+                        channel: WHATSAPP
+                next_cursor: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/collections/batches/{id}/approve:
+    post:
+      tags:
+        - collections
+      operationId: approveCollectionBatch
+      summary: Approve a batch of reminders, leaving some customers out
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveCollectionBatchRequest'
+            example:
+              excluded_counterparty_ids: []
+      responses:
+        '200':
+          description: The batch is approved and will be sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionBatch'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000801
+                state: APPROVED
+                created_at: 2026-12-05T19:40:00Z
+                expires_at: 2026-12-06T19:40:00Z
+                items:
+                  - counterparty_id: 018f1a00-0000-7000-8000-000000000821
+                    name: Salma B.
+                    amount_due_minor: 4500
+                    currency: EUR
+                    days_overdue: 12
+                    channel: WHATSAPP
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/passport:
+    get:
+      tags:
+        - passport
+      operationId: getPassport
+      summary: How ready the activity record is
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Readiness.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PassportStatus'
+              example:
+                ready: false
+                weeks_active: 5
+                weeks_required: 8
+                transactions: 21
+                transactions_required: 30
+                readiness_pct: 66
+                last_export_at: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/passport/exports:
+    post:
+      tags:
+        - passport
+      operationId: createPassportExport
+      summary: Generate the activity record as a PDF
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '201':
+          description: The PDF.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PassportExport'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000861
+                url: https://files.wassla.example/passport/861.pdf?sig=abc
+                generated_at: 2026-12-05T19:40:00Z
+                expires_at: 2026-12-05T20:40:00Z
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/scores:
+    get:
+      tags:
+        - passport
+      operationId: getScores
+      summary: Business Health and Financing Readiness, with the indicators behind each
+      description: Scores are never a credit decision (`ADR-016`).
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Scores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scores'
+              example:
+                business_health:
+                  value: 72
+                  level: MEDIUM
+                  indicators:
+                    - code: orders_completed
+                      weight_pct: 40
+                      value: 72
+                      tip_key: scores.tip.orders_completed
+                financing_readiness:
+                  value: 48
+                  level: LOW
+                  indicators:
+                    - code: orders_completed
+                      weight_pct: 40
+                      value: 48
+                      tip_key: scores.tip.orders_completed
+                updated_at: 2026-12-05T19:40:00Z
+                disclaimer_key: scores.disclaimer
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P4
+  /v1/consents/partners:
+    get:
+      tags:
+        - consents
+      operationId: listPartners
+      summary: Partners the seller can share a file with
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Partners.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000841
+                    name: Partner bank (example)
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/consents:
+    get:
+      tags:
+        - consents
+      operationId: listConsents
+      summary: Who has the seller's data, active and past
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Consents.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000851
+                    partner_id: 018f1a00-0000-7000-8000-000000000841
+                    partner_name: Partner bank (example)
+                    fields:
+                      - PASSPORT
+                      - SCORES
+                    state: ACTIVE
+                    granted_at: 2026-12-05T19:40:00Z
+                    expires_at: 2027-03-05T19:40:00Z
+                    revoked_at: null
+                next_cursor: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+    post:
+      tags:
+        - consents
+      operationId: createConsent
+      summary: Share chosen fields with a partner
+      description: Needs step-up (`BR-SEC-11`). The seller sees the exact fields and the end date first.
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/StepUpGrant'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConsentRequest'
+            example:
+              partner_id: 018f1a00-0000-7000-8000-000000000841
+              fields:
+                - PASSPORT
+                - SCORES
+              duration_days: '90'
+      responses:
+        '201':
+          description: The consent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000851
+                partner_id: 018f1a00-0000-7000-8000-000000000841
+                partner_name: Partner bank (example)
+                fields:
+                  - PASSPORT
+                  - SCORES
+                state: ACTIVE
+                granted_at: 2026-12-05T19:40:00Z
+                expires_at: 2027-03-05T19:40:00Z
+                revoked_at: null
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: '#/components/responses/StepUpRequired'
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../wassla-v1.yaml#/components/responses/UnprocessableEntity
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/consents/{id}:
+    delete:
+      tags:
+        - consents
+      operationId: revokeConsent
+      summary: Stop sharing with a partner
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/ConsentId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The consent is revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000851
+                partner_id: 018f1a00-0000-7000-8000-000000000841
+                partner_name: Partner bank (example)
+                fields:
+                  - PASSPORT
+                  - SCORES
+                state: REVOKED
+                granted_at: 2026-12-05T19:40:00Z
+                expires_at: 2027-03-05T19:40:00Z
+                revoked_at: 2026-12-05T19:40:00Z
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/notifications:
+    get:
+      tags:
+        - notifications
+      operationId: listNotifications
+      summary: Notification inbox, newest first
+      parameters:
+        - $ref: '#/components/parameters/UnreadOnly'
+        - $ref: ../wassla-v1.yaml#/components/parameters/Limit
+        - $ref: ../wassla-v1.yaml#/components/parameters/Cursor
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Notifications and the unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000871
+                    kind: ORDER_PAID
+                    title_key: notify.order_paid.title
+                    body_key: notify.order_paid.body
+                    params:
+                      ref: WSL-7F2K9Q
+                      amount: 80.00 EUR
+                    target:
+                      screen: SC-16
+                      id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    read: false
+                    created_at: 2026-12-05T19:40:00Z
+                next_cursor: null
+                unread_count: 1
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P3
+  /v1/notifications/{id}/read:
+    post:
+      tags:
+        - notifications
+      operationId: markNotificationRead
+      summary: Mark one notification as read
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/NotificationId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The notification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000871
+                kind: ORDER_PAID
+                title_key: notify.order_paid.title
+                body_key: notify.order_paid.body
+                params:
+                  ref: WSL-7F2K9Q
+                  amount: 80.00 EUR
+                target:
+                  screen: SC-16
+                  id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                read: true
+                created_at: 2026-12-05T19:40:00Z
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P3
+  /v1/notifications/read-all:
+    post:
+      tags:
+        - notifications
+      operationId: markAllNotificationsRead
+      summary: Mark every notification as read
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: How many were marked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadAllResult'
+              example:
+                marked: 3
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P3
+  /v1/sessions:
+    get:
+      tags:
+        - security
+      operationId: listDeviceSessions
+      summary: Devices signed in to the seller account
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: Sessions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSessionList'
+              example:
+                items:
+                  - id: 018f1a00-0000-7000-8000-000000000881
+                    device_label: Pixel 8
+                    platform: android
+                    last_active_at: 2026-12-05T19:40:00Z
+                    created_at: 2026-12-05T19:40:00Z
+                    current: true
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/sessions/{id}:
+    delete:
+      tags:
+        - security
+      operationId: revokeDeviceSession
+      summary: Sign a device out
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The remaining sessions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSessionList'
+              example:
+                items: []
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '404':
+          $ref: ../wassla-v1.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/me/business:
+    get:
+      tags:
+        - profile
+      operationId: getBusinessProfile
+      summary: Business details shown to buyers
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessProfile'
+              example:
+                display_name: Hamdi
+                activity: Clothing
+                wilaya: Tunis
+                business_name: null
+                photo_url: null
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+    patch:
+      tags:
+        - profile
+      operationId: updateBusinessProfile
+      summary: Change business details
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBusinessProfileRequest'
+            example:
+              business_name: Atelier Hamdi
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessProfile'
+              example:
+                display_name: Hamdi
+                activity: Clothing
+                wilaya: Tunis
+                business_name: Atelier Hamdi
+                photo_url: null
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '422':
+          $ref: ../wassla-v1.yaml#/components/responses/UnprocessableEntity
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P2
+  /v1/support/requests:
+    post:
+      tags:
+        - support
+      operationId: createSupportRequest
+      summary: Ask the support team
+      parameters:
+        - $ref: ../wassla-v1.yaml#/components/parameters/IdempotencyKey
+        - $ref: ../wassla-v1.yaml#/components/parameters/AcceptLanguage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupportRequest'
+            example:
+              topic: PAYMENT
+              message: A buyer says they paid but the order is still waiting.
+              contact: null
+      responses:
+        '201':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportRequest'
+              example:
+                id: 018f1a00-0000-7000-8000-000000000891
+                reference: SUP-3F9K2
+                created_at: 2026-12-05T19:40:00Z
+        '400':
+          $ref: ../wassla-v1.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
+        '422':
+          $ref: ../wassla-v1.yaml#/components/responses/UnprocessableEntity
+        '429':
+          $ref: ../wassla-v1.yaml#/components/responses/TooManyRequests
+        '500':
+          $ref: ../wassla-v1.yaml#/components/responses/InternalError
+      x-in-catalog: false
+      x-owner: P3
+components:
+  securitySchemes:
+    sellerAuth:
+      $ref: ../wassla-v1.yaml#/components/securitySchemes/sellerAuth
+  parameters:
+    StepUpGrant:
+      $ref: ./wallet-cards-books-chat-bills-assistant.yaml#/components/parameters/StepUpGrant
+    DisputeId:
+      name: id
+      in: path
+      required: true
+      description: Dispute identifier.
+      schema:
+        type: string
+        format: uuid
+    ProductId:
+      name: id
+      in: path
+      required: true
+      description: Product identifier.
+      schema:
+        type: string
+        format: uuid
+    BatchId:
+      name: id
+      in: path
+      required: true
+      description: Collections batch identifier.
+      schema:
+        type: string
+        format: uuid
+    ConsentId:
+      name: id
+      in: path
+      required: true
+      description: Consent identifier.
+      schema:
+        type: string
+        format: uuid
+    NotificationId:
+      name: id
+      in: path
+      required: true
+      description: Notification identifier.
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      name: id
+      in: path
+      required: true
+      description: Device session identifier.
+      schema:
+        type: string
+        format: uuid
+    UnreadOnly:
+      name: unread
+      in: query
+      required: false
+      description: Only unread notifications.
+      schema:
+        type: boolean
+    BatchStateFilter:
+      name: state
+      in: query
+      required: false
+      description: Only batches in this state.
+      schema:
+        $ref: '#/components/schemas/CollectionBatchState'
+    DisputeStateFilter:
+      name: state
+      in: query
+      required: false
+      description: Only disputes in this state.
+      schema:
+        $ref: ../wassla-v1.yaml#/components/schemas/DisputeState
+    LowStockOnly:
+      name: low_stock
+      in: query
+      required: false
+      description: Only products at or below their low-stock threshold.
+      schema:
+        type: boolean
+  responses:
+    StepUpRequired:
+      description:
+        Missing or expired credentials, or a step-up grant is missing, expired or for another
+        purpose.
+      content:
+        application/json:
+          schema:
+            $ref: ../wassla-v1.yaml#/components/schemas/Problem
+          examples:
+            step_up_required:
+              value:
+                type: https://errors.wassla.example/step-up-required
+                code: step_up_required
+                status: 401
+                message_key: error.step_up_required
+                detail: Confirm with biometric or a code to continue.
+                trace_id: 018f1a00-0000-7000-8000-00000000f402
+    StateConflict:
+      description: The record is in a state that does not allow this.
+      content:
+        application/json:
+          schema:
+            $ref: ../wassla-v1.yaml#/components/schemas/Problem
+          examples:
+            order_not_shippable:
+              value:
+                type: https://errors.wassla.example/order-not-shippable
+                code: order_not_shippable
+                status: 409
+                message_key: error.order_not_shippable
+                detail: The order is not paid yet or was already shipped.
+                trace_id: 018f1a00-0000-7000-8000-00000000d410
+            dispute_closed:
+              value:
+                type: https://errors.wassla.example/dispute-closed
+                code: dispute_closed
+                status: 409
+                message_key: error.dispute_closed
+                detail: The dispute is closed.
+                trace_id: 018f1a00-0000-7000-8000-00000000d411
+            dispute_response_expired:
+              value:
+                type: https://errors.wassla.example/dispute-response-expired
+                code: dispute_response_expired
+                status: 409
+                message_key: error.dispute_response_expired
+                detail: The 72-hour reply window has passed.
+                trace_id: 018f1a00-0000-7000-8000-00000000d412
+            kyc_already_submitted:
+              value:
+                type: https://errors.wassla.example/kyc-already-submitted
+                code: kyc_already_submitted
+                status: 409
+                message_key: error.kyc_already_submitted
+                detail: The file is already under review.
+                trace_id: 018f1a00-0000-7000-8000-00000000d413
+            consent_not_active:
+              value:
+                type: https://errors.wassla.example/consent-not-active
+                code: consent_not_active
+                status: 409
+                message_key: error.consent_not_active
+                detail: The consent is no longer active.
+                trace_id: 018f1a00-0000-7000-8000-00000000d414
+            collection_batch_expired:
+              value:
+                type: https://errors.wassla.example/collection-batch-expired
+                code: collection_batch_expired
+                status: 409
+                message_key: error.collection_batch_expired
+                detail: The batch expired; a new one will be proposed.
+                trace_id: 018f1a00-0000-7000-8000-00000000d415
+            version_conflict:
+              value:
+                type: https://errors.wassla.example/version-conflict
+                code: version_conflict
+                status: 409
+                message_key: error.version_conflict
+                detail: Reload and try again.
+                trace_id: 018f1a00-0000-7000-8000-00000000d416
+    RuleRefused:
+      description: A business rule refused the request.
+      content:
+        application/json:
+          schema:
+            $ref: ../wassla-v1.yaml#/components/schemas/Problem
+          examples:
+            kyc_document_invalid:
+              value:
+                type: https://errors.wassla.example/kyc-document-invalid
+                code: kyc_document_invalid
+                status: 422
+                message_key: error.kyc_document_invalid
+                detail: The document type does not match the upload.
+                errors:
+                  - field: upload_id
+                    code: invalid
+                    message_key: error.kyc_document_invalid
+                trace_id: 018f1a00-0000-7000-8000-00000000d423
+            stock_would_go_negative:
+              value:
+                type: https://errors.wassla.example/stock-would-go-negative
+                code: stock_would_go_negative
+                status: 422
+                message_key: error.stock_would_go_negative
+                detail: The adjustment would make stock negative.
+                trace_id: 018f1a00-0000-7000-8000-00000000d424
+            passport_not_ready:
+              value:
+                type: https://errors.wassla.example/passport-not-ready
+                code: passport_not_ready
+                status: 422
+                message_key: error.passport_not_ready
+                detail: The activity record needs 8 weeks and 30 transactions.
+                trace_id: 018f1a00-0000-7000-8000-00000000d425
+            tracking_invalid:
+              value:
+                type: https://errors.wassla.example/tracking-invalid
+                code: tracking_invalid
+                status: 422
+                message_key: error.tracking_invalid
+                detail: The tracking number is not valid for this carrier.
+                errors:
+                  - field: tracking_number
+                    code: invalid
+                    message_key: error.tracking_invalid
+                trace_id: 018f1a00-0000-7000-8000-00000000d426
+  schemas:
+    KycRequirementState:
+      type: string
+      enum:
+        - MISSING
+        - UPLOADED
+        - ACCEPTED
+        - REJECTED
+    KycReviewStatus:
+      type: string
+      enum:
+        - NOT_STARTED
+        - DRAFT
+        - SUBMITTED
+        - UNDER_REVIEW
+        - APPROVED
+        - REJECTED
+    KycChecklistItem:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - state
+        - reject_reason_key
+      properties:
+        kind:
+          $ref: ../wassla-v1.yaml#/components/schemas/KycDocumentKind
+        state:
+          $ref: '#/components/schemas/KycRequirementState'
+        reject_reason_key:
+          type:
+            - string
+            - 'null'
+          description: Message key for why it was refused, in neutral words.
+    KycStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - level
+        - next_level
+        - review_status
+        - checklist
+        - submitted_at
+      properties:
+        level:
+          $ref: ../wassla-v1.yaml#/components/schemas/KycLevel
+        next_level:
+          oneOf:
+            - $ref: ../wassla-v1.yaml#/components/schemas/KycLevel
+            - type: 'null'
+        review_status:
+          $ref: '#/components/schemas/KycReviewStatus'
+        checklist:
+          type: array
+          items:
+            $ref: '#/components/schemas/KycChecklistItem'
+          description: What the next level needs. Empty at the highest level.
+        submitted_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    RegisterKycDocumentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - upload_id
+      properties:
+        kind:
+          $ref: ../wassla-v1.yaml#/components/schemas/KycDocumentKind
+        upload_id:
+          type: string
+          format: uuid
+    Carrier:
+      type: string
+      enum:
+        - LA_POSTE
+        - ARAMEX
+        - DHL
+        - OTHER
+    ShipmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - carrier
+        - tracking_number
+      properties:
+        carrier:
+          $ref: '#/components/schemas/Carrier'
+        tracking_number:
+          type: string
+          minLength: 4
+          maxLength: 60
+        photo_upload_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 2
+          description: Upload identifiers from `POST /v1/uploads/intents`.
+    OrderDeliveryDeclarationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+        proof_upload_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 2
+          description: Upload identifiers from `POST /v1/uploads/intents`.
+    DisputeResponseChoice:
+      type: string
+      enum:
+        - AGREE_REFUND
+        - DISAGREE
+    DisputeEvidence:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - url
+        - text
+        - from
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - PHOTO
+            - TEXT
+        url:
+          type:
+            - string
+            - 'null'
+          format: uri
+        text:
+          type:
+            - string
+            - 'null'
+        from:
+          type: string
+          enum:
+            - BUYER
+            - SELLER
+    DisputeTimelineEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - actor
+        - at
+      properties:
+        type:
+          type: string
+        actor:
+          type: string
+          enum:
+            - buyer
+            - seller
+            - staff
+            - system
+        at:
+          type: string
+          format: date-time
+    SellerDispute:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - order_id
+        - order_public_ref
+        - state
+        - reason
+        - amount_minor
+        - currency
+        - buyer_text
+        - opened_at
+        - response_due_at
+        - decision_deadline
+        - evidence
+        - timeline
+        - seller_choice
+        - can_respond
+        - can_appeal
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        order_public_ref:
+          type: string
+        state:
+          $ref: ../wassla-v1.yaml#/components/schemas/DisputeState
+        reason:
+          $ref: ../wassla-v1.yaml#/components/schemas/DisputeReason
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: The order total in dispute.
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        buyer_text:
+          type: string
+        opened_at:
+          type: string
+          format: date-time
+        response_due_at:
+          type: string
+          format: date-time
+        decision_deadline:
+          type: string
+          format: date-time
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisputeEvidence'
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisputeTimelineEntry'
+        seller_choice:
+          oneOf:
+            - $ref: '#/components/schemas/DisputeResponseChoice'
+            - type: 'null'
+        can_respond:
+          type: boolean
+        can_appeal:
+          type: boolean
+    SellerDisputeList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerDispute'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    DisputeResponseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - choice
+      properties:
+        choice:
+          $ref: '#/components/schemas/DisputeResponseChoice'
+        text:
+          type: string
+          maxLength: 2000
+        upload_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 5
+          description: Upload identifiers from `POST /v1/uploads/intents`.
+    DisputeAppealRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        upload_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 5
+          description: Upload identifiers from `POST /v1/uploads/intents`.
+    StockReason:
+      type: string
+      enum:
+        - RESTOCK
+        - CORRECTION
+        - DAMAGED
+        - SALE
+    StockMovement:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - delta
+        - reason
+        - at
+        - order_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        delta:
+          type: integer
+        reason:
+          $ref: '#/components/schemas/StockReason'
+        at:
+          type: string
+          format: date-time
+        order_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - unit
+        - stock
+        - low_stock_threshold
+        - low_stock
+        - price_minor
+        - currency
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        unit:
+          type: string
+          description: For example "piece" or "kg".
+        stock:
+          type: integer
+          minimum: 0
+        low_stock_threshold:
+          type: integer
+          minimum: 0
+        low_stock:
+          type: boolean
+        price_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        updated_at:
+          type: string
+          format: date-time
+    ProductList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    ProductDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - unit
+        - stock
+        - low_stock_threshold
+        - low_stock
+        - price_minor
+        - currency
+        - updated_at
+        - linked_link_ids
+        - movements
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        unit:
+          type: string
+        stock:
+          type: integer
+          minimum: 0
+        low_stock_threshold:
+          type: integer
+          minimum: 0
+        low_stock:
+          type: boolean
+        price_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        updated_at:
+          type: string
+          format: date-time
+        linked_link_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+    CreateProductRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - unit
+        - stock
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 20
+        stock:
+          type: integer
+          minimum: 0
+        price_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        low_stock_threshold:
+          type: integer
+          minimum: 0
+    UpdateProductRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 20
+        price_minor:
+          type: integer
+          minimum: 0
+        low_stock_threshold:
+          type: integer
+          minimum: 0
+    StockAdjustmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - delta
+        - reason
+      properties:
+        delta:
+          type: integer
+          description: Not zero. Negative removes stock.
+        reason:
+          type: string
+          enum:
+            - RESTOCK
+            - CORRECTION
+            - DAMAGED
+    CollectionBatchState:
+      type: string
+      enum:
+        - PENDING_APPROVAL
+        - APPROVED
+        - SENT
+        - EXPIRED
+    CollectionItem:
+      type: object
+      additionalProperties: false
+      required:
+        - counterparty_id
+        - name
+        - amount_due_minor
+        - currency
+        - days_overdue
+        - channel
+      properties:
+        counterparty_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        amount_due_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: ../wassla-v1.yaml#/components/schemas/Currency
+        days_overdue:
+          type: integer
+          minimum: 0
+        channel:
+          type: string
+          enum:
+            - SMS
+            - WHATSAPP
+    CollectionBatch:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - state
+        - items
+        - created_at
+        - expires_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/CollectionBatchState'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItem'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+    CollectionBatchList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionBatch'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    ApproveCollectionBatchRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        excluded_counterparty_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Customers the seller chose to leave out.
+    PassportStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - ready
+        - weeks_active
+        - weeks_required
+        - transactions
+        - transactions_required
+        - readiness_pct
+        - last_export_at
+      properties:
+        ready:
+          type: boolean
+        weeks_active:
+          type: integer
+          minimum: 0
+        weeks_required:
+          type: integer
+          minimum: 1
+        transactions:
+          type: integer
+          minimum: 0
+        transactions_required:
+          type: integer
+          minimum: 1
+        readiness_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+        last_export_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    PassportExport:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - url
+        - generated_at
+        - expires_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+          description: Signed link to the PDF.
+        generated_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+    ScoreLevel:
+      type: string
+      enum:
+        - LOW
+        - MEDIUM
+        - HIGH
+    ScoreIndicator:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - weight_pct
+        - value
+        - tip_key
+      properties:
+        code:
+          type: string
+        weight_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+        value:
+          type: integer
+          minimum: 0
+          maximum: 100
+        tip_key:
+          type: string
+          description: Message key for what to do to improve it.
+    Score:
+      type: object
+      additionalProperties: false
+      required:
+        - value
+        - level
+        - indicators
+      properties:
+        value:
+          type: integer
+          minimum: 0
+          maximum: 100
+        level:
+          $ref: '#/components/schemas/ScoreLevel'
+        indicators:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScoreIndicator'
+    Scores:
+      type: object
+      additionalProperties: false
+      required:
+        - business_health
+        - financing_readiness
+        - updated_at
+        - disclaimer_key
+      properties:
+        business_health:
+          $ref: '#/components/schemas/Score'
+        financing_readiness:
+          $ref: '#/components/schemas/Score'
+        updated_at:
+          type: string
+          format: date-time
+        disclaimer_key:
+          type: string
+          description: The scores are not a credit decision (ADR-016).
+    ConsentField:
+      type: string
+      enum:
+        - PASSPORT
+        - TRANSACTION_SUMMARY
+        - SCORES
+    ConsentState:
+      type: string
+      enum:
+        - ACTIVE
+        - REVOKED
+        - EXPIRED
+    Partner:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PartnerList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Partner'
+    Consent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - partner_id
+        - partner_name
+        - fields
+        - state
+        - granted_at
+        - expires_at
+        - revoked_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        partner_id:
+          type: string
+          format: uuid
+        partner_name:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentField'
+        state:
+          $ref: '#/components/schemas/ConsentState'
+        granted_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    ConsentList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Consent'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    CreateConsentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - partner_id
+        - fields
+        - duration_days
+      properties:
+        partner_id:
+          type: string
+          format: uuid
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentField'
+          minItems: 1
+        duration_days:
+          type: string
+          enum:
+            - '30'
+            - '90'
+            - '180'
+    NotificationKind:
+      type: string
+      enum:
+        - ORDER_PAID
+        - SHIP_BY
+        - DELIVERY_CONFIRMED
+        - PAYOUT_SENT
+        - DISPUTE_OPENED
+        - CARD_APPROVAL
+        - KYC_RESULT
+        - SYSTEM
+    NotificationTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - screen
+        - id
+      properties:
+        screen:
+          type: string
+          description: A catalog screen id such as `SC-16`.
+        id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+    Notification:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - title_key
+        - body_key
+        - params
+        - target
+        - read
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/NotificationKind'
+        title_key:
+          type: string
+        body_key:
+          type: string
+        params:
+          type: object
+          additionalProperties:
+            type: string
+        target:
+          $ref: '#/components/schemas/NotificationTarget'
+        read:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - unread_count
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        unread_count:
+          type: integer
+          minimum: 0
+    ReadAllResult:
+      type: object
+      additionalProperties: false
+      required:
+        - marked
+      properties:
+        marked:
+          type: integer
+          minimum: 0
+    DeviceSession:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - device_label
+        - platform
+        - last_active_at
+        - created_at
+        - current
+      properties:
+        id:
+          type: string
+          format: uuid
+        device_label:
+          type: string
+        platform:
+          type: string
+          enum:
+            - ios
+            - android
+            - web
+        last_active_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    DeviceSessionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceSession'
+    BusinessProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - display_name
+        - activity
+        - wilaya
+        - business_name
+        - photo_url
+      properties:
+        display_name:
+          type: string
+        activity:
+          type: string
+        wilaya:
+          type: string
+        business_name:
+          type:
+            - string
+            - 'null'
+        photo_url:
+          type:
+            - string
+            - 'null'
+          format: uri
+    UpdateBusinessProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        activity:
+          type: string
+          maxLength: 80
+        wilaya:
+          type: string
+          maxLength: 40
+        business_name:
+          type:
+            - string
+            - 'null'
+          maxLength: 120
+        photo_upload_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+    SupportTopic:
+      type: string
+      enum:
+        - PAYMENT
+        - ORDER
+        - ACCOUNT
+        - VERIFICATION
+        - OTHER
+    CreateSupportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - topic
+        - message
+      properties:
+        topic:
+          $ref: '#/components/schemas/SupportTopic'
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        contact:
+          type:
+            - string
+            - 'null'
+          maxLength: 120
+    SupportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - reference
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        created_at:
+          type: string
+          format: date-time

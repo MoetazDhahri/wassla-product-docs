@@ -1869,6 +1869,487 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/kyc/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verification level, review status and what the next level needs */
+        get: operations["getKycStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kyc/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach an uploaded document to the verification file
+         * @description Upload first with `POST /v1/uploads/intents`, then register the upload here. Replaces an earlier document of the same kind.
+         */
+        post: operations["registerKycDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kyc/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the verification file for review */
+        post: operations["submitKycFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/shipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add carrier, tracking number and photos to a paid order
+         * @description Only for a paid order that has not shipped. The buyer is told it is on its way.
+         */
+        post: operations["addShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/delivery-declaration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare that the order was delivered
+         * @description Starts the buyer's 5-day window to confirm or report a problem (`BR-ORD-09`).
+         */
+        post: operations["declareDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The seller's disputes, newest first */
+        get: operations["listSellerDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One dispute with the buyer's account, evidence and timeline */
+        get: operations["getSellerDispute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree to refund or disagree, with a reply and evidence
+         * @description Within 72 hours of the report. Agreeing refunds the buyer. Disagreeing sends it to a decision.
+         */
+        post: operations["respondToDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}/appeal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Appeal a decision */
+        post: operations["appealDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Products and stock */
+        get: operations["listProducts"];
+        put?: never;
+        /** Add a product */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One product with its stock movements */
+        get: operations["getProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a product's name, unit, price or low-stock threshold */
+        patch: operations["updateProduct"];
+        trace?: never;
+    };
+    "/v1/products/{id}/stock-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add or remove stock with a reason */
+        post: operations["adjustStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reminder batches proposed for the seller to approve */
+        get: operations["listCollectionBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/batches/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a batch of reminders, leaving some customers out */
+        post: operations["approveCollectionBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/passport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How ready the activity record is */
+        get: operations["getPassport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/passport/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate the activity record as a PDF */
+        post: operations["createPassportExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Business Health and Financing Readiness, with the indicators behind each
+         * @description Scores are never a credit decision (`ADR-016`).
+         */
+        get: operations["getScores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/consents/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Partners the seller can share a file with */
+        get: operations["listPartners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who has the seller's data, active and past */
+        get: operations["listConsents"];
+        put?: never;
+        /**
+         * Share chosen fields with a partner
+         * @description Needs step-up (`BR-SEC-11`). The seller sees the exact fields and the end date first.
+         */
+        post: operations["createConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/consents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop sharing with a partner */
+        delete: operations["revokeConsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notification inbox, newest first */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notification as read */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark every notification as read */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices signed in to the seller account */
+        get: operations["listDeviceSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign a device out */
+        delete: operations["revokeDeviceSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/business": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Business details shown to buyers */
+        get: operations["getBusinessProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change business details */
+        patch: operations["updateBusinessProfile"];
+        trace?: never;
+    };
+    "/v1/support/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the support team */
+        post: operations["createSupportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3493,6 +3974,355 @@ export interface components {
             pledge: components["schemas"]["BackerPledge"];
             payment_session: components["schemas"]["PaymentSession"];
         };
+        /** @enum {string} */
+        KycRequirementState: "MISSING" | "UPLOADED" | "ACCEPTED" | "REJECTED";
+        /** @enum {string} */
+        KycReviewStatus: "NOT_STARTED" | "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED";
+        KycChecklistItem: {
+            kind: components["schemas"]["KycDocumentKind"];
+            state: components["schemas"]["KycRequirementState"];
+            /** @description Message key for why it was refused, in neutral words. */
+            reject_reason_key: string | null;
+        };
+        KycStatus: {
+            level: components["schemas"]["KycLevel"];
+            next_level: components["schemas"]["KycLevel"] | null;
+            review_status: components["schemas"]["KycReviewStatus"];
+            /** @description What the next level needs. Empty at the highest level. */
+            checklist: components["schemas"]["KycChecklistItem"][];
+            /** Format: date-time */
+            submitted_at: string | null;
+        };
+        RegisterKycDocumentRequest: {
+            kind: components["schemas"]["KycDocumentKind"];
+            /** Format: uuid */
+            upload_id: string;
+        };
+        /** @enum {string} */
+        Carrier: "LA_POSTE" | "ARAMEX" | "DHL" | "OTHER";
+        ShipmentRequest: {
+            carrier: components["schemas"]["Carrier"];
+            tracking_number: string;
+            /** @description Upload identifiers from `POST /v1/uploads/intents`. */
+            photo_upload_ids?: string[];
+        };
+        OrderDeliveryDeclarationRequest: {
+            note?: string | null;
+            /** @description Upload identifiers from `POST /v1/uploads/intents`. */
+            proof_upload_ids?: string[];
+        };
+        /** @enum {string} */
+        DisputeResponseChoice: "AGREE_REFUND" | "DISAGREE";
+        DisputeEvidence: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "PHOTO" | "TEXT";
+            /** Format: uri */
+            url: string | null;
+            text: string | null;
+            /** @enum {string} */
+            from: "BUYER" | "SELLER";
+        };
+        DisputeTimelineEntry: {
+            type: string;
+            /** @enum {string} */
+            actor: "buyer" | "seller" | "staff" | "system";
+            /** Format: date-time */
+            at: string;
+        };
+        SellerDispute: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            order_public_ref: string;
+            state: components["schemas"]["DisputeState"];
+            reason: components["schemas"]["DisputeReason"];
+            /** @description The order total in dispute. */
+            amount_minor: number;
+            currency: components["schemas"]["Currency"];
+            buyer_text: string;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            response_due_at: string;
+            /** Format: date-time */
+            decision_deadline: string;
+            evidence: components["schemas"]["DisputeEvidence"][];
+            timeline: components["schemas"]["DisputeTimelineEntry"][];
+            seller_choice: components["schemas"]["DisputeResponseChoice"] | null;
+            can_respond: boolean;
+            can_appeal: boolean;
+        };
+        SellerDisputeList: {
+            items: components["schemas"]["SellerDispute"][];
+            next_cursor?: string | null;
+        };
+        DisputeResponseRequest: {
+            choice: components["schemas"]["DisputeResponseChoice"];
+            text?: string;
+            /** @description Upload identifiers from `POST /v1/uploads/intents`. */
+            upload_ids?: string[];
+        };
+        DisputeAppealRequest: {
+            text: string;
+            /** @description Upload identifiers from `POST /v1/uploads/intents`. */
+            upload_ids?: string[];
+        };
+        /** @enum {string} */
+        StockReason: "RESTOCK" | "CORRECTION" | "DAMAGED" | "SALE";
+        StockMovement: {
+            /** Format: uuid */
+            id: string;
+            delta: number;
+            reason: components["schemas"]["StockReason"];
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            order_id: string | null;
+        };
+        Product: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description For example "piece" or "kg". */
+            unit: string;
+            stock: number;
+            low_stock_threshold: number;
+            low_stock: boolean;
+            price_minor: number;
+            currency: components["schemas"]["Currency"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProductList: {
+            items: components["schemas"]["Product"][];
+            next_cursor?: string | null;
+        };
+        ProductDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            unit: string;
+            stock: number;
+            low_stock_threshold: number;
+            low_stock: boolean;
+            price_minor: number;
+            currency: components["schemas"]["Currency"];
+            /** Format: date-time */
+            updated_at: string;
+            linked_link_ids: string[];
+            movements: components["schemas"]["StockMovement"][];
+        };
+        CreateProductRequest: {
+            name: string;
+            unit: string;
+            stock: number;
+            price_minor?: number;
+            currency?: components["schemas"]["Currency"];
+            low_stock_threshold?: number;
+        };
+        UpdateProductRequest: {
+            name?: string;
+            unit?: string;
+            price_minor?: number;
+            low_stock_threshold?: number;
+        };
+        StockAdjustmentRequest: {
+            /** @description Not zero. Negative removes stock. */
+            delta: number;
+            /** @enum {string} */
+            reason: "RESTOCK" | "CORRECTION" | "DAMAGED";
+        };
+        /** @enum {string} */
+        CollectionBatchState: "PENDING_APPROVAL" | "APPROVED" | "SENT" | "EXPIRED";
+        CollectionItem: {
+            /** Format: uuid */
+            counterparty_id: string;
+            name: string;
+            amount_due_minor: number;
+            currency: components["schemas"]["Currency"];
+            days_overdue: number;
+            /** @enum {string} */
+            channel: "SMS" | "WHATSAPP";
+        };
+        CollectionBatch: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["CollectionBatchState"];
+            items: components["schemas"]["CollectionItem"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        CollectionBatchList: {
+            items: components["schemas"]["CollectionBatch"][];
+            next_cursor?: string | null;
+        };
+        ApproveCollectionBatchRequest: {
+            /** @description Customers the seller chose to leave out. */
+            excluded_counterparty_ids?: string[];
+        };
+        PassportStatus: {
+            ready: boolean;
+            weeks_active: number;
+            weeks_required: number;
+            transactions: number;
+            transactions_required: number;
+            readiness_pct: number;
+            /** Format: date-time */
+            last_export_at: string | null;
+        };
+        PassportExport: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uri
+             * @description Signed link to the PDF.
+             */
+            url: string;
+            /** Format: date-time */
+            generated_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        /** @enum {string} */
+        ScoreLevel: "LOW" | "MEDIUM" | "HIGH";
+        ScoreIndicator: {
+            code: string;
+            weight_pct: number;
+            value: number;
+            /** @description Message key for what to do to improve it. */
+            tip_key: string;
+        };
+        Score: {
+            value: number;
+            level: components["schemas"]["ScoreLevel"];
+            indicators: components["schemas"]["ScoreIndicator"][];
+        };
+        Scores: {
+            business_health: components["schemas"]["Score"];
+            financing_readiness: components["schemas"]["Score"];
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The scores are not a credit decision (ADR-016). */
+            disclaimer_key: string;
+        };
+        /** @enum {string} */
+        ConsentField: "PASSPORT" | "TRANSACTION_SUMMARY" | "SCORES";
+        /** @enum {string} */
+        ConsentState: "ACTIVE" | "REVOKED" | "EXPIRED";
+        Partner: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PartnerList: {
+            items: components["schemas"]["Partner"][];
+        };
+        Consent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            partner_id: string;
+            partner_name: string;
+            fields: components["schemas"]["ConsentField"][];
+            state: components["schemas"]["ConsentState"];
+            /** Format: date-time */
+            granted_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            revoked_at: string | null;
+        };
+        ConsentList: {
+            items: components["schemas"]["Consent"][];
+            next_cursor?: string | null;
+        };
+        CreateConsentRequest: {
+            /** Format: uuid */
+            partner_id: string;
+            fields: components["schemas"]["ConsentField"][];
+            /** @enum {string} */
+            duration_days: "30" | "90" | "180";
+        };
+        /** @enum {string} */
+        NotificationKind: "ORDER_PAID" | "SHIP_BY" | "DELIVERY_CONFIRMED" | "PAYOUT_SENT" | "DISPUTE_OPENED" | "CARD_APPROVAL" | "KYC_RESULT" | "SYSTEM";
+        NotificationTarget: {
+            /** @description A catalog screen id such as `SC-16`. */
+            screen: string;
+            /** Format: uuid */
+            id: string | null;
+        };
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["NotificationKind"];
+            title_key: string;
+            body_key: string;
+            params: {
+                [key: string]: string;
+            };
+            target: components["schemas"]["NotificationTarget"];
+            read: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["Notification"][];
+            next_cursor?: string | null;
+            unread_count: number;
+        };
+        ReadAllResult: {
+            marked: number;
+        };
+        DeviceSession: {
+            /** Format: uuid */
+            id: string;
+            device_label: string;
+            /** @enum {string} */
+            platform: "ios" | "android" | "web";
+            /** Format: date-time */
+            last_active_at: string;
+            /** Format: date-time */
+            created_at: string;
+            current: boolean;
+        };
+        DeviceSessionList: {
+            items: components["schemas"]["DeviceSession"][];
+        };
+        BusinessProfile: {
+            display_name: string;
+            activity: string;
+            wilaya: string;
+            business_name: string | null;
+            /** Format: uri */
+            photo_url: string | null;
+        };
+        UpdateBusinessProfileRequest: {
+            display_name?: string;
+            activity?: string;
+            wilaya?: string;
+            business_name?: string | null;
+            /** Format: uuid */
+            photo_upload_id?: string | null;
+        };
+        /** @enum {string} */
+        SupportTopic: "PAYMENT" | "ORDER" | "ACCOUNT" | "VERIFICATION" | "OTHER";
+        CreateSupportRequest: {
+            topic: components["schemas"]["SupportTopic"];
+            message: string;
+            contact?: string | null;
+        };
+        SupportRequest: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** Format: date-time */
+            created_at: string;
+        };
     };
     responses: {
         /** @description Malformed or invalid input. */
@@ -3792,6 +4622,24 @@ export interface components {
                 "application/json": components["schemas"]["Problem"];
             };
         };
+        /** @description The record is in a state that does not allow this. */
+        StateConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A business rule refused the request. */
+        RuleRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /**
@@ -3881,6 +4729,26 @@ export interface components {
         PledgeId: string;
         /** @description Only campaigns in this state. */
         CampaignStateFilter: components["schemas"]["CampaignState"];
+        /** @description Dispute identifier. */
+        DisputeId: string;
+        /** @description Product identifier. */
+        ProductId: string;
+        /** @description Collections batch identifier. */
+        BatchId: string;
+        /** @description Consent identifier. */
+        ConsentId: string;
+        /** @description Notification identifier. */
+        NotificationId: string;
+        /** @description Device session identifier. */
+        SessionId: string;
+        /** @description Only unread notifications. */
+        UnreadOnly: boolean;
+        /** @description Only batches in this state. */
+        BatchStateFilter: components["schemas"]["CollectionBatchState"];
+        /** @description Only disputes in this state. */
+        DisputeStateFilter: components["schemas"]["DisputeState"];
+        /** @description Only products at or below their low-stock threshold. */
+        LowStockOnly: boolean;
     };
     requestBodies: never;
     headers: {
@@ -10582,6 +11450,1681 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getKycStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "level": "L1",
+                     *       "next_level": "L2",
+                     *       "review_status": "DRAFT",
+                     *       "submitted_at": null,
+                     *       "checklist": [
+                     *         {
+                     *           "kind": "ACTIVITY_PROOF",
+                     *           "state": "MISSING",
+                     *           "reject_reason_key": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["KycStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerKycDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "kind": "ACTIVITY_PROOF",
+                 *       "upload_id": "018f1a00-0000-7000-8000-000000000901"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RegisterKycDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description The checklist item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "ACTIVITY_PROOF",
+                     *       "state": "UPLOADED",
+                     *       "reject_reason_key": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["KycChecklistItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitKycFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file is under review. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "level": "L1",
+                     *       "next_level": "L2",
+                     *       "review_status": "SUBMITTED",
+                     *       "submitted_at": "2026-12-05T19:40:00Z",
+                     *       "checklist": [
+                     *         {
+                     *           "kind": "ACTIVITY_PROOF",
+                     *           "state": "UPLOADED",
+                     *           "reject_reason_key": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["KycStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    addShipment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "carrier": "ARAMEX",
+                 *       "tracking_number": "1234567890",
+                 *       "photo_upload_ids": [
+                 *         "018f1a00-0000-7000-8000-000000000901"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ShipmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The order is shipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f1a00-0000-7000-8000-000000000001",
+                     *       "link_id": "018f1a00-0000-7000-8000-000000000002",
+                     *       "state": "SHIPPED",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T19:40:00Z",
+                     *       "updated_at": "2026-12-05T19:40:00Z",
+                     *       "version": 3
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    declareDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "note": "Delivered by the carrier on 4 Dec.",
+                 *       "proof_upload_ids": [
+                 *         "018f1a00-0000-7000-8000-000000000901"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["OrderDeliveryDeclarationRequest"];
+            };
+        };
+        responses: {
+            /** @description The order is delivered, waiting for the buyer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f1a00-0000-7000-8000-000000000001",
+                     *       "link_id": "018f1a00-0000-7000-8000-000000000002",
+                     *       "state": "DELIVERED_PENDING",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T19:40:00Z",
+                     *       "updated_at": "2026-12-05T19:40:00Z",
+                     *       "version": 3
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSellerDisputes: {
+        parameters: {
+            query?: {
+                /** @description Only disputes in this state. */
+                state?: components["parameters"]["DisputeStateFilter"];
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disputes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000601",
+                     *           "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "order_public_ref": "WSL-7F2K9Q",
+                     *           "state": "OPEN",
+                     *           "reason": "NOT_RECEIVED",
+                     *           "amount_minor": 8000,
+                     *           "currency": "EUR",
+                     *           "buyer_text": "The parcel never arrived.",
+                     *           "opened_at": "2026-12-05T19:40:00Z",
+                     *           "response_due_at": "2026-12-08T19:40:00Z",
+                     *           "decision_deadline": "2026-12-12T19:40:00Z",
+                     *           "evidence": [
+                     *             {
+                     *               "id": "018f1a00-0000-7000-8000-000000000611",
+                     *               "kind": "TEXT",
+                     *               "url": null,
+                     *               "text": "The parcel never arrived.",
+                     *               "from": "BUYER"
+                     *             }
+                     *           ],
+                     *           "timeline": [
+                     *             {
+                     *               "type": "dispute.opened",
+                     *               "actor": "buyer",
+                     *               "at": "2026-12-05T19:40:00Z"
+                     *             }
+                     *           ],
+                     *           "seller_choice": null,
+                     *           "can_respond": true,
+                     *           "can_appeal": false
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SellerDisputeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSellerDispute: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Dispute identifier. */
+                id: components["parameters"]["DisputeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dispute. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "order_public_ref": "WSL-7F2K9Q",
+                     *       "state": "OPEN",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "amount_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "buyer_text": "The parcel never arrived.",
+                     *       "opened_at": "2026-12-05T19:40:00Z",
+                     *       "response_due_at": "2026-12-08T19:40:00Z",
+                     *       "decision_deadline": "2026-12-12T19:40:00Z",
+                     *       "evidence": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000611",
+                     *           "kind": "TEXT",
+                     *           "url": null,
+                     *           "text": "The parcel never arrived.",
+                     *           "from": "BUYER"
+                     *         }
+                     *       ],
+                     *       "timeline": [
+                     *         {
+                     *           "type": "dispute.opened",
+                     *           "actor": "buyer",
+                     *           "at": "2026-12-05T19:40:00Z"
+                     *         }
+                     *       ],
+                     *       "seller_choice": null,
+                     *       "can_respond": true,
+                     *       "can_appeal": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SellerDispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    respondToDispute: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Dispute identifier. */
+                id: components["parameters"]["DisputeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "choice": "DISAGREE",
+                 *       "text": "It was delivered, see the photo.",
+                 *       "upload_ids": [
+                 *         "018f1a00-0000-7000-8000-000000000901"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["DisputeResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description The reply was recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "order_public_ref": "WSL-7F2K9Q",
+                     *       "state": "SELLER_RESPONDED",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "amount_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "buyer_text": "The parcel never arrived.",
+                     *       "opened_at": "2026-12-05T19:40:00Z",
+                     *       "response_due_at": "2026-12-08T19:40:00Z",
+                     *       "decision_deadline": "2026-12-12T19:40:00Z",
+                     *       "evidence": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000611",
+                     *           "kind": "TEXT",
+                     *           "url": null,
+                     *           "text": "The parcel never arrived.",
+                     *           "from": "BUYER"
+                     *         }
+                     *       ],
+                     *       "timeline": [
+                     *         {
+                     *           "type": "dispute.opened",
+                     *           "actor": "buyer",
+                     *           "at": "2026-12-05T19:40:00Z"
+                     *         }
+                     *       ],
+                     *       "seller_choice": "DISAGREE",
+                     *       "can_respond": false,
+                     *       "can_appeal": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SellerDispute"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    appealDispute: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Dispute identifier. */
+                id: components["parameters"]["DisputeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "New evidence: the carrier signed for it.",
+                 *       "upload_ids": [
+                 *         "018f1a00-0000-7000-8000-000000000901"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["DisputeAppealRequest"];
+            };
+        };
+        responses: {
+            /** @description The appeal was recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "order_public_ref": "WSL-7F2K9Q",
+                     *       "state": "APPEALED",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "amount_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "buyer_text": "The parcel never arrived.",
+                     *       "opened_at": "2026-12-05T19:40:00Z",
+                     *       "response_due_at": "2026-12-08T19:40:00Z",
+                     *       "decision_deadline": "2026-12-12T19:40:00Z",
+                     *       "evidence": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000611",
+                     *           "kind": "TEXT",
+                     *           "url": null,
+                     *           "text": "The parcel never arrived.",
+                     *           "from": "BUYER"
+                     *         }
+                     *       ],
+                     *       "timeline": [
+                     *         {
+                     *           "type": "dispute.opened",
+                     *           "actor": "buyer",
+                     *           "at": "2026-12-05T19:40:00Z"
+                     *         }
+                     *       ],
+                     *       "seller_choice": null,
+                     *       "can_respond": true,
+                     *       "can_appeal": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SellerDispute"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProducts: {
+        parameters: {
+            query?: {
+                /** @description Only products at or below their low-stock threshold. */
+                low_stock?: components["parameters"]["LowStockOnly"];
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Products. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000701",
+                     *           "name": "Chemise coton",
+                     *           "unit": "piece",
+                     *           "stock": 4,
+                     *           "low_stock_threshold": 5,
+                     *           "low_stock": true,
+                     *           "price_minor": 7000,
+                     *           "currency": "EUR",
+                     *           "updated_at": "2026-12-05T19:40:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProductList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Chemise coton",
+                 *       "unit": "piece",
+                 *       "stock": 4,
+                 *       "price_minor": 7000,
+                 *       "currency": "EUR",
+                 *       "low_stock_threshold": 5
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description The product. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000701",
+                     *       "name": "Chemise coton",
+                     *       "unit": "piece",
+                     *       "stock": 4,
+                     *       "low_stock_threshold": 5,
+                     *       "low_stock": true,
+                     *       "price_minor": 7000,
+                     *       "currency": "EUR",
+                     *       "updated_at": "2026-12-05T19:40:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProduct: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Product identifier. */
+                id: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000701",
+                     *       "name": "Chemise coton",
+                     *       "unit": "piece",
+                     *       "stock": 4,
+                     *       "low_stock_threshold": 5,
+                     *       "low_stock": true,
+                     *       "price_minor": 7000,
+                     *       "currency": "EUR",
+                     *       "updated_at": "2026-12-05T19:40:00Z",
+                     *       "linked_link_ids": [
+                     *         "018f1a00-0000-7000-8000-000000000002"
+                     *       ],
+                     *       "movements": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000731",
+                     *           "delta": -1,
+                     *           "reason": "SALE",
+                     *           "at": "2026-12-05T19:40:00Z",
+                     *           "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Product identifier. */
+                id: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "low_stock_threshold": 3
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description The product. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000701",
+                     *       "name": "Chemise coton",
+                     *       "unit": "piece",
+                     *       "stock": 4,
+                     *       "low_stock_threshold": 3,
+                     *       "low_stock": false,
+                     *       "price_minor": 7000,
+                     *       "currency": "EUR",
+                     *       "updated_at": "2026-12-05T19:40:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    adjustStock: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Product identifier. */
+                id: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "delta": 10,
+                 *       "reason": "RESTOCK"
+                 *     }
+                 */
+                "application/json": components["schemas"]["StockAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The product after the adjustment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000701",
+                     *       "name": "Chemise coton",
+                     *       "unit": "piece",
+                     *       "stock": 14,
+                     *       "low_stock_threshold": 5,
+                     *       "low_stock": false,
+                     *       "price_minor": 7000,
+                     *       "currency": "EUR",
+                     *       "updated_at": "2026-12-05T19:40:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCollectionBatches: {
+        parameters: {
+            query?: {
+                /** @description Only batches in this state. */
+                state?: components["parameters"]["BatchStateFilter"];
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000801",
+                     *           "state": "PENDING_APPROVAL",
+                     *           "created_at": "2026-12-05T19:40:00Z",
+                     *           "expires_at": "2026-12-06T19:40:00Z",
+                     *           "items": [
+                     *             {
+                     *               "counterparty_id": "018f1a00-0000-7000-8000-000000000821",
+                     *               "name": "Salma B.",
+                     *               "amount_due_minor": 4500,
+                     *               "currency": "EUR",
+                     *               "days_overdue": 12,
+                     *               "channel": "WHATSAPP"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CollectionBatchList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveCollectionBatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Collections batch identifier. */
+                id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "excluded_counterparty_ids": []
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApproveCollectionBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description The batch is approved and will be sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000801",
+                     *       "state": "APPROVED",
+                     *       "created_at": "2026-12-05T19:40:00Z",
+                     *       "expires_at": "2026-12-06T19:40:00Z",
+                     *       "items": [
+                     *         {
+                     *           "counterparty_id": "018f1a00-0000-7000-8000-000000000821",
+                     *           "name": "Salma B.",
+                     *           "amount_due_minor": 4500,
+                     *           "currency": "EUR",
+                     *           "days_overdue": 12,
+                     *           "channel": "WHATSAPP"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CollectionBatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getPassport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Readiness. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ready": false,
+                     *       "weeks_active": 5,
+                     *       "weeks_required": 8,
+                     *       "transactions": 21,
+                     *       "transactions_required": 30,
+                     *       "readiness_pct": 66,
+                     *       "last_export_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PassportStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPassportExport: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000861",
+                     *       "url": "https://files.wassla.example/passport/861.pdf?sig=abc",
+                     *       "generated_at": "2026-12-05T19:40:00Z",
+                     *       "expires_at": "2026-12-05T20:40:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PassportExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getScores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scores. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "business_health": {
+                     *         "value": 72,
+                     *         "level": "MEDIUM",
+                     *         "indicators": [
+                     *           {
+                     *             "code": "orders_completed",
+                     *             "weight_pct": 40,
+                     *             "value": 72,
+                     *             "tip_key": "scores.tip.orders_completed"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "financing_readiness": {
+                     *         "value": 48,
+                     *         "level": "LOW",
+                     *         "indicators": [
+                     *           {
+                     *             "code": "orders_completed",
+                     *             "weight_pct": 40,
+                     *             "value": 48,
+                     *             "tip_key": "scores.tip.orders_completed"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "updated_at": "2026-12-05T19:40:00Z",
+                     *       "disclaimer_key": "scores.disclaimer"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Scores"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPartners: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Partners. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000841",
+                     *           "name": "Partner bank (example)"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PartnerList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listConsents: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000851",
+                     *           "partner_id": "018f1a00-0000-7000-8000-000000000841",
+                     *           "partner_name": "Partner bank (example)",
+                     *           "fields": [
+                     *             "PASSPORT",
+                     *             "SCORES"
+                     *           ],
+                     *           "state": "ACTIVE",
+                     *           "granted_at": "2026-12-05T19:40:00Z",
+                     *           "expires_at": "2027-03-05T19:40:00Z",
+                     *           "revoked_at": null
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ConsentList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Grant from `POST /v1/auth/step-up/verify`, valid 5 minutes and only for the matching purpose. Missing or expired: `401 step_up_required`. */
+                "X-Step-Up-Grant": components["parameters"]["StepUpGrant"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "partner_id": "018f1a00-0000-7000-8000-000000000841",
+                 *       "fields": [
+                 *         "PASSPORT",
+                 *         "SCORES"
+                 *       ],
+                 *       "duration_days": "90"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description The consent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000851",
+                     *       "partner_id": "018f1a00-0000-7000-8000-000000000841",
+                     *       "partner_name": "Partner bank (example)",
+                     *       "fields": [
+                     *         "PASSPORT",
+                     *         "SCORES"
+                     *       ],
+                     *       "state": "ACTIVE",
+                     *       "granted_at": "2026-12-05T19:40:00Z",
+                     *       "expires_at": "2027-03-05T19:40:00Z",
+                     *       "revoked_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Consent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["StepUpRequired"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Consent identifier. */
+                id: components["parameters"]["ConsentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The consent is revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000851",
+                     *       "partner_id": "018f1a00-0000-7000-8000-000000000841",
+                     *       "partner_name": "Partner bank (example)",
+                     *       "fields": [
+                     *         "PASSPORT",
+                     *         "SCORES"
+                     *       ],
+                     *       "state": "REVOKED",
+                     *       "granted_at": "2026-12-05T19:40:00Z",
+                     *       "expires_at": "2027-03-05T19:40:00Z",
+                     *       "revoked_at": "2026-12-05T19:40:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Consent"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description Only unread notifications. */
+                unread?: components["parameters"]["UnreadOnly"];
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notifications and the unread count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000871",
+                     *           "kind": "ORDER_PAID",
+                     *           "title_key": "notify.order_paid.title",
+                     *           "body_key": "notify.order_paid.body",
+                     *           "params": {
+                     *             "ref": "WSL-7F2K9Q",
+                     *             "amount": "80.00 EUR"
+                     *           },
+                     *           "target": {
+                     *             "screen": "SC-16",
+                     *             "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502"
+                     *           },
+                     *           "read": false,
+                     *           "created_at": "2026-12-05T19:40:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "unread_count": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Notification identifier. */
+                id: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notification. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000871",
+                     *       "kind": "ORDER_PAID",
+                     *       "title_key": "notify.order_paid.title",
+                     *       "body_key": "notify.order_paid.body",
+                     *       "params": {
+                     *         "ref": "WSL-7F2K9Q",
+                     *         "amount": "80.00 EUR"
+                     *       },
+                     *       "target": {
+                     *         "screen": "SC-16",
+                     *         "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502"
+                     *       },
+                     *       "read": true,
+                     *       "created_at": "2026-12-05T19:40:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many were marked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "marked": 3
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReadAllResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDeviceSessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f1a00-0000-7000-8000-000000000881",
+                     *           "device_label": "Pixel 8",
+                     *           "platform": "android",
+                     *           "last_active_at": "2026-12-05T19:40:00Z",
+                     *           "created_at": "2026-12-05T19:40:00Z",
+                     *           "current": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DeviceSessionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeDeviceSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description Device session identifier. */
+                id: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remaining sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DeviceSessionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getBusinessProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "display_name": "Hamdi",
+                     *       "activity": "Clothing",
+                     *       "wilaya": "Tunis",
+                     *       "business_name": null,
+                     *       "photo_url": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BusinessProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateBusinessProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "business_name": "Atelier Hamdi"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateBusinessProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description The profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "display_name": "Hamdi",
+                     *       "activity": "Clothing",
+                     *       "wilaya": "Tunis",
+                     *       "business_name": "Atelier Hamdi",
+                     *       "photo_url": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BusinessProfile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSupportRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Response language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "topic": "PAYMENT",
+                 *       "message": "A buyer says they paid but the order is still waiting.",
+                 *       "contact": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateSupportRequest"];
+            };
+        };
+        responses: {
+            /** @description The request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f1a00-0000-7000-8000-000000000891",
+                     *       "reference": "SUP-3F9K2",
+                     *       "created_at": "2026-12-05T19:40:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SupportRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

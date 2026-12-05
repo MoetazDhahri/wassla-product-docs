@@ -6,7 +6,7 @@ import { parse, stringify } from 'yaml';
 
 // Joins the live contract and the proposals into ONE document, so the app has one typed
 // client and one mock for every screen. The proposals only reference the live file for
-// shared errors, parameters and schemas, so a reference to it becomes a local one.
+// shared errors, parameters and schemas, so a reference to a sibling file becomes a local one.
 //
 //   node scripts/join-openapi.mjs <output.yaml>
 //
@@ -17,6 +17,7 @@ const LIVE = 'openapi/wassla-v1.yaml';
 const PROPOSALS = [
   'openapi/proposals/wallet-cards-books-chat-bills-assistant.yaml',
   'openapi/proposals/payments-and-crowdfunding.yaml',
+  'openapi/proposals/seller-operations.yaml',
 ];
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 
@@ -29,8 +30,10 @@ function localiseRefs(node) {
     return Object.fromEntries(
       Object.entries(node).map(([key, value]) => [
         key,
-        key === '$ref' && typeof value === 'string' && value.startsWith('../wassla-v1.yaml#')
-          ? value.replace('../wassla-v1.yaml#', '#')
+        key === '$ref' &&
+        typeof value === 'string' &&
+        /^(\.\.\/wassla-v1|\.\/[\w-]+)\.yaml#/.test(value)
+          ? value.replace(/^[^#]*#/, '#')
           : localiseRefs(value),
       ]),
     );
