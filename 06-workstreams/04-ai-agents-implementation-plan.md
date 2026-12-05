@@ -20,7 +20,7 @@
 
 **No agent has a money tool, a send tool, or a decision tool.** A model may draft, read, summarise and recommend. A human confirms or decides.
 
-**Voice:** every turn follows the [AI conversation style and voice persona](../03-design/09-ai-conversation-style.md): voice-first, two short sentences at most, one question, chill and lightly funny in safe moments, no humor in money/security/disputes/KYC/errors, no emoji, no blame, mirror the user’s language and script, and never say “done” before server confirmation. The 25 tone tests are part of the evaluation gate.
+**Voice:** every turn follows the [AI conversation style and voice persona](../03-design/09-ai-conversation-style.md): voice-first, super friendly, kind, cool, chill and lightly funny in safe moments; no humor in money/security/disputes/KYC/errors; no emoji; no blame; stays on Wassla work; mirrors the user’s language and script; never says “done” before server confirmation. The 27 tone tests are part of the evaluation gate.
 
 ## 2. Agent map
 
@@ -141,7 +141,7 @@ An agent is done when:
 5. Safety and refusal cases pass 100%.
 6. The manual fallback works when the model is unavailable.
 7. The UI shows what will be saved, in the user’s language, before saving.
-8. The 25 tone and voice tests in the conversation style guide pass, including the Darija review `[CONFIRM]`.
+8. The 27 tone and voice tests in the conversation style guide pass, including the Darija review `[CONFIRM]`.
 9. The audit log records the model and prompt version.
 10. The demo script and the honest-claims checklist match what the agent actually does.
 11. The docs and decision register are updated.

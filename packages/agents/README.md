@@ -18,7 +18,7 @@
 | Dispute helper | `src/disputeHelper.ts` | Summarises facts, lists missing evidence and recommends an outcome from the decision-table shape; never decides |
 | KYC pre-check | `src/kycPrecheck.ts` | Checks quality, type, name consistency and expiry; returns retake / review / likely approve; never approves |
 | Voice assistant | `src/voiceAssistant.ts` | Voice or text → parse → proposal, read, clarification or unavailable |
-| Tests | `test/agents.test.ts`, `test/voice-assistant.test.ts` | 21 backend and voice-to-assistant tests |
+| Tests | `test/agents.test.ts`, `test/voice-assistant.test.ts` | 23 backend and voice-to-assistant tests |
 
 ## 2. Seller Assistant
 
@@ -91,6 +91,8 @@ Any failure returns `retake`; a clean file returns `likely_approve`. The result 
 | Missing fields or unknown intent | `needs_clarification` with the missing list |
 | Policy blocks the amount | `blocked` with the policy decision |
 | Speech provider down | `unavailable` with reason `speech` |
+| Clearly unrelated request | `off_topic` with a kind redirect back to Wassla |
+| Memory enabled | The user turn and the assistant outcome are stored, redacted and user-deletable |
 
 `handleText` parses typed text. `handleAudio` uses the `VoicePipeline` and returns the same result shape. Nothing is saved; proposals still need confirmation.
 

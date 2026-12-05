@@ -129,8 +129,9 @@ Not used on mobile: a global state library beyond Zustand, an ORM, a UI kit. The
 | SMS and WhatsApp | Twilio (SMS and WhatsApp Business) behind our own provider interface | One vendor to start; the interface allows a Tunisian aggregator later |
 | Email | Resend (sandbox) · Amazon SES (production) | Behind the same provider interface |
 | Push | Expo Push Service | |
-| LLM | Anthropic API: `claude-sonnet-5-5` for agents and the assistant, `claude-haiku-5-5` for parsing and classification | Model IDs are config values, never hard-coded in logic |
+| LLM | Z.ai GLM-4.7-Flash (`glm-4.7-flash`) at `https://api.z.ai/api/paas/v4/chat/completions`, free; Anthropic `claude-sonnet-5-5` / `claude-haiku-5-5` kept as fallback | `GLM_API_KEY` from the environment, never in the repo; model IDs are config values |
 | Speech to text | Chosen by the benchmark in `../04-decisions/ADR-011-darija-speech-strategy.md` | Provider interface keeps this swappable |
+| Text to speech | ElevenLabs `eleven_flash_v2_5`, Yasmine/Adam voice personas | `ELEVENLABS_API_KEY` from the environment; voice IDs are config; see ADR-024 |
 | Carrier tracking | Interface with a sandbox implementation in v1. A real aggregator is chosen before the pilot after a one-week comparison on the carriers sellers actually use. | See `11-decision-closure-register.md` |
 | Partner bank | Interface with a sandbox implementation | See ADR-009 |
 | Source control and CI | GitHub and GitHub Actions | |

@@ -18,13 +18,16 @@
 | Redactor | `src/redactor.ts` | Removes OTP, card, RIB, email, phone and password patterns before a model sees them |
 | Confirmation gate | `src/confirmationGate.ts` | Stores a proposal, hashes the arguments, expires in 5 minutes, executes once after confirmation |
 | Provider abstraction | `src/provider.ts` | Disabled, fake and router implementations; fails closed to a typed `unavailable` |
+| GLM provider | `src/glmProvider.ts` | Z.ai GLM-4.7-Flash, OpenAI-compatible, `GLM_API_KEY` from the environment, free |
+| Memory | `src/memory.ts` | Per-user turns and structured facts, redaction, retention, forget and export |
+| Topic guard | `src/topicGuard.ts` | Refuses clearly unrelated topics and redirects to Wassla work |
 | Prompt registry | `src/promptRegistry.ts` | Versioned prompts for six agents and three locales |
-| Persona policy | `src/persona.ts` | Deterministic chill / focused / careful mode, humor boundaries and voice profile |
+| Persona policy | `src/persona.ts` | Deterministic chill / focused / careful mode, friendly and kind voice, humor boundaries |
 | Run manager | `src/runManager.ts` | Creates a run record, enforces the 8-tool-call budget and stores usage |
 | Evaluation harness | `src/evaluation.ts` | Scores D2–D9 cases, counts safety violations, tracks the demo subset and gates a regression |
-| Prompt freeze | `prompt-freeze.json`, `scripts/freeze-prompts.mjs` | Frozen v2 prompt IDs and hashes for the demo |
+| Prompt freeze | `prompt-freeze.json`, `scripts/freeze-prompts.mjs` | Frozen v3 prompt IDs and hashes for the demo |
 | Safety review | `AI_SAFETY_REVIEW.md` | Controls, red-team cases, risks and sign-off |
-| Tests | `test/ai.test.ts`, `test/evaluation.test.ts`, `test/prompt-freeze.test.ts` | 33 invariant, persona, policy, gate, evaluation and freeze tests, run with `node:test` |
+| Tests | `test/ai.test.ts`, `test/evaluation.test.ts`, `test/prompt-freeze.test.ts`, `test/glm-memory.test.ts` | 39 invariant, persona, provider, memory, topic, policy, gate, evaluation and freeze tests, run with `node:test` |
 
 ## 2. Non-negotiable invariants
 
@@ -85,6 +88,7 @@ The gate is in memory in this package. The production store will be the `agent_p
 
 - `DisabledProvider` always fails with `ProviderUnavailableError`; it is the kill switch.
 - `FakeProvider` replays scripted responses for tests.
+- `GlmProvider` calls Z.ai GLM-4.7-Flash at `https://api.z.ai/api/paas/v4/chat/completions`, model `glm-4.7-flash`, with `GLM_API_KEY` from the environment. It is free in the current Z.ai offer and costs 0 in the run record.
 - `ModelRouter` tries providers in order and returns `{ ok: false, reason: "unavailable" }` if all fail.
 - Prompts are versioned per agent and locale (`ar-TN`, `fr`, `en`), with a SHA-256 hash and the conversation-style version.
 - The content is a safe foundation template, not the final production prompt. Final prompts live in the prompt registry after Hajer’s native review.
@@ -92,9 +96,11 @@ The gate is in memory in this package. The production store will be the `agent_p
 ### Persona and voice
 
 - `selectPersona` returns **chill**, **focused** or **careful** mode, a humor flag and a voice profile.
-- Humor is allowed by default in safe moments and switched off for money, security, disputes, KYC, errors, refusals and a distressed user (ADR-023).
+- The default voice is **super friendly, kind, cool, chill and lightly funny**. Humor is off for money, security, disputes, KYC, errors, refusals and a distressed user (ADR-023).
 - The voice profile sets relaxed / normal / steady pace, pauses after numbers and next steps, barge-in and number read-back.
-- Prompt version 2 includes `personaInstruction`: voice-first virtual assistant, chill and lightly funny by default, no humor in serious moments, no emoji.
+- The assistant stays on Wassla work. Clearly unrelated requests are refused briefly and kindly; `topicGuard.ts` is the deterministic backstop.
+- `MemoryStore` keeps per-user turns and structured facts with redaction, retention, forget and export. It is in-memory in this foundation; the database store comes with the API integration.
+- Prompt version 3 includes `personaInstruction`: friendly, kind, cool, on-topic, no humor in serious moments, no emoji.
 - The assistant never claims to be human.
 
 ## 7. Run and cost
@@ -145,7 +151,7 @@ pnpm --filter @wassla/ai test
 | Humor off in money, security, disputes, KYC, errors and refusals | Persona tests cover every serious context |
 | Voice-first delivery | `VoiceProfile` pace, pauses, barge-in and number read-back |
 | Never claims to be human | `personaInstruction` and the style guide |
-| Prompt carries the persona | Prompt version 2 includes `personaInstruction`; registry test checks it |
+| Prompt carries the persona | Prompt version 3 includes `personaInstruction`; registry test checks it |
 
 ## 10. Evaluation harness foundation
 

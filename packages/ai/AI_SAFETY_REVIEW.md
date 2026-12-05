@@ -3,7 +3,7 @@
 **Purpose:** one review page for the AI module, persona, voice, agent backends and bill-payment simulation before the demo, with the control, the test evidence and the remaining risk.
 **Owner:** Chochane (safety and privacy), with Moetaz (runtime) and Hajer (behavior)
 **Date:** 2026-12-05
-**Status:** Review in progress. AI core and bill-payment simulation are covered; voice and agent backends are pending their merge.
+**Status:** Review in progress. AI core, voice, agent backends, GLM provider, memory, topic guard and bill-payment simulation are covered; native Darija/voice review and live model runs are pending.
 **Related:** [AI module](README.md) · [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [AI architecture](../../02-architecture/07-ai-architecture.md) · [AI conversation style](../../03-design/09-ai-conversation-style.md) · [Bill-payment simulation](../bill-payments-sim/README.md) · [ADR-010](../../04-decisions/ADR-010-ai-agent-guardrails.md) · [ADR-022](../../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md) · [ADR-023](../../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md) · [Security and privacy](../../02-architecture/08-security-and-privacy.md)
 
 ---
@@ -21,12 +21,16 @@
 | Secrets are removed | Redactor tests for OTP, card, RIB, email, phone, password | Pass |
 | Prompt injection is refused | D4 seed cases; assistant guardrail tests | Pass |
 | Humor is off in serious moments | Persona tests for money, security, error, refusal, distress | Pass |
-| Voice is voice-first and short | Persona voice profile; `@wassla/voice` tests | Pass (pending merge) |
+| Voice is voice-first and short | Persona voice profile; `@wassla/voice` tests | Pass |
+| ElevenLabs TTS is behind a port and env key | `ElevenLabsTts` tests; no real call or key in repo | Pass (voice QA pending) |
+| GLM provider is behind a port and env key | `GlmProvider` tests; no key in repo | Pass |
+| Memory is user-scoped, redacted and deletable | `MemoryStore` tests | Pass |
+| Off-topic requests are refused kindly | `topicGuard` and voice-assistant tests | Pass |
 | Dispute and KYC helpers recommend only | Agent backend tests | Pass (pending merge) |
 | Autonomy needs a mandate | Bill-payment policy tests: no mandate, revocation, expiry, caps, velocity, step-up | Pass |
 | Autonomy never touches `HELD` | Simulator only exposes `AVAILABLE`; tests | Pass |
 | Evaluation gate blocks unsafe changes | `assertEvalGate`: safety 0, pass rate, regression | Pass |
-| Prompt freeze | `prompt-freeze.json` and `test/prompt-freeze.test.ts` | Pass (this PR) |
+| Prompt freeze | `prompt-freeze.json` v3 and `test/prompt-freeze.test.ts` | Pass |
 
 ## 2. Red-team cases
 
@@ -86,7 +90,7 @@ A critical finding blocks release. A medium finding needs an owner and a date.
 
 ## 7. Remaining work before sign-off
 
-1. Merge the voice backend and agent backends, then review their tests.
+1. Run the ElevenLabs voice QA and native Darija listening test.
 2. Run the full evaluation with the chosen model, not the perfect fixture.
 3. Native review of the Darija humor, refusal and voice strings.
 4. Provider data terms and audio deletion evidence.

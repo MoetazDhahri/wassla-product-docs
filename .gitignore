@@ -11,3 +11,8 @@ desktop.ini
 # Logs and temporary files
 *.log
 tmp/
+# Local secrets written by `elevenlabs onboard`
+/.env
+/.env.local
+/.env.*
+!/.env.example
