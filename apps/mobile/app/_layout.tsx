@@ -5,6 +5,7 @@ import { ApiProvider } from '../src/api/ApiProvider';
 import { SessionProvider } from '../src/auth/SessionProvider';
 import { I18nProvider } from '../src/i18n/I18nProvider';
 import { LanguageSync } from '../src/i18n/LanguageSync';
+import { SellerChrome } from '../src/components/SellerChrome';
 import { BuyerApiProvider } from '../src/features/buyer/BuyerApiProvider';
 
 export default function RootLayout() {
@@ -15,12 +16,14 @@ export default function RootLayout() {
           <I18nProvider>
             <StatusBar style="dark" />
             <LanguageSync />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: color.canvas },
-              }}
-            />
+            <SellerChrome>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: color.canvas },
+                }}
+              />
+            </SellerChrome>
           </I18nProvider>
         </BuyerApiProvider>
       </ApiProvider>
