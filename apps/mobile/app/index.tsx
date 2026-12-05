@@ -8,6 +8,7 @@ export default function Index() {
     <AuthGate>
       <LinksScreen
         onCreate={() => router.push('/links/new')}
+        onOpen={(id) => router.push({ pathname: '/links/[id]', params: { id } })}
         onNavigate={(section) => router.replace(section === 'orders' ? '/orders' : '/')}
       />
     </AuthGate>

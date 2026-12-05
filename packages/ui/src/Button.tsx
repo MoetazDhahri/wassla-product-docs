@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from './Text.js';
 import { color, radius, size } from './theme.js';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet';
+/** `danger` is for the confirm step of a destructive action, never the first tap. */
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
 export interface ButtonProps {
   /** Verb-first label, for example "Create link". Never "OK" or "Submit". */
@@ -26,7 +27,8 @@ export function Button({
 }: ButtonProps) {
   const [focused, setFocused] = useState(false);
   const blocked = disabled || loading;
-  const primary = variant === 'primary';
+  const danger = variant === 'danger';
+  const primary = variant === 'primary' || danger;
 
   return (
     <Pressable
@@ -49,13 +51,17 @@ export function Button({
         borderColor: focused ? color.focusRing : color.borderControl,
         backgroundColor: disabled
           ? color.disabledSurface
-          : primary
+          : danger
             ? pressed
-              ? color.actionPrimaryPressed
-              : color.actionPrimary
-            : pressed
-              ? color.actionSubtle
-              : 'transparent',
+              ? color.dangerForeground
+              : color.danger
+            : primary
+              ? pressed
+                ? color.actionPrimaryPressed
+                : color.actionPrimary
+              : pressed
+                ? color.actionSubtle
+                : 'transparent',
       })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

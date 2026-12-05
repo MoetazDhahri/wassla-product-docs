@@ -129,6 +129,36 @@ const en = {
   'orders.actor.staff': 'Wassla team',
   'orders.actor.system': 'Automatic',
   'orders.actor.agent': 'Assistant',
+  'linkDetail.back': 'My links',
+  'linkDetail.loading': 'Loading your link…',
+  'linkDetail.price': 'Price',
+  'linkDetail.shipping': 'Shipping',
+  'linkDetail.available': 'Available',
+  'linkDetail.expires': 'Expires',
+  'linkDetail.share': 'Share this link',
+  'linkDetail.action.edit': 'Edit link',
+  'linkDetail.action.save': 'Save changes',
+  'linkDetail.action.cancel': 'Cancel',
+  'linkDetail.action.disable': 'Disable link',
+  'linkDetail.disable.title': 'Disable “{title}”?',
+  'linkDetail.disable.body':
+    'Buyers will no longer be able to pay through this link. Orders already paid are not affected.',
+  'linkDetail.disable.confirm': 'Yes, disable link',
+  'linkDetail.disable.keep': 'Keep link',
+  'linkDetail.saved': 'Changes saved.',
+  'linkDetail.disabledNote': 'This link is disabled. Buyers can no longer pay through it.',
+  'linkDetail.error.notFound': 'We could not find this link. Go back to your links.',
+  'linkDetail.error.generic': 'We could not load this link. Nothing changed. Try again.',
+  'linkDetail.error.offline': 'No internet. Your link is safe. Try again when you are online.',
+  'linkDetail.error.locked':
+    'This link has a paid order or has changed, so this is not possible now. Go back and reopen it to see its current state.',
+  'linkDetail.error.saveFailed': 'We could not save your changes. Nothing was changed. Try again.',
+  'linkDetail.error.saveOffline':
+    'No internet. Your changes were not saved. Try again when you are online.',
+  'linkDetail.error.disableFailed': 'We could not disable the link. It is still active. Try again.',
+  'linkDetail.error.disableOffline':
+    'No internet. The link is still active. Try again when you are online.',
+  'linkDetail.error.nothingChanged': 'Change something first, then save.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -262,6 +292,39 @@ const fr: Record<MessageKey, string> = {
   'orders.actor.staff': 'Équipe Wassla',
   'orders.actor.system': 'Automatique',
   'orders.actor.agent': 'Assistant',
+  'linkDetail.back': 'Mes liens',
+  'linkDetail.loading': 'Chargement de votre lien…',
+  'linkDetail.price': 'Prix',
+  'linkDetail.shipping': 'Livraison',
+  'linkDetail.available': 'Disponible',
+  'linkDetail.expires': 'Expire le',
+  'linkDetail.share': 'Partager ce lien',
+  'linkDetail.action.edit': 'Modifier le lien',
+  'linkDetail.action.save': 'Enregistrer',
+  'linkDetail.action.cancel': 'Annuler',
+  'linkDetail.action.disable': 'Désactiver le lien',
+  'linkDetail.disable.title': 'Désactiver « {title} » ?',
+  'linkDetail.disable.body':
+    'Les acheteurs ne pourront plus payer avec ce lien. Les commandes déjà payées ne changent pas.',
+  'linkDetail.disable.confirm': 'Oui, désactiver',
+  'linkDetail.disable.keep': 'Garder le lien',
+  'linkDetail.saved': 'Modifications enregistrées.',
+  'linkDetail.disabledNote': 'Ce lien est désactivé. Les acheteurs ne peuvent plus payer avec.',
+  'linkDetail.error.notFound': 'Nous ne trouvons pas ce lien. Retournez à vos liens.',
+  'linkDetail.error.generic': 'Nous n’avons pas pu charger ce lien. Rien n’a changé. Réessayez.',
+  'linkDetail.error.offline':
+    'Pas d’internet. Votre lien est en sécurité. Réessayez une fois en ligne.',
+  'linkDetail.error.locked':
+    'Ce lien a une commande payée ou a changé, donc ce n’est pas possible maintenant. Retournez et rouvrez-le pour voir son état actuel.',
+  'linkDetail.error.saveFailed':
+    'Nous n’avons pas pu enregistrer vos modifications. Rien n’a été modifié. Réessayez.',
+  'linkDetail.error.saveOffline':
+    'Pas d’internet. Vos modifications n’ont pas été enregistrées. Réessayez une fois en ligne.',
+  'linkDetail.error.disableFailed':
+    'Nous n’avons pas pu désactiver le lien. Il est toujours actif. Réessayez.',
+  'linkDetail.error.disableOffline':
+    'Pas d’internet. Le lien est toujours actif. Réessayez une fois en ligne.',
+  'linkDetail.error.nothingChanged': 'Modifiez quelque chose, puis enregistrez.',
 };
 
 // [CONFIRM] every string below needs native Tunisian review.
@@ -388,6 +451,34 @@ const arTN: Record<MessageKey, string> = {
   'orders.actor.staff': 'فريق وصلة',
   'orders.actor.system': 'أوتوماتيك',
   'orders.actor.agent': 'المساعد',
+  'linkDetail.back': 'الروابط متاعي',
+  'linkDetail.loading': 'نحمّلو في الرابط متاعك…',
+  'linkDetail.price': 'الثمن',
+  'linkDetail.shipping': 'الشحن',
+  'linkDetail.available': 'المتوفر',
+  'linkDetail.expires': 'يخلص في',
+  'linkDetail.share': 'شارك الرابط هذا',
+  'linkDetail.action.edit': 'بدّل الرابط',
+  'linkDetail.action.save': 'احفظ التبديلات',
+  'linkDetail.action.cancel': 'الغي',
+  'linkDetail.action.disable': 'سكّر الرابط',
+  'linkDetail.disable.title': 'نسكّرو «{title}»؟',
+  'linkDetail.disable.body':
+    'المشترين ما عادش يجمو يخلّصو بالرابط هذا. الطلبات اللي تخلصت ما تتبدّلش.',
+  'linkDetail.disable.confirm': 'إي، سكّر الرابط',
+  'linkDetail.disable.keep': 'خلّي الرابط',
+  'linkDetail.saved': 'التبديلات تحفظت.',
+  'linkDetail.disabledNote': 'الرابط هذا مسكّر. المشترين ما عادش يجمو يخلّصو بيه.',
+  'linkDetail.error.notFound': 'ما لقيناش الرابط هذا. ارجع للروابط متاعك.',
+  'linkDetail.error.generic': 'ما نجمناش نحمّلو الرابط هذا. ما تبدّل حتى شي. عاود.',
+  'linkDetail.error.offline': 'ما فماش إنترنت. الرابط متاعك في أمان. عاود وين ترجع أونلاين.',
+  'linkDetail.error.locked':
+    'الرابط هذا عندو طلب مخلّص ولا تبدّل، يعني ما ينجمش يصير توّا. ارجع وحلّو من جديد باش تشوف حالتو.',
+  'linkDetail.error.saveFailed': 'ما نجمناش نحفظو التبديلات. ما تبدّل حتى شي. عاود.',
+  'linkDetail.error.saveOffline': 'ما فماش إنترنت. التبديلات ما تحفظتش. عاود وين ترجع أونلاين.',
+  'linkDetail.error.disableFailed': 'ما نجمناش نسكّرو الرابط. باقي خدّام. عاود.',
+  'linkDetail.error.disableOffline': 'ما فماش إنترنت. الرابط باقي خدّام. عاود وين ترجع أونلاين.',
+  'linkDetail.error.nothingChanged': 'بدّل حاجة أول، وبعد احفظ.',
 };
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, fr, 'ar-TN': arTN };

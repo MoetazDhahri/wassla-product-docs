@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
@@ -18,9 +18,11 @@ type State =
 /** SC-13 My links: the seller's payment links, newest first, with a status on each. */
 export function LinksScreen({
   onCreate,
+  onOpen,
   onNavigate,
 }: {
   onCreate: () => void;
+  onOpen?: (linkId: string) => void;
   onNavigate?: (section: Section) => void;
 }) {
   const client = useApi();
@@ -136,7 +138,13 @@ export function LinksScreen({
       ) : null}
 
       {state.kind === 'ready'
-        ? state.items.map((link) => <LinkRow key={link.id} link={link} />)
+        ? state.items.map((link) => (
+            <LinkRow
+              key={link.id}
+              link={link}
+              onOpen={onOpen ? () => onOpen(link.id) : undefined}
+            />
+          ))
         : null}
 
       {state.kind === 'ready' && state.nextCursor !== null ? (
@@ -152,7 +160,7 @@ export function LinksScreen({
   );
 }
 
-function LinkRow({ link }: { link: Link }) {
+function LinkRow({ link, onOpen }: { link: Link; onOpen?: (() => void) | undefined }) {
   const { t, lang } = useI18n();
   const status = linkStatusLook(link.status);
   const shipping =
@@ -161,16 +169,19 @@ function LinkRow({ link }: { link: Link }) {
       : t('links.row.shipping', { amount: formatEuro(link.shipping_minor, lang) });
 
   return (
-    <View
+    <Pressable
       testID={`link-${link.id}`}
-      style={{
+      accessibilityRole={onOpen ? 'button' : 'text'}
+      disabled={!onOpen}
+      {...(onOpen ? { onPress: onOpen } : {})}
+      style={({ pressed }) => ({
         gap: space.s2,
         padding: space.s4,
         borderRadius: radius.lg,
         borderWidth: 1,
         borderColor: color.borderSubtle,
-        backgroundColor: color.surfaceRaised,
-      }}
+        backgroundColor: pressed ? color.actionSubtle : color.surfaceRaised,
+      })}
     >
       <Text variant="heading">{link.title}</Text>
       <Text variant="body-l">
@@ -185,6 +196,6 @@ function LinkRow({ link }: { link: Link }) {
         glyph={status.glyph}
         testID={`status-${link.id}`}
       />
-    </View>
+    </Pressable>
   );
 }
