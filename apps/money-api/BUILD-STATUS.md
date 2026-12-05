@@ -26,7 +26,6 @@ Status is about this repository, not about merging to `main`.
 
 | Ticket | Gap |
 |---|---|
-| `P1-044` | Real partner statement file |
 | `P1-053` | In-app 3-D Secure approval |
 | `S-13` | PDF/QR rendering and P4 scores |
 
@@ -37,6 +36,19 @@ decision is to follow `BR-LIM-03` / CP-4 instead: a release is never blocked by
 the cap. Only top-ups and Ops credits are blocked. Each cap breach writes
 `wallet.cap.breach`, and the wallet view returns `capMinorEur`,
 `projectedMinorEur` and `remainingMinorEur`. This deviation is intentional.
+
+### Decision on `P1-044`
+
+The sandbox partner statement format is `[PROPOSED]` JSON:
+
+```json
+{ "currency": "EUR", "cutoff": "2026-12-05", "balanceMinor": 8000 }
+```
+
+A mismatch freezes withdrawals, writes `reconciliation.alert`, and a later
+matching run does not unfreeze it. Only `POST /v1/ops/reconciliation/{currency}/unfreeze`
+with an `opsId` lifts the freeze, and that action writes
+`reconciliation.unfrozen`.
 
 ## Not code, or blocked by another owner
 
@@ -77,3 +89,4 @@ The work is a stack of feature branches (no merge to `main`):
 23. `feat/p1-011-hosted-payment`
 24. `feat/p1-018-webhook-timestamp`
 25. `feat/p1-041-cap-room`
+26. `feat/p1-044-statement-reconciliation`

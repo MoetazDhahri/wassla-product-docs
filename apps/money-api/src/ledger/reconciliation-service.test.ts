@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { PartnerOperationFailedError } from '@wassla/domain';
+import {
+  PartnerOperationFailedError,
+  PartnerStatementMissingError,
+} from '@wassla/domain';
 import { openDatabase } from '../db/database.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
 import { OrderService } from '../orders/order-service.js';
@@ -22,6 +28,7 @@ function setup(): {
   ledger: LedgerRepository;
   adapter: SandboxPartnerAdapter;
   reconciliation: ReconciliationService;
+  db: ReturnType<typeof openDatabase>;
 } {
   const db = openDatabase(':memory:');
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
@@ -39,6 +46,7 @@ function setup(): {
     ledger,
     adapter,
     reconciliation: new ReconciliationService(db, ledger, clock),
+    db,
   };
 }
 
@@ -71,7 +79,7 @@ function releasedOrder(orders: OrderService) {
 }
 
 test('a clean run matches; an injected difference freezes withdrawals', () => {
-  const { orders, reconciliation } = setup();
+  const { orders, reconciliation, db } = setup();
   releasedOrder(orders);
 
   const clean = reconciliation.run('EUR');
@@ -84,6 +92,17 @@ test('a clean run matches; an injected difference freezes withdrawals', () => {
   assert.equal(mismatch.status, 'MISMATCH');
   assert.equal(mismatch.differenceMinor, -1);
   assert.equal(reconciliation.latest('EUR')?.status, 'MISMATCH');
+  assert.equal(reconciliation.isFrozen('EUR'), true);
+  const alerts = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'reconciliation.alert'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(alerts.length, 1);
+  assert.equal(
+    (JSON.parse(alerts[0]!.payload_json) as Record<string, unknown>)['severity'],
+    'critical',
+  );
 
   assert.throws(
     () => orders.requestPayout(SELLER, 500),
@@ -96,8 +115,65 @@ test('a clean run matches; an injected difference freezes withdrawals', () => {
   reconciliation.setSandboxOffset('EUR', 0);
   const fixed = reconciliation.run('EUR');
   assert.equal(fixed.status, 'MATCHED');
+  assert.equal(reconciliation.isFrozen('EUR'), true);
+  assert.throws(
+    () => orders.requestPayout(SELLER, 500),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'WITHDRAWALS_FROZEN',
+  );
+
+  const unfrozen = reconciliation.unfreeze('EUR', 'ops-1');
+  assert.equal(unfrozen.frozen, false);
+  assert.equal(unfrozen.unfrozenBy, 'ops-1');
   orders.requestPayout(SELLER, 500);
   assert.equal(reconciliation.list('EUR').length, 3);
+  const audit = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'reconciliation.unfrozen'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(audit.length, 1);
+  assert.equal(
+    (JSON.parse(audit[0]!.payload_json) as Record<string, unknown>)['opsId'],
+    'ops-1',
+  );
+});
+
+test('a sandbox statement file drives the run and a missing file is refused', () => {
+  const { orders, reconciliation } = setup();
+  releasedOrder(orders);
+  const directory = mkdtempSync(join(tmpdir(), 'wassla-statement-'));
+  const file = join(directory, 'EUR.json');
+
+  writeFileSync(
+    file,
+    JSON.stringify({ currency: 'EUR', cutoff: '2026-12-05', balanceMinor: 8000 }),
+  );
+  const matched = reconciliation.runFromStatement('EUR', file);
+  assert.equal(matched.status, 'MATCHED');
+  assert.equal(matched.statementRef, file);
+
+  writeFileSync(
+    file,
+    JSON.stringify({ currency: 'EUR', cutoff: '2026-12-05', balanceMinor: 8001 }),
+  );
+  const mismatch = reconciliation.runFromStatement('EUR', file);
+  assert.equal(mismatch.status, 'MISMATCH');
+  assert.equal(reconciliation.isFrozen('EUR'), true);
+  assert.throws(
+    () => orders.requestPayout(SELLER, 500),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'WITHDRAWALS_FROZEN',
+  );
+
+  assert.throws(
+    () => reconciliation.runFromStatement('EUR', join(directory, 'missing.json')),
+    PartnerStatementMissingError,
+  );
 });
 
 test('a forced release failure leaves the order CONFIRMED, then retries', () => {

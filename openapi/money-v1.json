@@ -1332,6 +1332,62 @@
         }
       }
     },
+    "/v1/ledger/reconciliation/statement": {
+      "post": {
+        "operationId": "runReconciliationFromStatement",
+        "tags": ["Ops"],
+        "summary": "Read a sandbox statement JSON [PROPOSED] and compare",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["currency"],
+                "properties": {
+                  "currency": { "type": "string", "enum": ["EUR", "TND"] },
+                  "filePath": { "type": "string", "description": "Optional; defaults to $PARTNER_STATEMENT_DIR/<currency>.json" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "MATCHED or MISMATCH report with statementRef" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/ledger/reconciliation/freezes": {
+      "get": {
+        "operationId": "listReconciliationFreezes",
+        "tags": ["Ops"],
+        "responses": { "200": { "description": "Freeze state per currency" } }
+      }
+    },
+    "/v1/ops/reconciliation/{currency}/unfreeze": {
+      "parameters": [{ "$ref": "#/components/parameters/Currency" }],
+      "post": {
+        "operationId": "unfreezeReconciliation",
+        "tags": ["Ops"],
+        "summary": "Audited Ops unfreeze after a clean reconciliation",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["opsId"],
+                "properties": { "opsId": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Freeze lifted and audited" } }
+      }
+    },
     "/v1/sandbox/reconciliation/mismatch": {
       "post": {
         "operationId": "injectReconciliationMismatch",
@@ -1557,6 +1613,12 @@
         "in": "path",
         "required": true,
         "schema": { "type": "string" }
+      },
+      "Currency": {
+        "name": "currency",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "enum": ["EUR", "TND"] }
       }
     },
     "responses": {
@@ -1807,6 +1869,7 @@
           "RISK_REVIEW_HOLD",
           "TOKENIZATION_UNAVAILABLE",
           "WEBHOOK_TIMESTAMP_INVALID",
+          "PARTNER_STATEMENT_MISSING",
           "PASSPORT_NOT_ELIGIBLE",
           "VALIDATION_FAILED",
           "NOT_FOUND",

@@ -228,6 +228,17 @@ export class WebhookTimestampError extends DomainError {
   }
 }
 
+/** P1-044: the sandbox partner statement file is missing or malformed. */
+export class PartnerStatementMissingError extends DomainError {
+  constructor(detail: string) {
+    super(
+      'PARTNER_STATEMENT_MISSING',
+      `The partner statement is unavailable: ${detail}.`,
+      422,
+    );
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

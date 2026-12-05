@@ -1475,12 +1475,12 @@ export class OrderService {
     if (amount.minor < 500) {
       throw new ValidationError('the minimum withdrawal is €5.00');
     }
-    const latestReconciliation = this.db
+    const freeze = this.db
       .prepare(
-        "SELECT status FROM reconciliation_runs WHERE currency = 'EUR' ORDER BY rowid DESC LIMIT 1",
+        "SELECT frozen FROM reconciliation_freezes WHERE currency = 'EUR'",
       )
-      .get() as { status: string } | undefined;
-    if (latestReconciliation?.status === 'MISMATCH') {
+      .get() as { frozen: number } | undefined;
+    if (freeze?.frozen === 1) {
       throw new ReconciliationFreezeError();
     }
     const openChargeback = this.db

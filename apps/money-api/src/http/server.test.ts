@@ -788,6 +788,18 @@ test('HTTP: reconciliation mismatch freezes payouts until fixed', async () => {
       'MATCHED',
     );
 
+    const unfreeze = await api.call(
+      'POST',
+      '/v1/ops/reconciliation/EUR/unfreeze',
+      { opsId: 'ops-1' },
+      nextKey('recon-unfreeze'),
+    );
+    assert.equal(unfreeze.status, 200);
+    assert.equal(
+      (unfreeze.body['data'] as Record<string, unknown>)['frozen'],
+      false,
+    );
+
     const paid = await api.call(
       'POST',
       '/v1/sellers/seller-hamdi/payouts',

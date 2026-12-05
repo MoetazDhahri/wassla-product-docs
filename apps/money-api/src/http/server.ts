@@ -916,6 +916,64 @@ async function handle(
     return;
   }
 
+  if (method === 'POST' && path === '/v1/ledger/reconciliation/statement') {
+    const currency = requireString(body, 'currency');
+    if (currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    const filePath = optionalString(body, 'filePath');
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'RECONCILIATION',
+      `${currency}:statement`,
+      () =>
+        context.reconciliation.runFromStatement(
+          currency,
+          filePath,
+        ),
+    );
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/ledger/reconciliation/freezes') {
+    sendJson(response, 200, {
+      data: {
+        EUR: context.reconciliation.getFreeze('EUR') ?? null,
+        TND: context.reconciliation.getFreeze('TND') ?? null,
+      },
+    });
+    return;
+  }
+
+  const unfreeze = path.match(
+    /^\/v1\/ops\/reconciliation\/([^/]+)\/unfreeze$/,
+  );
+  if (method === 'POST' && unfreeze?.[1] !== undefined) {
+    const currency = decodeURIComponent(unfreeze[1]);
+    if (currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'RECONCILIATION',
+      `${currency}:unfreeze`,
+      () =>
+        context.reconciliation.unfreeze(
+          currency,
+          requireString(body, 'opsId'),
+        ),
+    );
+    return;
+  }
+
   if (method === 'POST' && path === '/v1/ledger/reconciliation') {
     const currency = requireString(body, 'currency');
     if (currency !== 'EUR' && currency !== 'TND') {

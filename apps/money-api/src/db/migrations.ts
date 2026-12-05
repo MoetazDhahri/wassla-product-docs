@@ -541,5 +541,22 @@ export const MIGRATIONS: readonly Migration[] = [
         ADD COLUMN reserve_bps INTEGER NOT NULL DEFAULT 0 CHECK (reserve_bps BETWEEN 0 AND 10000);
     `,
   },
+  {
+    version: 15,
+    name: 'reconciliation_freeze',
+    sql: `
+      ALTER TABLE reconciliation_runs ADD COLUMN statement_ref TEXT;
+
+      CREATE TABLE reconciliation_freezes (
+        currency TEXT PRIMARY KEY CHECK (currency IN ('EUR','TND')),
+        frozen INTEGER NOT NULL DEFAULT 0 CHECK (frozen IN (0,1)),
+        reason TEXT,
+        run_id TEXT,
+        frozen_at TEXT,
+        unfrozen_at TEXT,
+        unfrozen_by TEXT
+      );
+    `,
+  },
 ];
 
