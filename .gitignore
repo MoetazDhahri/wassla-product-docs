@@ -11,3 +11,17 @@ desktop.ini
 # Logs and temporary files
 *.log
 tmp/
+
+# Node / TypeScript
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local runtime data
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+.env
+.env.*

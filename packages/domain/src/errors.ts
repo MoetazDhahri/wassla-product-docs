@@ -1,0 +1,100 @@
+/**
+ * Typed domain errors. Every refusal path in the money modules maps to exactly
+ * one stable code (P1-035) so clients can translate it and tests can assert it.
+ */
+export class DomainError extends Error {
+  readonly code: string;
+  readonly httpStatus: number;
+
+  constructor(code: string, message: string, httpStatus = 422) {
+    super(message);
+    this.name = new.target.name;
+    this.code = code;
+    this.httpStatus = httpStatus;
+  }
+}
+
+export class CurrencyMismatchError extends DomainError {
+  constructor(left: string, right: string) {
+    super(
+      'MONEY_CURRENCY_MISMATCH',
+      `Cannot combine ${left} with ${right}: mixed currencies are rejected.`,
+    );
+  }
+}
+
+export class InvalidAmountError extends DomainError {
+  constructor(detail: string) {
+    super('MONEY_INVALID_AMOUNT', `Invalid money amount: ${detail}.`);
+  }
+}
+
+export class NegativeAmountError extends DomainError {
+  constructor() {
+    super('MONEY_NEGATIVE_AMOUNT', 'Money amounts cannot be negative.');
+  }
+}
+
+export class UnsupportedCurrencyError extends DomainError {
+  constructor(currency: string) {
+    super('MONEY_UNSUPPORTED_CURRENCY', `Unsupported currency: ${currency}.`);
+  }
+}
+
+export class InvalidRateError extends DomainError {
+  constructor(detail: string) {
+    super('FX_INVALID_RATE', `Invalid exchange rate: ${detail}.`);
+  }
+}
+
+export class InvalidTransitionError extends DomainError {
+  constructor(from: string, to: string) {
+    super(
+      'ORDER_INVALID_TRANSITION',
+      `Transition ${from} -> ${to} is not allowed by the order state table.`,
+    );
+  }
+}
+
+export class GuardFailedError extends DomainError {
+  constructor(guard: string) {
+    super('ORDER_GUARD_FAILED', `Order transition guard failed: ${guard}.`);
+  }
+}
+
+export class UnbalancedPostingError extends DomainError {
+  constructor(detail: string) {
+    super('LEDGER_UNBALANCED_POSTING', `Posting is not balanced: ${detail}.`);
+  }
+}
+
+export class InsufficientFundsError extends DomainError {
+  constructor(account: string) {
+    super(
+      'LEDGER_INSUFFICIENT_FUNDS',
+      `Account ${account} cannot go negative.`,
+    );
+  }
+}
+
+export class IdempotencyConflictError extends DomainError {
+  constructor(key: string) {
+    super(
+      'IDEMPOTENCY_CONFLICT',
+      `Idempotency key ${key} was already used with a different request.`,
+      409,
+    );
+  }
+}
+
+export class ValidationError extends DomainError {
+  constructor(detail: string) {
+    super('VALIDATION_FAILED', detail, 400);
+  }
+}
+
+export class NotFoundError extends DomainError {
+  constructor(what: string) {
+    super('NOT_FOUND', `${what} was not found.`, 404);
+  }
+}

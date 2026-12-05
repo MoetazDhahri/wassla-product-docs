@@ -1,0 +1,24 @@
+{
+  "name": "wassla",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wassla hackathon build — P1 Money workstream first.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=24.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "fast-check": "4.11.0",
+    "typescript": "6.0.3"
+  }
+}
