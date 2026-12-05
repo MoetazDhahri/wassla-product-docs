@@ -25,7 +25,8 @@ sign in. The session is kept in memory only; persisting the refresh token needs
 | Screen | Route | API | Notes |
 |---|---|---|---|
 | Sign in (SC-01/02) | `/` until signed in | `POST /v1/auth/otp/request`, `/verify`, `/v1/auth/logout` | E.164 normalisation (bare 8 digits get +216), resend countdown from `resend_after_seconds`, same idempotency key on retry, sign out clears the device even if offline. |
-| SC-11 Create link | `/` | `POST /v1/links` | Live "Buyer pays", fee and "You receive" from `@wassla/domain`. One idempotency key per payload; retry reuses it. |
+| SC-13 My links | `/` (home after sign-in) | `GET /v1/links` | Loading, empty, error and retry states; cursor pagination ("Show more" keeps what is on screen if a page fails); status chips with symbol and words, unknown statuses shown as disabled; a 401 sends the seller back to sign-in. |
+| SC-11 Create link | `/links/new` | `POST /v1/links` | Live "Buyer pays", fee and "You receive" from `@wassla/domain`. One idempotency key per payload; retry reuses it. |
 
 Fields in the screen catalog that the contract does not carry yet (photo, expiry,
 destination countries, receive currency, voice) are **not** built: the contract

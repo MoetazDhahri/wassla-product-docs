@@ -22,7 +22,7 @@ type Status =
   { kind: 'editing' } | { kind: 'submitting' } | { kind: 'failed'; messageKey: MessageKey };
 
 /** SC-11 Create link: name, price, quantity and shipping, with a live "You receive". */
-export function CreateLinkScreen() {
+export function CreateLinkScreen({ onViewLinks }: { onViewLinks?: () => void } = {}) {
   const client = useApi();
   const { t, lang } = useI18n();
   const [values, setValues] = useState<CreateLinkValues>(EMPTY_VALUES);
@@ -113,6 +113,13 @@ export function CreateLinkScreen() {
             {created.share_url}
           </Text>
         </View>
+        {onViewLinks ? (
+          <Button
+            label={t('createLink.ready.viewLinks')}
+            onPress={onViewLinks}
+            testID="view-links"
+          />
+        ) : null}
         <Button label={t('createLink.ready.again')} variant="secondary" onPress={startAgain} />
       </Screen>
     );
@@ -120,6 +127,14 @@ export function CreateLinkScreen() {
 
   return (
     <Screen>
+      {onViewLinks ? (
+        <Button
+          label={t('createLink.ready.viewLinks')}
+          variant="quiet"
+          onPress={onViewLinks}
+          testID="back-to-links"
+        />
+      ) : null}
       <Text variant="title-l">{t('createLink.title')}</Text>
       <Text tone="secondary">{t('createLink.intro')}</Text>
 

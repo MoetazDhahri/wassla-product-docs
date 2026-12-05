@@ -43,6 +43,18 @@ const FORMAT_LOCALE = {
   en: 'en-IE',
 } as const;
 
+/** Formats an ISO date for display, for example "12 Dec 2026". Digits are always Western. */
+export function formatDate(iso: string, lang: keyof typeof FORMAT_LOCALE): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(FORMAT_LOCALE[lang], {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 /** Formats EUR cents for display. Digits are always Western, even in Arabic. */
 export function formatEuro(minor: number, lang: keyof typeof FORMAT_LOCALE): string {
   return new Intl.NumberFormat(FORMAT_LOCALE[lang], { style: 'currency', currency: 'EUR' }).format(

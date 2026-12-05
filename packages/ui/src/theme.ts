@@ -46,6 +46,32 @@ export const color = {
   onAction: palette('sand-0'),
 } as const;
 
+/** Status chip colours: a tint, a text colour that passes contrast on it, and a hairline. */
+export const chipColor = {
+  success: {
+    background: palette('green-bg'),
+    foreground: palette('green-fg'),
+    line: palette('green-line'),
+  },
+  warning: {
+    background: palette('amber-bg'),
+    foreground: palette('amber-fg'),
+    line: palette('amber-line'),
+  },
+  danger: {
+    background: palette('red-bg'),
+    foreground: palette('red-fg'),
+    line: palette('red-line'),
+  },
+  neutral: {
+    background: palette('sand-100'),
+    foreground: semantic('text-secondary'),
+    line: palette('sand-300'),
+  },
+} as const;
+
+export type ChipTone = keyof typeof chipColor;
+
 export const space = {
   s1: tokens.space['space-1'] ?? 4,
   s2: tokens.space['space-2'] ?? 8,
