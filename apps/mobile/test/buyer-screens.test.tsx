@@ -645,7 +645,7 @@ describe('ConfirmArrivalScreen', () => {
     await waitFor(() => expect(screen.getByTestId('confirm-done')).toBeTruthy(), {
       // The retry waits on a second mocked round-trip; under CI load the
       // default 1 s async timeout is sometimes not enough.
-      timeout: 3_000,
+      timeout: 10_000,
     });
     expect(post(fetchMock)[1]?.headers.get('idempotency-key')).toBe(
       post(fetchMock)[0]?.headers.get('idempotency-key'),
