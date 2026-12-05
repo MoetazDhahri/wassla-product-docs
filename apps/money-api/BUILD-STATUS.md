@@ -46,7 +46,7 @@ Status is about this repository, not about merging to `main`.
 
 | Ticket | Gap |
 |---|---|
-| `S-13` | PDF/QR rendering and P4 scores |
+| `S-13` | Khalil's P1 backend is complete (snapshot, versions, public verification). The signed PDF and QR are `P4-039`; export UI is `P4-040`; BHS/FRS scores are P4. |
 
 ### Decision on `P1-041`
 
