@@ -16,6 +16,7 @@ CREATE TABLE money.campaigns (
   fee_bps integer NOT NULL DEFAULT 400 CHECK (fee_bps BETWEEN 0 AND 10000),
   version integer NOT NULL DEFAULT 0 CHECK (version >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
   activated_at timestamptz,
   closed_at timestamptz,
   settled_at timestamptz
