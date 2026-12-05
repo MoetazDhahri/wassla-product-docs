@@ -1,6 +1,14 @@
 import type { Lang } from '@wassla/ui';
 import { buyerArTN, buyerEn, buyerFr } from './buyer-messages';
 import { buyerPayArTN, buyerPayEn, buyerPayFr } from './buyer-pay-messages';
+import { walletArTN, walletEn, walletFr } from './wallet-messages';
+import { verificationArTN, verificationEn, verificationFr } from './verification-messages';
+import { fulfilmentArTN, fulfilmentEn, fulfilmentFr } from './fulfilment-messages';
+import { cardsArTN, cardsEn, cardsFr } from './cards-messages';
+import { booksArTN, booksEn, booksFr } from './books-messages';
+import { passportArTN, passportEn, passportFr } from './passport-messages';
+import { accountArTN, accountEn, accountFr } from './account-messages';
+import { crowdfundingArTN, crowdfundingEn, crowdfundingFr } from './crowdfunding-messages';
 import { navArTN, navEn, navFr } from './nav-messages';
 
 /**
@@ -235,6 +243,14 @@ const en = {
   ...buyerEn,
   ...navEn,
   ...buyerPayEn,
+  ...walletEn,
+  ...verificationEn,
+  ...fulfilmentEn,
+  ...cardsEn,
+  ...booksEn,
+  ...passportEn,
+  ...accountEn,
+  ...crowdfundingEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -480,6 +496,14 @@ const fr: Record<MessageKey, string> = {
   ...buyerFr,
   ...navFr,
   ...buyerPayFr,
+  ...walletFr,
+  ...verificationFr,
+  ...fulfilmentFr,
+  ...cardsFr,
+  ...booksFr,
+  ...passportFr,
+  ...accountFr,
+  ...crowdfundingFr,
 };
 
 // [CONFIRM] every string below needs native Tunisian review.
@@ -706,6 +730,14 @@ const arTN: Record<MessageKey, string> = {
   ...buyerArTN,
   ...navArTN,
   ...buyerPayArTN,
+  ...walletArTN,
+  ...verificationArTN,
+  ...fulfilmentArTN,
+  ...cardsArTN,
+  ...booksArTN,
+  ...passportArTN,
+  ...accountArTN,
+  ...crowdfundingArTN,
 };
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, fr, 'ar-TN': arTN };
