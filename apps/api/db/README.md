@@ -12,6 +12,7 @@ db/
     auth/       users, otp_challenges, sessions
     kyc/        cases, documents, payout_accounts
     risk/       rules, cases
+    money/      ledger, escrow orders, payouts, cards, Passport and partner operations
     disputes/   disputes, events
     documents/  private object metadata
     audit/      append-only entries plus agent tool/model fields

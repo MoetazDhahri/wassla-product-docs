@@ -47,6 +47,7 @@ describe.skipIf(!hasDatabase)('database roles, migrations and seed', () => {
         'migrations_auth',
         'migrations_kyc',
         'migrations_risk',
+        'migrations_money',
         'migrations_disputes',
         'migrations_documents',
         'migrations_audit',
@@ -61,10 +62,23 @@ describe.skipIf(!hasDatabase)('database roles, migrations and seed', () => {
     const { rows } = await adminPool.query<{ nspname: string }>(
       `SELECT nspname FROM pg_namespace
        WHERE nspname = ANY($1::text[]) ORDER BY nspname`,
-      [['platform', 'auth', 'kyc', 'risk', 'disputes', 'documents', 'audit', 'ops', 'billing']],
+      [
+        [
+          'platform',
+          'auth',
+          'kyc',
+          'risk',
+          'money',
+          'disputes',
+          'documents',
+          'audit',
+          'ops',
+          'billing',
+        ],
+      ],
     );
 
-    expect(rows.map((row) => row.nspname)).toHaveLength(9);
+    expect(rows.map((row) => row.nspname)).toHaveLength(10);
   });
 
   it('lets the app role read and write but never alter or drop tables', async () => {

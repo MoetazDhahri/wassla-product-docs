@@ -227,6 +227,9 @@ importers:
       '@wassla/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@wassla/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@wassla/observability':
         specifier: workspace:*
         version: link:../../packages/observability

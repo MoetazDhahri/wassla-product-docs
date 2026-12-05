@@ -142,7 +142,7 @@ export function previewSellerAmounts(input: PreviewInput): SellerPreview {
   const quote: FxQuote = quoteFx({
     direction: 'EUR_TO_TND',
     amountMinor: netMinor,
-    rateMicro: input.rateMicro,
+    ...(input.rateMicro === undefined ? {} : { rateMicro: input.rateMicro }),
     issuedAt: assertValidDate(input.issuedAt, 'issuedAt'),
   });
 
