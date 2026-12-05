@@ -11,7 +11,8 @@ Platform (`P2-009`).
 | Lifetime | 5 minutes |
 | Attempts | 5, then a 15-minute lock |
 | Resend cooldown | 60 seconds |
-| Request limits | 5 per phone per hour; 10 per device per hour |
+| Request limits | 5 per phone per hour; 20 per phone per 24 hours; 10 per device per hour |
+| Abuse signals | Device burst at 5 per hour; optional alert sink for phone/device limits |
 | Storage | HMAC-SHA256 with `OTP_HASH_PEPPER`; plaintext code never stored |
 | Reuse | One active code per phone and purpose; consumed on success |
 | New user | Created at KYC level `L0` |
@@ -90,6 +91,40 @@ await sessions.logoutAll(user.id);
 The API keeps `API_ROUTE_ACCESS` in `apps/api/src/http/access.ts`; the server's
 route-name type is derived from it, so a new route cannot ship without an access
 rule.
+
+## Step-up proofs (`P2-043`)
+
+`StepUpService` asks for a fresh OTP before a sensitive action:
+
+```ts
+const started = await stepUp.request({
+  userId,
+  phoneNumber,
+  action: "WITHDRAWAL",
+  amountMinor: 50_000,
+  currency: "EUR",
+  biometricRequired: true,
+});
+
+const proof = await stepUp.complete({
+  challengeId: started.challengeId,
+  code,
+  biometricVerified: true,
+});
+
+await stepUp.consume({
+  proofToken: proof.proofToken,
+  action: "WITHDRAWAL",
+  amountMinor: 50_000,
+  currency: "EUR",
+});
+```
+
+- A proof is bound to one action, amount and currency.
+- It expires after five minutes and can be consumed once.
+- Withdrawals, card reveal, consent and auto-payout map to the OTP purpose.
+- Request, issue and consume results are audited.
+- A biometric requirement blocks issuance until the caller confirms it.
 
 ## Errors
 
