@@ -450,6 +450,8 @@ importers:
         specifier: workspace:*
         version: link:../domain
 
+  packages/shipping: {}
+
   packages/ui:
     dependencies:
       '@wassla/design-tokens':
