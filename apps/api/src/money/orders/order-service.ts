@@ -272,7 +272,7 @@ export class OrderService {
 
   async getEvents(orderId: string): Promise<readonly Record<string, unknown>[]> {
     const { rows } = await this.pool.query<Record<string, unknown>>(
-      `SELECT seq, id, order_seq, type, from_state, to_state, actor_type,
+      `SELECT id, order_seq, type, from_state, to_state, actor_type,
               actor_id, reason_code, evidence_json, order_version_after,
               occurred_at, prev_hash, row_hash
          FROM money.order_events
