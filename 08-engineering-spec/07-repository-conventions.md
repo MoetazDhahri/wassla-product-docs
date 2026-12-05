@@ -209,6 +209,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-017` | Ops order queue and detail: state/seller/amount/date filters, paginated newest-first list, full event timeline with actor and time, ledger postings, an audited detail read, and a 1,000-order query under two seconds; unit and integration tests |
 | `P2-019` | Ops KYC review: oldest-first queue with a 24-hour age timer and overdue highlight, document images through 10-minute signed links, reason codes required for approve and reject, audited document/case reads and decisions, L1 grant and seller notification; unit and integration tests |
 | `P2-021` | RIB ownership check: normalized name comparison with Arabic transliteration, 0.90/0.75 thresholds (`BR-KYC-07`), stored score/decision, verified/pending/rejected account state, an audit entry without names or RIB, and `assertPayoutAllowed`; unit and integration tests |
+| `P2-023` | Minimal dispute backend: buyer can open a dispute only on `SHIPPED`/`DELIVERED_PENDING`; the dispute row and the `DISPUTED` transition commit in one transaction; reason, text, time and buyer contact stored; `dispute.opened` audited; open queue query; integration tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -222,6 +223,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - RIB ownership v0 uses name similarity at the planning thresholds; the reviewer queue for `REVIEW` accounts and the field-level encryption at rest are `P2-026` and later Ops work.
 - The Ops console ships the shell, the read-only order queue/detail and the KYC review path. The in-memory demo gateway is sandbox-only; the API OTP/MFA adapter, Ops actions (notes, flags, refunds), the HTTP route adapter and the production web framework arrive with `P2-025`, `P2-030` and later Ops tickets. KYC notification delivery stays with the notifications module (`P4-010`).
 - `checkLimits` v0 covers the catalog table for all levels and both currencies at the planning rate; live partner FX, per-entry-point usage aggregation and the full rules engine are `P2-022`, `P2-033` and `P2-034`. The internal OpenAPI operations are documented but not yet mounted in the API runtime.
+- The dispute service is backend-only in this slice; the buyer HTTP route and the Ops queue/decision UI are `P2-024` and the checkout wiring.
 - The seller profile service exists; the protected `GET/PATCH /v1/me` and `GET /v1/limits` HTTP wiring is still owned by the protected API layer. The mobile settings screen already consumes the OpenAPI shapes.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
