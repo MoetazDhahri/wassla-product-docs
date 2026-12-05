@@ -82,14 +82,39 @@ A failure raises `LinkValidationError` with the field name, so the screen can hi
 
 Latin terms are matched as whole words, so "cachemire" is not caught by a `cash` rule; non-Latin terms are matched as substrings because word boundaries do not exist for them. The default list is deliberately narrow — it does not block "médicament" in general, only prescription and controlled substances — because over-blocking a legitimate seller is the worse failure.
 
-## 5. Tests
+## 5. Service (`P4-007`)
+
+`LinkService` owns the API behaviour: create, read, list, activate, pause, cancel and expire. Persistence is an injected `LinkRepository`, so the rules are tested without a database; `apps/api` supplies the Postgres implementation and the routes.
+
+```ts
+const service = new LinkService({ repository, now, publicBaseUrl, idFactory, pricingVersion });
+const { link, publicUrl, buyerTotalMinor } = await service.create({
+  sellerId, request, eligibility, idempotencyKey,
+});
+await service.activate(sellerId, link.id, eligibility);
+```
+
+| Rule | Behaviour |
+|---|---|
+| Ownership | Another seller's id returns `LinkNotFoundError`, never "forbidden" (`P2-011`) |
+| Idempotency | Same key and body returns the first link; same key and different body raises `IdempotencyConflictError` (`BR-SEC-08`) |
+| Drafting | An L0 seller may save a draft; the L0 rule only blocks activation |
+| Publishing | Activation runs the `P4-008` checks and raises `LinkStateError` with the issues |
+| Limit and goods | Prohibited goods and the per-order limit block the save itself (`BL12` §2.2) |
+| Cancel | Maps to `DISABLED`, because `BL12` §2.3 offers pause and expiry rather than deletion |
+| Expiry | `expire(id)` and the `expireDue()` sweep move an active link past its time to `EXPIRED` |
+| Preview | The view returns the public URL and `price × quantity + shipping`; the fee is added by the Fee preview endpoint |
+
+`InMemoryLinkRepository` backs the tests and the demo server; it is single-process by design.
+
+## 6. Tests
 
 ```powershell
 cd packages/links
 node --test
 ```
 
-## 6. Divergence from the other documents
+## 7. Divergence from the other documents
 
 | Document | Status list | This package |
 |---|---|---|

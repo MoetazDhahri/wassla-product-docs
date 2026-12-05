@@ -42,6 +42,22 @@ export type {
   ProhibitedGoodsRule,
   SellerEligibility,
 } from './validation.ts';
+
+export {
+  IdempotencyConflictError,
+  LinkNotFoundError,
+  LinkService,
+  LinkStateError,
+} from './service.ts';
+export type {
+  CreateLinkCommand,
+  CreateLinkRequest,
+  LinkRepository,
+  LinkServiceOptions,
+  LinkView,
+} from './service.ts';
+
+export { InMemoryLinkRepository } from './memory-repository.ts';
 export type {
   CreatedVia,
   DestinationCountry,
