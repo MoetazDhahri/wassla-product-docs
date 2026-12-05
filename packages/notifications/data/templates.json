@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "key": "order.held.seller",
+      "notificationId": "NT-O03",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "whatsapp", "sms"],
+      "params": ["buyerFirstName", "product", "amount", "shipByDate"],
+      "locales": {
+        "ar-TN": {
+          "title": "الفلوس وصلت",
+          "body": "{buyerFirstName} خلّص على {product}. المبلغ {amount}. لازم تشحن قبل {shipByDate}."
+        },
+        "fr": {
+          "title": "Paiement reçu",
+          "body": "{buyerFirstName} a payé pour {product}. Montant : {amount}. Expédiez avant le {shipByDate}."
+        },
+        "en": {
+          "title": "Payment received",
+          "body": "{buyerFirstName} paid for {product}. Amount: {amount}. Ship before {shipByDate}."
+        }
+      }
+    },
+    {
+      "key": "order.held.buyer",
+      "notificationId": "NT-O04",
+      "audience": "buyer",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["email"],
+      "params": ["orderRef", "sellerFirstName", "amount", "nextStep"],
+      "locales": {
+        "ar-TN": {
+          "title": "تمّ استلام الخلاص",
+          "body": "الطلبية {orderRef} من {sellerFirstName}. المبلغ {amount}. {nextStep}"
+        },
+        "fr": {
+          "title": "Paiement reçu",
+          "body": "Commande {orderRef} chez {sellerFirstName}. Montant : {amount}. {nextStep}"
+        },
+        "en": {
+          "title": "Payment received",
+          "body": "Order {orderRef} from {sellerFirstName}. Amount: {amount}. {nextStep}"
+        }
+      }
+    },
+    {
+      "key": "order.shipped.buyer",
+      "notificationId": "NT-O13",
+      "audience": "buyer",
+      "priority": "action",
+      "mandatory": true,
+      "channels": ["email"],
+      "params": ["orderRef", "trackingRef", "deliveryWindow"],
+      "locales": {
+        "ar-TN": {
+          "title": "الطلبية تمّت شحنتها",
+          "body": "الطلبية {orderRef} في الطريق. التتبّع: {trackingRef}. مدّة الوصول: {deliveryWindow}."
+        },
+        "fr": {
+          "title": "Commande expédiée",
+          "body": "La commande {orderRef} est en route. Suivi : {trackingRef}. Délai : {deliveryWindow}."
+        },
+        "en": {
+          "title": "Order shipped",
+          "body": "Order {orderRef} is on its way. Tracking: {trackingRef}. Delivery window: {deliveryWindow}."
+        }
+      }
+    },
+    {
+      "key": "order.delivered.buyer",
+      "notificationId": "NT-O14",
+      "audience": "buyer",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["email", "push"],
+      "params": ["orderRef", "confirmWindow"],
+      "locales": {
+        "ar-TN": {
+          "title": "وصلت الطلبية",
+          "body": "الطلبية {orderRef} وصلت. أكّد الوصول ولا بلّغ على مشكل في {confirmWindow}."
+        },
+        "fr": {
+          "title": "Commande livrée",
+          "body": "La commande {orderRef} est arrivée. Confirmez la réception ou signalez un problème sous {confirmWindow}."
+        },
+        "en": {
+          "title": "Order delivered",
+          "body": "Order {orderRef} has arrived. Confirm delivery or report a problem within {confirmWindow}."
+        }
+      }
+    },
+    {
+      "key": "order.confirmed.seller",
+      "notificationId": "NT-O22",
+      "audience": "seller",
+      "priority": "action",
+      "mandatory": true,
+      "channels": ["push", "in-app"],
+      "params": ["orderRef", "releaseTiming"],
+      "locales": {
+        "ar-TN": {
+          "title": "الزبون أكّد الوصول",
+          "body": "الطلبية {orderRef}. {releaseTiming}."
+        },
+        "fr": {
+          "title": "Le client a confirmé la réception",
+          "body": "Commande {orderRef}. {releaseTiming}."
+        },
+        "en": {
+          "title": "The buyer confirmed delivery",
+          "body": "Order {orderRef}. {releaseTiming}."
+        }
+      }
+    },
+    {
+      "key": "order.released.seller",
+      "notificationId": "NT-O23",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "whatsapp", "sms"],
+      "params": ["orderRef", "amount", "fee", "net", "balance"],
+      "locales": {
+        "ar-TN": {
+          "title": "الفلوس دخلت للبورصة",
+          "body": "الطلبية {orderRef}. المبلغ {amount}، العمولة {fee}، الصافي {net}. الرصيد {balance}."
+        },
+        "fr": {
+          "title": "Paiement libéré",
+          "body": "Commande {orderRef}. Montant {amount}, frais {fee}, net {net}. Solde {balance}."
+        },
+        "en": {
+          "title": "Payment released",
+          "body": "Order {orderRef}. Amount {amount}, fee {fee}, net {net}. Balance {balance}."
+        }
+      }
+    },
+    {
+      "key": "order.released.buyer",
+      "notificationId": "NT-O24",
+      "audience": "buyer",
+      "priority": "informational",
+      "mandatory": false,
+      "channels": ["email"],
+      "params": ["orderRef"],
+      "locales": {
+        "ar-TN": {
+          "title": "الطلبية كملت",
+          "body": "الطلبية {orderRef} كملت. يعطيك الصحة."
+        },
+        "fr": {
+          "title": "Commande terminée",
+          "body": "La commande {orderRef} est terminée. Merci."
+        },
+        "en": {
+          "title": "Order complete",
+          "body": "Order {orderRef} is complete. Thank you."
+        }
+      }
+    },
+    {
+      "key": "link.expired.seller",
+      "notificationId": "NT-O02",
+      "audience": "seller",
+      "priority": "informational",
+      "mandatory": false,
+      "channels": ["push", "in-app"],
+      "params": ["product", "ordersCount"],
+      "locales": {
+        "ar-TN": {
+          "title": "اللينك وفا",
+          "body": "اللينك متاع {product} وفى. عدد الطلبيات: {ordersCount}."
+        },
+        "fr": {
+          "title": "Lien expiré",
+          "body": "Le lien pour {product} a expiré. Commandes : {ordersCount}."
+        },
+        "en": {
+          "title": "Link expired",
+          "body": "The link for {product} has expired. Orders: {ordersCount}."
+        }
+      }
+    },
+    {
+      "key": "otp.login",
+      "notificationId": "NT-X01",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["sms"],
+      "params": ["code", "validity"],
+      "locales": {
+        "ar-TN": {
+          "title": "كود الدخول",
+          "body": "الكود متاعك {code}. صالح {validity}. ما تعطيهش لحد."
+        },
+        "fr": {
+          "title": "Code de connexion",
+          "body": "Votre code est {code}. Valable {validity}. Ne le partagez pas."
+        },
+        "en": {
+          "title": "Sign-in code",
+          "body": "Your code is {code}. Valid for {validity}. Do not share it."
+        }
+      }
+    }
+  ]
+}

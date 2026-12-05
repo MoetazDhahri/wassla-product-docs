@@ -11,12 +11,12 @@
 export class MoneyError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "MoneyError";
+    this.name = 'MoneyError';
   }
 }
 
 /** Rejects anything that is not an exact safe integer. */
-export function assertMinor(value: number, label = "amount"): number {
+export function assertMinor(value: number, label = 'amount'): number {
   if (!Number.isSafeInteger(value)) {
     throw new MoneyError(`${label} must be a safe integer in minor units, got ${value}`);
   }
@@ -24,7 +24,7 @@ export function assertMinor(value: number, label = "amount"): number {
 }
 
 /** Rejects negatives and fractions. Money functions never accept either. */
-export function assertNonNegativeMinor(value: number, label = "amount"): number {
+export function assertNonNegativeMinor(value: number, label = 'amount'): number {
   const minor = assertMinor(value, label);
   if (minor < 0) {
     throw new MoneyError(`${label} must not be negative, got ${minor}`);
@@ -39,7 +39,7 @@ export function assertNonNegativeMinor(value: number, label = "amount"): number 
  */
 export function roundHalfUpDiv(numerator: bigint, denominator: bigint): bigint {
   if (denominator <= 0n) {
-    throw new MoneyError("denominator must be a positive integer");
+    throw new MoneyError('denominator must be a positive integer');
   }
   const negative = numerator < 0n;
   const magnitude = negative ? -numerator : numerator;
