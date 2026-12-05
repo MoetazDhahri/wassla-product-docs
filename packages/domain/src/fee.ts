@@ -15,12 +15,7 @@
  *   7. net plus fee equals the amount, to the cent.
  */
 
-import {
-  assertNonNegativeMinor,
-  roundHalfUpDiv,
-  toMinor,
-  MoneyError
-} from "./money.ts";
+import { assertNonNegativeMinor, roundHalfUpDiv, toMinor, MoneyError } from './money.ts';
 
 /** Percentage of the order total charged as a fee, `BR-FEE-01`. */
 export const FEE_RATE_PERCENT = 4;
@@ -30,6 +25,12 @@ export const MIN_FEE_MINOR = 100;
 
 /** Smallest order total a payment link may charge, in EUR cents, `BR-FEE-09`. */
 export const MIN_ORDER_TOTAL_MINOR = 1_000;
+
+/**
+ * Upper bound used by the property tests: 3,000,000 cents (€30,000), the range
+ * named in the computation-test table of `BL03` §4.
+ */
+export const MAX_PROPERTY_CENTS = 3_000_000;
 
 export interface FeeBreakdown {
   /** Amount the fee applies to, in EUR cents. */
@@ -54,25 +55,21 @@ export function computeFee(amountMinor: number): number {
 
 /** Returns the amount, the fee and the seller net for a released amount. */
 export function computeFeeBreakdown(amountMinor: number): FeeBreakdown {
-  assertNonNegativeMinor(amountMinor, "amount");
+  assertNonNegativeMinor(amountMinor, 'amount');
 
   if (amountMinor === 0) {
     return { amountMinor: 0, feeMinor: 0, netMinor: 0 };
   }
 
-  const percentageFee = roundHalfUpDiv(
-    BigInt(amountMinor) * BigInt(FEE_RATE_PERCENT),
-    100n
-  );
-  const flooredFee =
-    percentageFee < BigInt(MIN_FEE_MINOR) ? BigInt(MIN_FEE_MINOR) : percentageFee;
+  const percentageFee = roundHalfUpDiv(BigInt(amountMinor) * BigInt(FEE_RATE_PERCENT), 100n);
+  const flooredFee = percentageFee < BigInt(MIN_FEE_MINOR) ? BigInt(MIN_FEE_MINOR) : percentageFee;
   const cappedFee = flooredFee > BigInt(amountMinor) ? BigInt(amountMinor) : flooredFee;
 
   const feeMinor = toMinor(cappedFee);
   const netMinor = amountMinor - feeMinor;
 
   if (netMinor + feeMinor !== amountMinor) {
-    throw new MoneyError("fee invariant violated: net plus fee must equal the amount");
+    throw new MoneyError('fee invariant violated: net plus fee must equal the amount');
   }
 
   return { amountMinor, feeMinor, netMinor };
@@ -84,13 +81,13 @@ export function computeFeeBreakdown(amountMinor: number): FeeBreakdown {
  */
 export function computeFeeAfterRefund(
   orderTotalMinor: number,
-  refundedMinor: number
+  refundedMinor: number,
 ): FeeBreakdown {
-  assertNonNegativeMinor(orderTotalMinor, "orderTotal");
-  assertNonNegativeMinor(refundedMinor, "refunded");
+  assertNonNegativeMinor(orderTotalMinor, 'orderTotal');
+  assertNonNegativeMinor(refundedMinor, 'refunded');
 
   if (refundedMinor > orderTotalMinor) {
-    throw new MoneyError("refunded amount cannot exceed the order total");
+    throw new MoneyError('refunded amount cannot exceed the order total');
   }
 
   return computeFeeBreakdown(orderTotalMinor - refundedMinor);

@@ -1,0 +1,89 @@
+# @wassla/links
+
+**Purpose:** the payment-link domain of `P4-004`: the fields a link owns, its states, the reuse rule of `BR-ORD-13` and the checkout guards of `BL12` §5. Pure functions only; the API and the database arrive in `P4-007`.
+**Owner:** Hadyl (P4 Business core)
+**Ticket:** `P4-004`
+**Reviewer:** P3
+**Related:** [Payment link and checkout rules](../../01-business-logic/12-payment-link-and-checkout-rules.md) · [Data model §3.3](../../02-architecture/04-data-model.md) · [Escrow and order lifecycle](../../01-business-logic/02-escrow-and-order-lifecycle.md) · [Fees and FX](../domain/README.md)
+
+---
+
+> **Status:** domain model only. No HTTP, no persistence, no slug generator. The caller passes the public id, the slug, the expiry and the clock in.
+
+## 1. What is implemented
+
+| Area | File | Behaviour |
+|---|---|---|
+| Types | `src/types.ts` | `PaymentLink`, `LinkStatus`, `DestinationCountry`, `ReceiveCurrency`, `LinkGuard` |
+| Creation | `src/link.ts` | `createPaymentLink` validates `BL12` §2.1/§2.2 and returns a `DRAFT` |
+| Reuse | `src/link.ts` | `isReusable` — quantity above 1 is reusable (`BR-ORD-13`) |
+| Totals | `src/link.ts` | `orderTotalMinor` and `linkTotalMinor` — price × quantity + shipping (`BR-ORD-10`) |
+| States | `src/link.ts` | `activateLink`, `pauseLink`, `disableLink`, `effectiveStatus` |
+| Guards | `src/link.ts` | `checkLink`, `isPayable` — not found, paused, expired, sold out, country not served |
+| Tests | `test/link.test.ts` | 14 tests across fields, states, reuse, totals and guards |
+
+## 2. States
+
+`BL12` §2.3 is the authority here, not the backlog and not the data-model table:
+
+| State | Meaning |
+|---|---|
+| `DRAFT` | Private; never payable; the seller is still editing |
+| `ACTIVE` | Payable until expiry or until stock reaches zero |
+| `PAUSED` | Seller paused it; open orders continue, new checkouts blocked |
+| `EXPIRED` | Past `expiresAt`; derived by `effectiveStatus` even before a timer writes it |
+| `DISABLED` | Ops takedown; reads as "not found" to the buyer, so the reason is not leaked |
+
+`SOLD_OUT` is **not** a stored state: it is derived from `quantityRemaining` and returned by `checkLink` as the `OUT_OF_STOCK` guard.
+
+## 3. Checkout guards (`BL12` §5)
+
+`checkLink` evaluates in the documented order and returns one code:
+
+| Result | When |
+|---|---|
+| `LINK_NOT_FOUND` | Missing, still a `DRAFT`, or `DISABLED` |
+| `LINK_PAUSED` | Seller paused it |
+| `LINK_EXPIRED` | Past `expiresAt` |
+| `OUT_OF_STOCK` | `quantityRemaining` is zero |
+| `COUNTRY_NOT_SERVED` | Buyer's country is not in `allowedCountries` |
+| `OK` | Payable |
+
+## 4. Validation (`BL12` §2.2)
+
+| Field | Rule |
+|---|---|
+| `id` | At least 128 bits of randomness, base64url (`BR-CHK-01`) |
+| `title` | 3 to 80 characters |
+| `description` | Up to 500 characters |
+| `refundPolicyText` | Up to 300 characters |
+| `unitPriceMinor` | Integer EUR cents, at least €1.00 |
+| `shippingMinor` | Integer EUR cents, zero allowed |
+| `quantityTotal` | 1 to 999 |
+| `allowedCountries` | At least one of France, Italy, Germany (`BR-ORD-12`) |
+| `expiresAt` | Between 1 and 30 days away, default 7 (`BR-CHK-02`) |
+| `imageFileIds` | At most 5 |
+
+A failure raises `LinkValidationError` with the field name, so the screen can highlight the field without naming the person.
+
+## 5. Tests
+
+```powershell
+cd packages/links
+node --test
+```
+
+## 6. Divergence from the other documents
+
+| Document | Status list | This package |
+|---|---|---|
+| `BL12` §2.3 (business logic) | `DRAFT`, `ACTIVE`, `PAUSED`, `EXPIRED`, `DISABLED` | **Followed** |
+| `06-workstreams/p4-...` `P4-004` | "active, used, expired, cancelled" | Not followed: those are order outcomes, not link states |
+| `02-architecture/04-data-model.md` §3.3 | `DRAFT`, `ACTIVE`, `EXPIRED`, `DISABLED`, `SOLD_OUT` | Data model updated to match `BL12`, with `SOLD_OUT` documented as derived |
+
+The README source-of-truth order puts the business-logic file above the architecture file and the backlog, so `BL12` wins. A catalog entry in `01-business-logic/00-business-rules-catalog.md` should settle the link status list for good.
+
+## Open questions
+
+1. Does a reusable link decrement `quantityRemaining` at checkout start or at capture? `BL12` §7 only says a sold-out link fails at `BY-01` and `BY-03`. `P4-007` must pick one and `P1-010` must agree.
+2. Is the per-order limit checked against `linkTotalMinor` (worst case) or the buyer's chosen quantity? CP-1 is a creation-time check, so this package exposes both.

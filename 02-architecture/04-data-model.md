@@ -170,10 +170,11 @@ Supporting tables of `auth`: `sessions` (refresh token hash, device, expiry, rev
 | goods_category | enum | From the allowed list (`BR-GDS-01`); prohibited goods blocked (`BR-GDS-02`) | C1 | no |
 | unit_price_minor, shipping_minor | bigint | Non-negative; unit price greater than zero | C1 | no |
 | currency | enum | `EUR` by default (`BR-ORD-10`) | C1 | no |
+| receive_currency | enum | `EUR` or `TND`, snapshot of the seller setting at creation; never changes the buyer price (`BR-FX-02`) | C1 | no |
 | allowed_countries | list | Subset of France, Italy, Germany (`BR-ORD-12`) | C1 | no |
 | quantity_total, quantity_remaining | integer | Null means a single-use link (`BR-ORD-13`); remaining never below zero | C1 | no |
 | refund_policy_text | text | Seller's written policy (decision table row "changed their mind") | C0 | no |
-| status | enum | `DRAFT`, `ACTIVE`, `EXPIRED`, `DISABLED`, `SOLD_OUT` | C1 | no |
+| status | enum | `DRAFT`, `ACTIVE`, `PAUSED`, `EXPIRED`, `DISABLED` (`BL12` §2.3). `SOLD_OUT` is derived from `quantity_remaining`, not stored | C1 | no |
 | expires_at | timestamp | Creation plus 7 days (`BR-ORD-01`) | C1 | no |
 | created_via | enum | `APP`, `VOICE`, `ASSISTANT`, `API` | C1 | no |
 | agent_run_id | UUID | Optional; set when an agent drafted it | C1 | no |

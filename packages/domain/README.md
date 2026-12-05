@@ -19,7 +19,6 @@
 | FX quotes | `src/fx.ts` | `quoteFx`, `isExpired`, the planning rate and the 30-second expiry |
 | Seller preview | `src/preview.ts` | `previewSellerAmounts` (fee + net + TND estimate) and `buyerTotal` (total only) |
 | Tests | `test/*.test.ts` | The 16 fee fixtures, the F1–F6 FX fixtures, 1,000+ random property cases and the buyer-api snapshot |
-
 ## 2. Fee contract (`BL03` §1)
 
 | Rule | Behaviour |
@@ -60,7 +59,18 @@ quote.isEstimate;  // true
 isExpired(quote, new Date(Date.now() + 31_000)); // true
 ```
 
-## 4. Tests
+## 4. Seller preview (`P4-020`)
+
+`previewSellerAmounts` is the read-only calculator behind the link screen. It returns the total, the fee, the net, and for a TND seller the converted net with the rate and its estimate flag.
+
+```ts
+previewSellerAmounts({ unitPriceMinor: 7_000, shippingMinor: 1_000 });
+// { totalMinor: 8000, feeMinor: 320, netMinor: 7680, settlement: { currency: "EUR", amountMinor: 7680 } }
+```
+
+`buyerTotal` is a separate shape with only `totalMinor` and `currency`, built from an allow-list so a change to the seller preview cannot leak the fee to the buyer (`BR-FEE-02`).
+
+## 5. Tests
 
 ```powershell
 cd packages/domain
@@ -69,7 +79,7 @@ node --test
 
 The suite is deterministic: the FX tests construct quotes from a fixed `issuedAt`, and the property tests use a seeded generator rather than `Math.random`.
 
-## 5. Known divergences
+## 6. Known divergences
 
 | Document | Status values | Resolution here |
 |---|---|---|
