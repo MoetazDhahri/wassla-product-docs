@@ -2,11 +2,13 @@
 
 **Purpose:** define what each AI agent may do, what it must never do, how it asks, confirms and refuses, and how its behaviour is evaluated, in plain rules that the prompts and the test harness must follow.
 **Owner:** P4 (Business & Intelligence)
-**Related:** [Rules catalog](./00-business-rules-catalog.md) · [Domain glossary](./01-domain-glossary.md) · [AI architecture](../02-architecture/07-ai-architecture.md) · [Buyer and seller chat](./14-buyer-seller-chat.md) · [Books, inventory, Academy and Growth](./10-books-inventory-academy-growth.md) · [Passport and scores](./08-passport-and-scores.md) · [KYC and risk](./07-kyc-risk-and-fraud.md) · [Edge cases](./13-edge-cases-and-failure-modes.md) · [Agent guardrails](../04-decisions/ADR-010-ai-agent-guardrails.md) · [Darija speech](../04-decisions/ADR-011-darija-speech-strategy.md) · [Content and microcopy](../03-design/07-content-and-microcopy.md)
+**Related:** [Rules catalog](./00-business-rules-catalog.md) · [Domain glossary](./01-domain-glossary.md) · [AI architecture](../02-architecture/07-ai-architecture.md) · [Buyer and seller chat](./14-buyer-seller-chat.md) · [Autonomous bill payments](./15-autonomous-bill-payments.md) · [Books, inventory, Academy and Growth](./10-books-inventory-academy-growth.md) · [Passport and scores](./08-passport-and-scores.md) · [KYC and risk](./07-kyc-risk-and-fraud.md) · [Edge cases](./13-edge-cases-and-failure-modes.md) · [Agent guardrails](../04-decisions/ADR-010-ai-agent-guardrails.md) · [Autonomous actions](../04-decisions/ADR-022-autonomous-ai-actions-and-bill-payments.md) · [Darija speech](../04-decisions/ADR-011-darija-speech-strategy.md) · [Content and microcopy](../03-design/07-content-and-microcopy.md)
 
 ---
 
 > **Status:** behaviour is `[v1]` where it follows an existing rule; thresholds and refusal wordings marked `[PROPOSED]` need team agreement. All Darija (Arabic script) example strings are `[CONFIRM]` pending native review. This file describes behaviour, not prompts or code.
+>
+> **Proposed autonomy:** ADR-022 and [file 15](./15-autonomous-bill-payments.md) propose A4 bill payments inside a mandate. The v1 rules in this file still apply until ADR-022 is accepted for real money. The demo is simulated.
 
 ## 1. Shared rules for every agent
 
