@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Button, Screen, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { SectionNav, type Section } from '../../components/SectionNav';
@@ -14,7 +14,13 @@ import {
   type Transaction,
 } from '../money/money-api';
 import { orderStateLook } from '../orders/look';
+import { ORDER_FILTERS, type OrderFilter } from '../orders/look';
 import { TransactionRow } from '../transactions/TransactionRow';
+
+/** A state the order list can filter, or undefined for one it cannot. */
+function asOrderFilter(state: string): OrderFilter | undefined {
+  return (ORDER_FILTERS as readonly string[]).includes(state) ? (state as OrderFilter) : undefined;
+}
 
 const RECENT_COUNT = 5;
 
@@ -23,10 +29,13 @@ export function HomeScreen({
   onCreate,
   onSeeAll,
   onNavigate,
+  onOpenOrders,
 }: {
   onCreate: () => void;
   onSeeAll: () => void;
   onNavigate?: (section: Section) => void;
+  /** Opens the order list filtered by the state that was tapped. */
+  onOpenOrders?: (filter: OrderFilter) => void;
 }) {
   const client = useApi();
   const { t, lang } = useI18n();
@@ -67,7 +76,9 @@ export function HomeScreen({
         </View>
       ) : null}
 
-      {dashboard.state.kind === 'ready' ? <Money dashboard={dashboard.state.value} /> : null}
+      {dashboard.state.kind === 'ready' ? (
+        <Money dashboard={dashboard.state.value} onOpenOrders={onOpenOrders} />
+      ) : null}
 
       <Button label={t('home.action.newLink')} onPress={onCreate} testID="home-new-link" />
 
@@ -108,7 +119,13 @@ export function HomeScreen({
   );
 }
 
-function Money({ dashboard }: { dashboard: Dashboard }) {
+function Money({
+  dashboard,
+  onOpenOrders,
+}: {
+  dashboard: Dashboard;
+  onOpenOrders?: ((filter: OrderFilter) => void) | undefined;
+}) {
   const { t, lang } = useI18n();
   const counts = Object.entries<number>(dashboard.counts_by_state).filter(([, count]) => count > 0);
   return (
@@ -145,16 +162,38 @@ function Money({ dashboard }: { dashboard: Dashboard }) {
         </Text>
       ) : (
         <View testID="order-counts" style={{ gap: space.s2 }}>
-          {counts.map(([state, count]) => (
-            <View
-              key={state}
-              testID={`count-${state}`}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}
-            >
-              <Text tone="secondary">{t(orderStateLook(state).labelKey)}</Text>
-              <Text>{count}</Text>
-            </View>
-          ))}
+          {counts.map(([state, count]) => {
+            const filter = asOrderFilter(state);
+            const row = (
+              <>
+                <Text tone="secondary">{t(orderStateLook(state).labelKey)}</Text>
+                <Text>{count}</Text>
+              </>
+            );
+            const rowStyle = {
+              flexDirection: 'row' as const,
+              justifyContent: 'space-between' as const,
+              gap: space.s3,
+            };
+
+            // Only a state the order list can filter opens a list; the rest
+            // stay plain text rather than jumping to an unfiltered page.
+            return onOpenOrders !== undefined && filter !== undefined ? (
+              <Pressable
+                key={state}
+                testID={`count-${state}`}
+                accessibilityRole="button"
+                onPress={() => onOpenOrders(filter)}
+                style={rowStyle}
+              >
+                {row}
+              </Pressable>
+            ) : (
+              <View key={state} testID={`count-${state}`} style={rowStyle}>
+                {row}
+              </View>
+            );
+          })}
         </View>
       )}
     </>

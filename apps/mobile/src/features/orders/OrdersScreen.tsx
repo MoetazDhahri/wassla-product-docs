@@ -20,14 +20,17 @@ type State =
 export function OrdersScreen({
   onOpen,
   onNavigate,
+  initialFilter = 'ALL',
 }: {
   onOpen: (orderId: string) => void;
   onNavigate?: (section: Section) => void;
+  /** Pre-selects a state, so a dashboard count can open its own list. */
+  initialFilter?: OrderFilter;
 }) {
   const client = useApi();
   const { signOut } = useSession();
   const { t } = useI18n();
-  const [filter, setFilter] = useState<OrderFilter>('ALL');
+  const [filter, setFilter] = useState<OrderFilter>(initialFilter);
   const [state, setState] = useState<State>({ kind: 'loading' });
   // Ignores a response that arrives after the filter changed or the screen left.
   const generation = useRef(0);

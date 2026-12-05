@@ -124,6 +124,14 @@ describe('OrdersScreen', () => {
     expect(urlAt(fetchMock, 0).searchParams.has('state')).toBe(false);
   });
 
+  it('starts on the state the dashboard passed in', async () => {
+    const fetchMock = vi.fn(async () => json({ items: [], next_cursor: null }));
+    mount(fetchMock, <OrdersScreen initialFilter="SHIPPED" onOpen={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('orders-empty')).toBeTruthy());
+    expect(urlAt(fetchMock, 0).searchParams.get('state')).toBe('SHIPPED');
+  });
+
   it('opens an order when it is tapped', async () => {
     const fetchMock = vi.fn(async () => json({ items: [order(1)], next_cursor: null }));
     const onOpen = vi.fn();
