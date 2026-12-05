@@ -1,0 +1,43 @@
+name: wassla
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: wassla-postgres
+    environment:
+      POSTGRES_DB: wassla
+      POSTGRES_USER: wassla_migrator
+      POSTGRES_PASSWORD: wassla_migrator_local
+    ports:
+      - '5432:5432'
+    volumes:
+      - wassla-postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U wassla_migrator -d wassla']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    container_name: wassla-redis
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory-policy
+      - noeviction
+    ports:
+      - '6379:6379'
+    volumes:
+      - wassla-redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  wassla-postgres-data:
+  wassla-redis-data:
