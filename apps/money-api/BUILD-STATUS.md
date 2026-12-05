@@ -92,6 +92,7 @@ No approval inside the window creates a `DECLINED` authorization with reason
 | `P1-063` | Snapshot/restore CLI implemented; rehearsal on demo host remains |
 | `P1-064` | Fallback plan in `DEMO-FALLBACK.md`; actual recordings remain |
 | `C-15` | Real e-wallet agreement/API |
+| `C-13` | Tokenization fails closed; the real partner widget needs partner sandbox support |
 
 ## Branches
 
@@ -125,3 +126,9 @@ The work is a stack of feature branches (no merge to `main`):
 26. `feat/p1-044-statement-reconciliation`
 27. `feat/p1-053-card-3ds`
 28. `feat/p1-review-fixes`
+29. `feat/p1-card-stepups`
+30. `feat/p1-032-balances-pagination`
+31. `feat/p1-045-monthly-statement`
+32. `feat/p1-order-evidence-signals`
+33. `feat/p1-047-reserve-release`
+34. `feat/p1-023-delivery-review`
