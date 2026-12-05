@@ -54,11 +54,27 @@ const html = renderOpsSectionPage({
 
 ```bash
 pnpm --filter @wassla/ops-console test
+pnpm --filter @wassla/ops-console test:integration
 pnpm --filter @wassla/ops-console typecheck
 ```
 
 The tests cover the idle policy, role navigation, the two-step login, the
-banner, forbidden sections and the no-seller-data rule.
+banner, forbidden sections and the no-seller-data rule. The order suite adds
+filters, timeline ordering, ledger postings, the audited detail read and a
+1,000-order query under two seconds.
+
+## Order queue and detail (`P2-017`)
+
+- `PgOpsOrderRepository` reads `money.orders`, `money.order_events` and the
+  ledger postings; the in-memory repository is for the shell and tests.
+- Filters: state, seller id, min/max total and a date range. The page is
+  newest-first, 25 per page by default and capped at 100.
+- `getDetail()` writes `ops.order.viewed` **before** returning the timeline, so
+  an Ops read is never unaudited. A missing order returns `null` and writes
+  nothing.
+- The timeline is ordered by `occurredAt` then `orderSeq`; each row shows the
+  actor, the transition and the reason code when present.
+
 
 ## Not in this slice
 

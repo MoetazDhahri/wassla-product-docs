@@ -8,12 +8,18 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.test.json",
-    "test": "vitest run test/unit"
+    "test": "vitest run test/unit",
+    "test:integration": "vitest run test/integration"
   },
   "dependencies": {
     "@wassla/api-client": "workspace:*",
+    "@wassla/audit": "workspace:*",
     "@wassla/auth": "workspace:*",
     "@wassla/design-tokens": "workspace:*",
-    "@wassla/ui": "workspace:*"
+    "@wassla/ui": "workspace:*",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
   }
 }

@@ -61,3 +61,27 @@ export {
   type SimulationBanner,
 } from './simulation.js';
 export { generateTotp, verifyTotp, type TotpOptions } from './totp.js';
+export * from './orders/types.js';
+export {
+  filterOrders,
+  matchesOrderFilter,
+  parseOrderFilter,
+  parsePage,
+  sortOrders,
+} from './orders/filter.js';
+export { actorLabel, orderTimeline, transitionLabel } from './orders/timeline.js';
+export {
+  InMemoryOpsOrderRepository,
+  MemoryOpsAuditWriter,
+  type OpsAuditWriter,
+  type OpsOrderRepository,
+  type OpsOrderSeed,
+  type SeededLedgerPosting,
+  type SeededOrderEvent,
+} from './orders/repository.js';
+export { PgOpsOrderRepository } from './orders/postgres-repository.js';
+export {
+  renderOrderDetailPage,
+  renderOrderFilters,
+  renderOrderQueuePage,
+} from './orders/render.js';
