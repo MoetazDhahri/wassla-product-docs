@@ -7,8 +7,11 @@ import {
   ValidationError,
   conversionPostings,
   convert,
+  suspenseCreditPosting,
+  suspenseReturnPosting,
   tndToEur,
   topUpPosting,
+  topUpSuspensePosting,
   type CurrencyCode,
 } from '@wassla/domain';
 import { withTransaction, type Db } from '../db/database.js';
@@ -52,6 +55,18 @@ export interface FxQuote {
   readonly usedAt: string | null;
 }
 
+export interface TopUpRecord {
+  readonly id: string;
+  readonly sellerId: string;
+  readonly amountMinor: number;
+  readonly currency: 'EUR' | 'TND';
+  readonly reference: string | null;
+  readonly status: 'CREDITED' | 'SUSPENSE';
+  readonly resolution: 'CREDIT' | 'RETURN' | null;
+  readonly createdAt: string;
+  readonly resolvedAt: string | null;
+}
+
 interface SettingsRow {
   seller_id: string;
   kyc_level: KycLevel;
@@ -76,6 +91,18 @@ interface QuoteRow {
   created_at: string;
   expires_at: string;
   used_at: string | null;
+}
+
+interface TopUpRow {
+  id: string;
+  seller_id: string;
+  amount_minor: number;
+  currency: 'EUR' | 'TND';
+  reference: string | null;
+  status: 'CREDITED' | 'SUSPENSE';
+  resolution: 'CREDIT' | 'RETURN' | null;
+  created_at: string;
+  resolved_at: string | null;
 }
 
 /** BR-WAL-05 caps, in EUR cents. */
@@ -179,20 +206,65 @@ export class WalletService {
   topUp(
     sellerId: string,
     input: { amountMinor: number; ownName: boolean; reference?: string },
-  ): { topUpId: string; settings: SettingsView; wallet: unknown } {
+  ): {
+    topUpId: string;
+    status: 'CREDITED' | 'SUSPENSE';
+    settings: SettingsView;
+    wallet: unknown;
+  } {
     const settings = this.ensureSettings(sellerId);
     if (settings.kycLevel !== 'L2' && settings.kycLevel !== 'L3') {
-      throw new ValidationError('a top-up requires KYC level L2 or higher');
-    }
-    if (!input.ownName) {
       throw new ValidationError(
-        'the transfer must come from an account in the seller own name',
+        'a top-up requires KYC level L2 or higher. Verify more to reach L2.',
       );
     }
     const amount = Money.of(input.amountMinor, 'EUR');
     if (amount.minor < 100) {
       throw new ValidationError('the minimum top-up is €1.00');
     }
+
+    if (!input.ownName) {
+      return withTransaction(this.db, () => {
+        const now = this.clock.now();
+        const topUpId = `topup_${randomUUID()}`;
+        this.db
+          .prepare(
+            `INSERT INTO topups
+               (id, seller_id, amount_minor, currency, reference, status, created_at)
+             VALUES (?, ?, ?, 'EUR', ?, 'SUSPENSE', ?)`,
+          )
+          .run(
+            topUpId,
+            sellerId,
+            amount.minor,
+            input.reference ?? null,
+            now.toISOString(),
+          );
+        this.ledger.post(
+          topUpSuspensePosting({
+            topUpId,
+            amount,
+            effectiveAt: now,
+          }),
+          now,
+        );
+        emitOutbox(this.db, {
+          eventType: 'wallet.topup.suspense',
+          aggregateType: 'WALLET',
+          aggregateId: sellerId,
+          aggregateVersion: 0,
+          payload: { amountMinor: amount.minor, currency: 'EUR', topUpId },
+          occurredAt: now,
+        });
+        return {
+          topUpId,
+          status: 'SUSPENSE' as const,
+          settings: this.getSettings(sellerId),
+          wallet: this.orders.wallet(sellerId),
+        };
+      });
+    }
+
     const cap = LEVEL_CAP_MINOR_EUR[settings.kycLevel];
     const projected = this.projectedBalanceMinor(sellerId) + amount.minor;
     if (projected > cap) {
@@ -236,10 +308,95 @@ export class WalletService {
       });
       return {
         topUpId,
+        status: 'CREDITED' as const,
         settings: this.getSettings(sellerId),
         wallet: this.orders.wallet(sellerId),
       };
     });
+  }
+
+  /** Ops resolves an own-name mismatch: credit the seller or return the money. */
+  resolveTopUp(topUpId: string, action: 'CREDIT' | 'RETURN'): TopUpRecord {
+    return withTransaction(this.db, () => {
+      const topUp = this.getTopUp(topUpId);
+      if (topUp.resolvedAt !== null) return topUp;
+      if (topUp.status !== 'SUSPENSE') {
+        throw new ValidationError('this top-up is not in suspense');
+      }
+      const amount = Money.of(topUp.amountMinor, topUp.currency);
+      const now = this.clock.now();
+      if (action === 'CREDIT') {
+        const settings = this.ensureSettings(topUp.sellerId);
+        const cap = LEVEL_CAP_MINOR_EUR[settings.kycLevel];
+        if (this.projectedBalanceMinor(topUp.sellerId) + amount.minor > cap) {
+          throw new ValidationError(
+            `crediting this top-up would exceed the wallet cap of ${cap} cents`,
+          );
+        }
+        this.ledger.post(
+          suspenseCreditPosting({
+            topUpId,
+            sellerId: topUp.sellerId,
+            amount,
+            effectiveAt: now,
+          }),
+          now,
+        );
+      } else {
+        this.ledger.post(
+          suspenseReturnPosting({
+            topUpId,
+            amount,
+            effectiveAt: now,
+          }),
+          now,
+        );
+      }
+      this.db
+        .prepare(
+          `UPDATE topups
+              SET resolution = ?, resolved_at = ?,
+                  status = CASE WHEN ? = 'CREDIT' THEN 'CREDITED' ELSE status END
+            WHERE id = ?`,
+        )
+        .run(action, now.toISOString(), action, topUpId);
+      emitOutbox(this.db, {
+        eventType: 'wallet.topup.resolved',
+        aggregateType: 'WALLET',
+        aggregateId: topUp.sellerId,
+        aggregateVersion: 0,
+        payload: { topUpId, resolution: action, amountMinor: amount.minor },
+        occurredAt: now,
+      });
+      return this.getTopUp(topUpId);
+    });
+  }
+
+  getTopUp(topUpId: string): TopUpRecord {
+    const row = this.db
+      .prepare('SELECT * FROM topups WHERE id = ?')
+      .get(topUpId) as unknown as TopUpRow | undefined;
+    if (row === undefined) throw new NotFoundError(`top-up ${topUpId}`);
+    return {
+      id: row.id,
+      sellerId: row.seller_id,
+      amountMinor: row.amount_minor,
+      currency: row.currency,
+      reference: row.reference,
+      status: row.status,
+      resolution: row.resolution,
+      createdAt: row.created_at,
+      resolvedAt: row.resolved_at,
+    };
+  }
+
+  listSuspenseTopUps(): readonly TopUpRecord[] {
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM topups WHERE status = 'SUSPENSE' AND resolved_at IS NULL ORDER BY created_at",
+      )
+      .all() as unknown as TopUpRow[];
+    return rows.map((row) => this.getTopUp(row.id));
   }
 
   /** P1-042: a 30-second quote; the rate is the sandbox planning rate. */

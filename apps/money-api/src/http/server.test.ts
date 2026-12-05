@@ -963,6 +963,61 @@ test('HTTP: review verdict holds the release until Ops clears the risk', async (
   }
 });
 
+test('HTTP: non-own-name top-up goes to suspense and Ops can credit it', async () => {
+  const api = await startApi();
+  try {
+    await api.call(
+      'POST',
+      '/v1/sandbox/sellers/seller-hamdi/level',
+      { level: 'L2' },
+      nextKey('level-suspense'),
+    );
+    const topUp = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/topups',
+      { amountMinor: 5000, ownName: false, reference: 'BANK-X' },
+      nextKey('suspense-topup'),
+    );
+    assert.equal(topUp.status, 200);
+    const topUpData = topUp.body['data'] as Record<string, unknown>;
+    assert.equal(topUpData['status'], 'SUSPENSE');
+
+    const before = await api.call('GET', '/v1/sellers/seller-hamdi/wallet');
+    const beforeEur = (
+      (before.body['data'] as Record<string, unknown>)['currencies'] as Array<
+        Record<string, unknown>
+      >
+    ).find((row) => row['currency'] === 'EUR');
+    assert.equal(beforeEur?.['available'] ?? 0, 0);
+
+    const queue = await api.call('GET', '/v1/ops/topups');
+    const queued = queue.body['data'] as Array<Record<string, unknown>>;
+    assert.equal(queued.length, 1);
+
+    const resolved = await api.call(
+      'POST',
+      `/v1/ops/topups/${String(topUpData['topUpId'])}/resolve`,
+      { action: 'CREDIT' },
+      nextKey('resolve-suspense'),
+    );
+    assert.equal(resolved.status, 200);
+    assert.equal(
+      (resolved.body['data'] as Record<string, unknown>)['resolution'],
+      'CREDIT',
+    );
+
+    const after = await api.call('GET', '/v1/sellers/seller-hamdi/wallet');
+    const afterEur = (
+      (after.body['data'] as Record<string, unknown>)['currencies'] as Array<
+        Record<string, unknown>
+      >
+    ).find((row) => row['currency'] === 'EUR');
+    assert.equal(afterEur?.['available'], 5000);
+  } finally {
+    await api.close();
+  }
+});
+
 test('HTTP: Passport generation, public verification and withdrawal', async () => {
   const api = await startApi();
   try {

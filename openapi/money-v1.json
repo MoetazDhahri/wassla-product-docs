@@ -1399,6 +1399,36 @@
           "200": { "description": "Order risk verdict ALLOW", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } }
         }
       }
+    },
+    "/v1/ops/topups": {
+      "get": {
+        "operationId": "listSuspenseTopUps",
+        "tags": ["Ops"],
+        "responses": { "200": { "description": "Unresolved non-own-name top-ups" } }
+      }
+    },
+    "/v1/ops/topups/{topUpId}/resolve": {
+      "parameters": [{ "$ref": "#/components/parameters/TopUpId" }],
+      "post": {
+        "operationId": "resolveSuspenseTopUp",
+        "tags": ["Ops"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["action"],
+                "properties": {
+                  "action": { "type": "string", "enum": ["CREDIT", "RETURN"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Top-up credited or returned" } }
+      }
     }
   },
   "components": {
@@ -1478,6 +1508,12 @@
       },
       "QrPaymentId": {
         "name": "qrPaymentId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "TopUpId": {
+        "name": "topUpId",
         "in": "path",
         "required": true,
         "schema": { "type": "string" }

@@ -525,5 +525,13 @@ export const MIGRATIONS: readonly Migration[] = [
         ON qr_payments (seller_id, status, created_at DESC);
     `,
   },
+  {
+    version: 13,
+    name: 'topup_suspense_resolution',
+    sql: `
+      ALTER TABLE topups ADD COLUMN resolution TEXT CHECK (resolution IN ('CREDIT','RETURN'));
+      ALTER TABLE topups ADD COLUMN resolved_at TEXT;
+    `,
+  },
 ];
 

@@ -42,18 +42,21 @@ test('wallet defaults to L1 and refuses a top-up until L2', () => {
   );
 });
 
-test('an L2 top-up must be in the seller own name and credits AVAILABLE', () => {
+test('an L2 own-name top-up credits AVAILABLE; a mismatch is held', () => {
   const { wallet, ledger } = setup();
   wallet.setKycLevel(SELLER, 'L2');
-  assert.throws(
-    () => wallet.topUp(SELLER, { amountMinor: 1000, ownName: false }),
-    /own name/,
-  );
+  const mismatch = wallet.topUp(SELLER, {
+    amountMinor: 1000,
+    ownName: false,
+  });
+  assert.equal(mismatch.status, 'SUSPENSE');
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 0);
   const result = wallet.topUp(SELLER, {
     amountMinor: 20_000,
     ownName: true,
     reference: 'BANK-1',
   });
+  assert.equal(result.status, 'CREDITED');
   assert.match(result.topUpId, /^topup_/);
   assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 20_000);
   assert.equal(result.settings.projectedMinorEur, 20_000);
@@ -73,6 +76,53 @@ test('the L2 balance cap is enforced at top-up', () => {
   const view = wallet.getSettings(SELLER);
   assert.equal(view.projectedMinorEur, 500_000);
   assert.equal(view.remainingMinorEur, 0);
+});
+
+test('a non-own-name top-up goes to suspense, then Ops can credit it', () => {
+  const { wallet, ledger } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  const result = wallet.topUp(SELLER, {
+    amountMinor: 5000,
+    ownName: false,
+    reference: 'BANK-X',
+  });
+  assert.equal(result.status, 'SUSPENSE');
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-221', undefined, 'EUR').minor, 5000);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 5000);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+  assert.equal(wallet.listSuspenseTopUps().length, 1);
+
+  const resolved = wallet.resolveTopUp(result.topUpId, 'CREDIT');
+  assert.equal(resolved.status, 'CREDITED');
+  assert.equal(resolved.resolution, 'CREDIT');
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 5000);
+  assert.equal(ledger.getBalance('LA-221', undefined, 'EUR').minor, 0);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+  assert.equal(wallet.listSuspenseTopUps().length, 0);
+});
+
+test('Ops can return an unmatched top-up without crediting the seller', () => {
+  const { wallet, ledger } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  const result = wallet.topUp(SELLER, {
+    amountMinor: 5000,
+    ownName: false,
+  });
+  const resolved = wallet.resolveTopUp(result.topUpId, 'RETURN');
+  assert.equal(resolved.resolution, 'RETURN');
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-221', undefined, 'EUR').minor, 0);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 0);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+});
+
+test('below L2 the refusal names the upgrade step', () => {
+  const { wallet } = setup();
+  assert.throws(
+    () => wallet.topUp(SELLER, { amountMinor: 1000, ownName: true }),
+    /Verify more to reach L2/,
+  );
 });
 
 test('a EUR quote converts at 3.400 and is single-use', () => {

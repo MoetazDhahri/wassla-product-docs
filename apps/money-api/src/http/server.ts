@@ -977,6 +977,31 @@ async function handle(
     return;
   }
 
+  if (method === 'GET' && path === '/v1/ops/topups') {
+    sendJson(response, 200, { data: context.wallet.listSuspenseTopUps() });
+    return;
+  }
+
+  const resolveTopUp = path.match(/^\/v1\/ops\/topups\/([^/]+)\/resolve$/);
+  if (method === 'POST' && resolveTopUp?.[1] !== undefined) {
+    const topUpId = decodeURIComponent(resolveTopUp[1]);
+    const action = requireString(body, 'action');
+    if (action !== 'CREDIT' && action !== 'RETURN') {
+      throw new ValidationError('action must be CREDIT or RETURN');
+    }
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'TOPUP',
+      topUpId,
+      () => context.wallet.resolveTopUp(topUpId, action),
+    );
+    return;
+  }
+
   if (method === 'POST' && path === '/v1/sandbox/fee-sweep') {
     sendJson(response, 200, { data: context.orders.sweepFees() });
     return;

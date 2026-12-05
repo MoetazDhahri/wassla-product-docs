@@ -179,6 +179,7 @@ export type PostingKind =
   | 'P-06c'
   | 'P-07a'
   | 'P-07b'
+  | 'P-07c'
   | 'P-08'
   | 'P-09a'
   | 'P-09b'
@@ -557,6 +558,64 @@ export function topUpPosting(input: {
     [
       line('LA-101', 'DEBIT', input.amount),
       line('LA-202', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
+
+/** P-07b: incoming money that cannot be matched to an own-name account. */
+export function topUpSuspensePosting(input: {
+  topUpId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-07b',
+    {
+      idempotencyRef: `top-up-suspense:${input.topUpId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-101', 'DEBIT', input.amount),
+      line('LA-221', 'CREDIT', input.amount),
+    ],
+  );
+}
+
+/** P-07c credit: Ops matched the transfer to the seller. */
+export function suspenseCreditPosting(input: {
+  topUpId: string;
+  sellerId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-07c',
+    {
+      idempotencyRef: `top-up-credit:${input.topUpId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-221', 'DEBIT', input.amount),
+      line('LA-202', 'CREDIT', input.amount, input.sellerId),
+    ],
+  );
+}
+
+/** P-07c return: Ops sends the unmatched money back to the sender. */
+export function suspenseReturnPosting(input: {
+  topUpId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-07c',
+    {
+      idempotencyRef: `top-up-return:${input.topUpId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-221', 'DEBIT', input.amount),
+      line('LA-101', 'CREDIT', input.amount),
     ],
   );
 }
