@@ -14,11 +14,19 @@ KYC L0/L1 model. **Owner:** P2 Trust & Platform (`P2-013`).
 Limits are exposed as `KYC_LEVEL_CONFIG` and mirror BL00 section D. The catalog
 remains the source of truth if a number changes.
 
-- `submitCase()` opens or resubmits an L1 case.
+- `submitCase()` opens or resubmits an L1 case; pass `L2` or `L3` for the next
+  level's evidence case.
 - `reviewDocument()` is Ops-only; a rejection requires a reason and leaves the
   case **open** with `reason_code` readable by the seller.
 - `approveL1()` grants L1 only when all four required documents are `APPROVED`.
   It updates `auth.users`, writes `kyc.level_history` and audits the decision.
+- `evaluateL2Upgrade()` grants L2 only when the activity proof is approved and
+  there are three released orders with no dispute (`BR-KYC-03`). It runs
+  automatically when Ops approves an `ACTIVITY_PROOF`, and is safe to call after
+  every release.
+- `approveL3()` grants L3 only from L2 with an approved company document.
+- `reduceLevel()` lets Ops downgrade with a written reason; every level change
+  is written to history and audited.
 - A document must have `scan_status = CLEAN` before it can be reviewed.
 
 ## Use
@@ -49,7 +57,8 @@ pnpm --filter @wassla/kyc test:integration
 ```
 
 The integration suite covers full L1 approval, level history, readable document
-rejection, missing documents and quarantined documents.
+rejection, missing documents, quarantined documents, L2 automatic upgrade and
+the L3/downgrade path.
 
 ## Limits (`P2-015`)
 

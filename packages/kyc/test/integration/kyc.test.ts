@@ -25,7 +25,7 @@ describe.skipIf(!hasDatabase)('KYC integration', () => {
     await pool.end();
   });
 
-  async function createSeller(level: 'L0' | 'L1' = 'L0'): Promise<string> {
+  async function createSeller(level: 'L0' | 'L1' | 'L2' | 'L3' = 'L0'): Promise<string> {
     const id = randomUUID();
     await pool.query(
       `INSERT INTO auth.users (id, phone_e164, kyc_level)
@@ -168,5 +168,65 @@ describe.skipIf(!hasDatabase)('KYC integration', () => {
       currency: 'EUR',
     });
     expect(limits.resetsAt.toISOString()).toBe('2026-12-31T23:00:00.000Z');
+  });
+
+  it('upgrades to L2 after the proof is approved and three clean releases exist', async () => {
+    const sellerId = await createSeller('L1');
+    const { caseId } = await service.submitCase(sellerId);
+    const proofId = await createDocument(caseId, 'ACTIVITY_PROOF');
+    await service.reviewDocument({
+      documentId: proofId,
+      reviewerId,
+      decision: 'APPROVED',
+    });
+
+    for (let index = 0; index < 3; index += 1) {
+      await createOrder(sellerId, 8_000, 'RELEASED', new Date('2026-12-15T10:00:00Z'));
+    }
+
+    const result = await service.evaluateL2Upgrade({ userId: sellerId, reviewerId });
+    expect(result).toEqual({ upgraded: true, level: 'L2', reasons: [] });
+    expect(await service.getLevel(sellerId)).toBe('L2');
+
+    const history = await pool.query(
+      `SELECT from_level, to_level, reason_code
+       FROM kyc.level_history
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [sellerId],
+    );
+    expect(history.rows[0]).toMatchObject({
+      from_level: 'L1',
+      to_level: 'L2',
+      reason_code: 'activity_proof_and_three_released_orders',
+    });
+  });
+
+  it('allows an Ops L3 approval and an audited downgrade', async () => {
+    const sellerId = await createSeller('L2');
+    const { caseId } = await service.submitCase(sellerId, 'L3');
+    const companyId = await createDocument(caseId, 'COMPANY_DOCUMENT');
+    await service.reviewDocument({
+      documentId: companyId,
+      reviewerId,
+      decision: 'APPROVED',
+    });
+
+    await expect(service.approveL3({ userId: sellerId, reviewerId })).resolves.toEqual({
+      previousLevel: 'L2',
+      level: 'L3',
+    });
+    expect(await service.getLevel(sellerId)).toBe('L3');
+
+    await expect(
+      service.reduceLevel({
+        userId: sellerId,
+        reviewerId,
+        toLevel: 'L2',
+        reasonCode: 'risk_review',
+      }),
+    ).resolves.toEqual({ previousLevel: 'L3', level: 'L2' });
+    expect(await service.getLevel(sellerId)).toBe('L2');
   });
 });
