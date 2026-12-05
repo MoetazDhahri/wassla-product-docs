@@ -23,14 +23,9 @@ export function tabForPath(pathname: string): TabKey | null {
   return null;
 }
 
-/** True for the buyer's pages and the sign-in state, where the seller's bars must not show. */
+/** True for the public pages (`/p` link, `/o` order, `/c` campaign), where the seller's bars must not show. */
 export function hidesSellerChrome(pathname: string): boolean {
-  return (
-    pathname === '/p' ||
-    pathname.startsWith('/p/') ||
-    pathname === '/o' ||
-    pathname.startsWith('/o/')
-  );
+  return ['/p', '/o', '/c'].some((root) => pathname === root || pathname.startsWith(`${root}/`));
 }
 
 const GLYPH: Record<TabKey, string> = {

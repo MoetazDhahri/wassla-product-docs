@@ -27,6 +27,8 @@ describe('hidesSellerChrome', () => {
   it('hides the seller bars on the buyer pages only', () => {
     expect(hidesSellerChrome('/p/atelier-hamdi')).toBe(true);
     expect(hidesSellerChrome('/o/123/confirm')).toBe(true);
+    expect(hidesSellerChrome('/c/school-trip')).toBe(true);
+    expect(hidesSellerChrome('/campaigns')).toBe(false);
     expect(hidesSellerChrome('/orders')).toBe(false);
     expect(hidesSellerChrome('/products')).toBe(false);
   });
