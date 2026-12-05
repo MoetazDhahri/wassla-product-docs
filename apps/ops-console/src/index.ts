@@ -2,11 +2,62 @@ import { createWasslaClient } from '@wassla/api-client';
 import { tokens } from '@wassla/design-tokens';
 
 /**
- * Ops console placeholder for P2-001. Login, role navigation, the simulation
- * banner and OP-xx screens arrive with P2-016 and P2-017.
+ * Ops console foundation. Login, role navigation, the simulation banner and the
+ * OP-xx layout shell arrive with P2-016; individual queues arrive with later
+ * tickets.
  */
 export const APP_PACKAGE = '@wassla/ops-console' as const;
 export const APP_THEME_VERSION = tokens.meta.version;
 export const mockApiClient = createWasslaClient({
   baseUrl: 'http://localhost:4010',
 });
+
+export { OpsCaseContext, type SellerLevel, type SellerSummary } from './case-context.js';
+export {
+  DEMO_OTP_CODE,
+  DEMO_STAFF_DIRECTORY,
+  DEMO_TOTP_SECRET,
+  createDemoOpsAuthGateway,
+  type DemoStaff,
+} from './demo-gateway.js';
+export {
+  idleTimeSummary,
+  renderLoginPage,
+  renderOpsSectionPage,
+  renderOpsShell,
+  type OpsLoginPageInput,
+  type OpsSectionPageInput,
+  type OpsShellInput,
+} from './layout.js';
+export {
+  OpsLoginFlow,
+  maskPhone,
+  type OpsAuthGateway,
+  type OpsLoginError,
+  type OpsLoginState,
+  type OpsLoginStep,
+} from './login.js';
+export {
+  OPS_NAV_ITEMS,
+  canOpenSection,
+  findSection,
+  navigationFor,
+  type OpsNavItem,
+  type OpsSectionId,
+} from './navigation.js';
+export {
+  OPS_IDLE_TIMEOUT_MS,
+  OPS_IDLE_WARNING_MS,
+  OpsSessionError,
+  OpsSessionManager,
+  sessionStatusAt,
+  type OpsSession,
+  type OpsSessionStatus,
+} from './session.js';
+export {
+  OPS_ENVIRONMENTS,
+  simulationBanner,
+  type OpsEnvironment,
+  type SimulationBanner,
+} from './simulation.js';
+export { generateTotp, verifyTotp, type TotpOptions } from './totp.js';
