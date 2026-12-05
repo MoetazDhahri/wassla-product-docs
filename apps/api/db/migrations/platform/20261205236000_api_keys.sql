@@ -1,7 +1,7 @@
 -- Up Migration
 CREATE TABLE platform.api_keys (
   id uuid PRIMARY KEY,
-  seller_id uuid NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
+  seller_id uuid NOT NULL,
   name text NOT NULL,
   key_hash text NOT NULL UNIQUE,
   key_prefix text NOT NULL,
