@@ -49,6 +49,9 @@ export type {
   RetryPolicy,
 } from './dispatcher.ts';
 
+export { EVENT_TEMPLATES, buildTriggeredNotifications, templateKeysForEvent } from './triggers.ts';
+export type { BuildTriggeredInput, TriggerAudiences } from './triggers.ts';
+
 export { FALLBACK_LOCALE, LOCALES } from './types.ts';
 export type {
   Audience,

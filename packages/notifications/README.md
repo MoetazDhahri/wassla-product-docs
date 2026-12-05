@@ -118,14 +118,50 @@ const dispatcher = new NotificationDispatcher({
 
 The retry delay is injected (`sleep`), so the schedule is asserted in the tests without waiting.
 
-## 7. Tests
+## 7. Order-event triggers (`P4-011`)
+
+`buildTriggeredNotifications` turns one domain event into the messages for the right parties.
+
+| Event | Templates |
+|---|---|
+| `order.paid` | `order.held.seller`, `order.held.buyer` |
+| `order.shipped` | `order.shipped.buyer` |
+| `order.delivery.signalled` | `order.delivered.buyer` |
+| `order.confirmed` | `order.confirmed.seller` |
+| `order.released` | `order.released.seller`, `order.released.buyer` |
+
+Every other event sends nothing. `order.held` is absent on purpose: it is emitted with `order.paid`, so mapping both would send the seller two messages for one payment.
+
+```ts
+const records = buildTriggeredNotifications({
+  registry,
+  event: 'order.paid',
+  eventId: 'evt-42',
+  context: { buyerFirstName: 'Sami', product: 'Huile 5L', amount: '€80.00', shipByDate: '17/01',
+             orderRef: 'WS-1', sellerFirstName: 'Hamdi', nextStep: '…' },
+  audiences: { seller: { locale: 'ar-TN' }, buyer: { locale: 'fr' } },
+  now: new Date(),
+});
+```
+
+| Rule | Behaviour |
+|---|---|
+| Parameters | Taken from the template's declared `params`, so the data table cannot drift from the catalog |
+| Missing value | `MissingParameterError`, never a half-filled message |
+| Language | Seller and buyer each get their own locale |
+| Idempotence | The dedupe key is `eventId:audience:templateKey`, stable across a re-delivery |
+| Unknown event | Returns no records |
+
+The test that every mapped key exists in the catalog is the guard against a rename in one place only.
+
+## 8. Tests
 
 ```powershell
 cd packages/notifications
 node --test "test/*.test.ts"
 ```
 
-## 7. Known gaps
+## 9. Known gaps
 
 1. Only the thin-slice events are translated. `P4-017` completes the catalog for every Must event.
 2. The template version is the catalog version, not a per-template integer as `BL11` §5 names it. A per-template `version` field is the better shape and should be added with `P4-017`.
