@@ -16,3 +16,19 @@ export {
 } from "./fee.ts";
 
 export type { FeeBreakdown } from "./fee.ts";
+
+export {
+  EUR_CENT_TO_MILLIME_FACTOR,
+  PLANNING_RATE_MICRO,
+  QUOTE_TTL_MS,
+  RATE_SCALE,
+  assertRateMicro,
+  convert,
+  eurCentsToMillimes,
+  isExpired,
+  isUsable,
+  millimesToEurCents,
+  quoteFx
+} from "./fx.ts";
+
+export type { FxDirection, FxQuote, QuoteFxInput, RateSource } from "./fx.ts";
