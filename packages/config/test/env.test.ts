@@ -6,6 +6,7 @@ const baseEnv = {
   DATABASE_URL: 'postgres://wassla:wassla@localhost:5432/wassla',
   REDIS_URL: 'redis://localhost:6379',
   JWT_SIGNING_KEY: 'test-only-signing-key-0123456789abcdef',
+  OTP_HASH_PEPPER: 'test-only-otp-pepper-0123456789abcdef',
   OTP_PROVIDER_API_KEY: 'test-only-otp-provider-key',
   DOCUMENT_STORAGE_ENDPOINT: 'http://localhost:9000',
   DOCUMENT_STORAGE_BUCKET: 'wassla-documents',

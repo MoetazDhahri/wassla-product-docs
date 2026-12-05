@@ -9,7 +9,7 @@
 db/
   migrations/
     platform/   app_metadata, seed_runs
-    auth/       users, otp_challenges, sessions
+    auth/       users, otp challenges (device, purpose, lock), sessions
     kyc/        cases, documents, payout_accounts
     risk/       rules, cases
     money/      ledger, escrow orders, payouts, cards, Passport and partner operations

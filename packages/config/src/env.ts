@@ -35,6 +35,7 @@ export const envSchema = z.object({
   DATABASE_URL: nonEmpty.url().startsWith('postgres'),
   REDIS_URL: nonEmpty.url().startsWith('redis'),
   JWT_SIGNING_KEY: secret('JWT_SIGNING_KEY', 32),
+  OTP_HASH_PEPPER: secret('OTP_HASH_PEPPER', 32),
   OTP_PROVIDER_API_KEY: secret('OTP_PROVIDER_API_KEY', 12),
   DOCUMENT_STORAGE_ENDPOINT: z.url(),
   DOCUMENT_STORAGE_BUCKET: nonEmpty,
