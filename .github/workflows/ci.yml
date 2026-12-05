@@ -153,7 +153,7 @@ jobs:
       - name: Audit integration (agent fields, redaction, 100k query)
         run: pnpm --filter @wassla/audit test:integration
 
-      - name: OTP integration (sign-up, lockout, expiry, rate limits)
+      - name: OTP and session integration (sign-up, lockout, sessions, roles)
         run: pnpm --filter @wassla/auth test:integration
 
       - name: KYC integration (L1 approval, history, rejection, scan gate)
@@ -161,6 +161,9 @@ jobs:
 
       - name: Document storage integration (private upload, signed expiry, audit)
         run: pnpm --filter @wassla/storage test:integration
+
+      - name: Seller profile integration (fields, KYC name guard, audit)
+        run: pnpm --filter @wassla/profile test:integration
 
   # GitHub Advanced Security is required for dependency review. The repository
   # is private and GHAS is not enabled yet, so this job is opt-in through the
