@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AuditLog } from '@wassla/audit';
 import type { KycDatabase, KycQueryable } from './database.js';
+import { checkRibOwnership, type RibOwnershipDecision } from './rib.js';
 
 export const KYC_LEVELS = ['L0', 'L1', 'L2', 'L3'] as const;
 export type KycLevel = (typeof KYC_LEVELS)[number];
@@ -132,6 +133,21 @@ export interface ApproveL1Result {
   caseId: string;
   previousLevel: KycLevel;
   level: 'L1';
+}
+
+export interface RegisterPayoutAccountInput {
+  sellerId: string;
+  /** Encrypted before storage (P2-026); this service never sees the raw RIB. */
+  ribCiphertext: string;
+  holderName: string;
+  traceId?: string | null;
+}
+
+export interface RegisterPayoutAccountResult {
+  payoutAccountId: string;
+  decision: RibOwnershipDecision;
+  status: 'VERIFIED' | 'PENDING' | 'REJECTED';
+  score: number;
 }
 
 export type L2BlockReason =
@@ -501,6 +517,91 @@ export class KycService {
 
       return { caseId: row.id, previousLevel, level: 'L1' };
     });
+  }
+
+  /**
+   * P2-021: compare the RIB holder with the KYC-verified name before the
+   * account can receive a payout (BR-KYC-02, BR-KYC-07). The score and the
+   * decision are stored; the names and the RIB are never written to the audit
+   * summary.
+   */
+  async registerPayoutAccount(
+    input: RegisterPayoutAccountInput,
+  ): Promise<RegisterPayoutAccountResult> {
+    const user = await this.database.query(
+      `SELECT kyc_verified_name FROM auth.users WHERE id = $1`,
+      [input.sellerId],
+    );
+    const row = user.rows[0] as { kyc_verified_name: string | null } | undefined;
+    if (!row) throw new KycError('not_found', 'Seller not found.', 404);
+    if (!row.kyc_verified_name) {
+      throw new KycError(
+        'requirements_not_met',
+        'Identity must be verified before a bank account can be added.',
+        422,
+      );
+    }
+
+    const check = checkRibOwnership({
+      verifiedName: row.kyc_verified_name,
+      ribHolderName: input.holderName,
+    });
+    const status =
+      check.decision === 'MATCH'
+        ? 'VERIFIED'
+        : check.decision === 'REVIEW'
+          ? 'PENDING'
+          : 'REJECTED';
+    const payoutAccountId = randomUUID();
+
+    await this.database.transaction(async (tx) => {
+      await tx.query(
+        `INSERT INTO kyc.payout_accounts
+           (id, user_id, rib_ciphertext, holder_name, status, name_match_score,
+            ownership_decision, checked_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now())`,
+        [
+          payoutAccountId,
+          input.sellerId,
+          input.ribCiphertext,
+          input.holderName,
+          status,
+          check.score,
+          check.decision,
+        ],
+      );
+
+      await new AuditLog(tx).record({
+        actor: { type: 'seller', id: input.sellerId },
+        action: 'kyc.payout_account.checked',
+        subject: { type: 'payout_account', id: payoutAccountId },
+        outcome: check.decision === 'REJECT' ? 'failure' : 'success',
+        summary: `RIB ownership ${check.decision} (${check.score})`,
+        traceId: input.traceId ?? null,
+      });
+    });
+
+    return { payoutAccountId, decision: check.decision, status, score: check.score };
+  }
+
+  /** A payout is allowed only when the latest RIB is VERIFIED. */
+  async assertPayoutAllowed(sellerId: string): Promise<void> {
+    const result = await this.database.query(
+      `SELECT status FROM kyc.payout_accounts
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [sellerId],
+    );
+    const status = (result.rows[0] as { status: string } | undefined)?.status;
+    if (status !== 'VERIFIED') {
+      throw new KycError(
+        'requirements_not_met',
+        "The payout account must be verified in the seller's own name.",
+        422,
+        { status: status ?? 'MISSING' },
+      );
+    }
   }
 
   async getLevel(userId: string): Promise<KycLevel> {
