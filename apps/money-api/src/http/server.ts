@@ -1,0 +1,379 @@
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
+import { DomainError, ValidationError } from '@wassla/domain';
+import type { OrderService } from '../orders/order-service.js';
+import type { TimerService } from '../orders/timers.js';
+import type { Clock } from '../platform/clock.js';
+import {
+  IdempotencyStore,
+  requestFingerprint,
+} from '../platform/idempotency.js';
+
+export interface AppContext {
+  readonly orders: OrderService;
+  readonly timers: TimerService;
+  readonly idempotency: IdempotencyStore;
+  readonly clock: Clock;
+  readonly environment: string;
+  readonly simulation: boolean;
+}
+
+const MAX_BODY_BYTES = 1_048_576;
+
+export function createAppServer(context: AppContext): Server {
+  return createServer((request, response) => {
+    handle(context, request, response).catch((error: unknown) => {
+      sendError(response, error);
+    });
+  });
+}
+
+async function handle(
+  context: AppContext,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  response.setHeader('Access-Control-Allow-Origin', '*');
+  response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Idempotency-Key');
+  response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  response.setHeader('X-Simulation', String(context.simulation));
+  response.setHeader('X-Environment', context.environment);
+
+  const method = request.method ?? 'GET';
+  if (method === 'OPTIONS') {
+    response.writeHead(204).end();
+    return;
+  }
+
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  const path = url.pathname;
+  const body = method === 'POST' ? asRecord(await readJson(request)) : {};
+
+  if (method === 'GET' && path === '/health') {
+    sendJson(response, 200, { status: 'ok', simulation: context.simulation });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/config') {
+    sendJson(response, 200, {
+      data: {
+        environment: context.environment,
+        simulation: context.simulation,
+        clock: { mode: context.clock.mode, now: context.clock.now().toISOString() },
+        currencies: ['EUR', 'TND'],
+      },
+    });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/orders') {
+    sendJson(response, 200, { data: context.orders.listOrders() });
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/orders') {
+    const sellerId = requireString(body, 'sellerId');
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'SELLER',
+      sellerId,
+      () =>
+        context.orders.createOrder({
+          sellerId,
+          itemTitle: requireString(body, 'itemTitle'),
+          unitPriceMinor: requireInteger(body, 'unitPriceMinor'),
+          quantity: requireInteger(body, 'quantity'),
+          shippingMinor: optionalInteger(body, 'shippingMinor') ?? 0,
+        }),
+    );
+    return;
+  }
+
+  const orderEvents = path.match(/^\/v1\/orders\/([^/]+)\/events$/);
+  if (method === 'GET' && orderEvents?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.orders.getEvents(decodeURIComponent(orderEvents[1])),
+    });
+    return;
+  }
+
+  const orderPath = path.match(/^\/v1\/orders\/([^/]+)$/);
+  if (method === 'GET' && orderPath?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.orders.getOrder(decodeURIComponent(orderPath[1])),
+    });
+    return;
+  }
+
+  const orderAction = path.match(/^\/v1\/orders\/([^/]+)\/(pay|ship|deliver|confirm|release|refund|cancel)$/);
+  if (method === 'POST' && orderAction?.[1] !== undefined && orderAction[2] !== undefined) {
+    const orderId = decodeURIComponent(orderAction[1]);
+    const action = orderAction[2];
+
+    if (action === 'pay') {
+      await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+        context.orders.startPayment(orderId),
+      );
+      return;
+    }
+    if (action === 'ship') {
+      await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+        context.orders.ship(orderId, {
+          carrier: requireString(body, 'carrier'),
+          trackingNumber: requireString(body, 'trackingNumber'),
+          parcelPhotoId: requireString(body, 'parcelPhotoId'),
+          receiptPhotoId: requireString(body, 'receiptPhotoId'),
+        }),
+      );
+      return;
+    }
+    if (action === 'deliver') {
+      const source = requireString(body, 'source');
+      if (source !== 'CARRIER' && source !== 'SELLER' && source !== 'OPS') {
+        throw new ValidationError('source must be CARRIER, SELLER or OPS');
+      }
+      await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+        context.orders.signalDelivery(orderId, source),
+      );
+      return;
+    }
+    if (action === 'confirm') {
+      await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+        context.orders.confirm(
+          orderId,
+          'BUYER',
+          body['autoRelease'] !== false,
+        ),
+      );
+      return;
+    }
+    if (action === 'release') {
+      await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+        context.orders.release(orderId),
+      );
+      return;
+    }
+    if (action === 'refund') {
+      await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+        context.orders.refund(orderId, requireInteger(body, 'amountMinor')),
+      );
+      return;
+    }
+    if (action === 'cancel') {
+      const by = optionalString(body, 'by') ?? 'SELLER';
+      if (!['SELLER', 'BUYER', 'SYSTEM', 'OPS'].includes(by)) {
+        throw new ValidationError('by must be SELLER, BUYER, SYSTEM or OPS');
+      }
+      await runCommand(context, request, response, path, body, 'ORDER', orderId, () =>
+        context.orders.cancel(
+          orderId,
+          by as 'SELLER' | 'BUYER' | 'SYSTEM' | 'OPS',
+        ),
+      );
+      return;
+    }
+  }
+
+  // Sandbox partner webhook: idempotent by chargeRef, no client key.
+  const capturePath = path.match(/^\/v1\/orders\/([^/]+)\/capture$/);
+  if (method === 'POST' && capturePath?.[1] !== undefined) {
+    const orderId = decodeURIComponent(capturePath[1]);
+    const currency = requireString(body, 'currency');
+    if (currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    const order = context.orders.capture(orderId, {
+      chargeRef: requireString(body, 'chargeRef'),
+      signature: requireString(body, 'signature'),
+      amountMinor: requireInteger(body, 'amountMinor'),
+      currency,
+    });
+    sendJson(response, 200, { data: order });
+    return;
+  }
+
+  const walletPath = path.match(/^\/v1\/sellers\/([^/]+)\/wallet$/);
+  if (method === 'GET' && walletPath?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.orders.wallet(decodeURIComponent(walletPath[1])),
+    });
+    return;
+  }
+
+  const sellerPayoutPath = path.match(/^\/v1\/sellers\/([^/]+)\/payouts$/);
+  if (method === 'POST' && sellerPayoutPath?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(sellerPayoutPath[1]);
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.orders.requestPayout(sellerId, requireInteger(body, 'amountMinor')),
+    );
+    return;
+  }
+
+  const payoutAction = path.match(/^\/v1\/payouts\/([^/]+)\/(settle|fail)$/);
+  if (method === 'POST' && payoutAction?.[1] !== undefined && payoutAction[2] !== undefined) {
+    const payoutId = decodeURIComponent(payoutAction[1]);
+    const action = payoutAction[2];
+    await runCommand(context, request, response, path, body, 'PAYOUT', payoutId, () =>
+      action === 'settle'
+        ? context.orders.settlePayout(payoutId)
+        : context.orders.failPayout(payoutId),
+    );
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/sandbox/advance') {
+    const minutes = requireInteger(body, 'minutes');
+    context.clock.advanceReal(minutes);
+    const result = context.timers.runDue();
+    sendJson(response, 200, {
+      data: {
+        now: context.clock.now().toISOString(),
+        mode: context.clock.mode,
+        timers: result,
+      },
+    });
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/sandbox/timers/run') {
+    sendJson(response, 200, {
+      data: { now: context.clock.now().toISOString(), timers: context.timers.runDue() },
+    });
+    return;
+  }
+
+  sendJson(response, 404, {
+    error: { code: 'NOT_FOUND', message: `No route for ${method} ${path}` },
+  });
+}
+
+async function runCommand<T>(
+  context: AppContext,
+  request: IncomingMessage,
+  response: ServerResponse,
+  path: string,
+  body: Record<string, unknown>,
+  scopeType: string,
+  scopeId: string,
+  work: () => T,
+): Promise<void> {
+  const header = request.headers['idempotency-key'];
+  const key = Array.isArray(header) ? header[0] : header;
+  if (typeof key !== 'string' || key.trim() === '') {
+    throw new ValidationError(
+      'Idempotency-Key header is required on state-changing requests',
+    );
+  }
+  if (key.length > 64) {
+    throw new ValidationError('Idempotency-Key must be at most 64 characters');
+  }
+  const fingerprint = requestFingerprint(request.method ?? 'POST', path, body);
+  const { value, replayed } = context.idempotency.execute(
+    scopeType,
+    scopeId,
+    key,
+    fingerprint,
+    work,
+  );
+  sendJson(response, 200, { data: value, meta: { replayed } });
+}
+
+async function readJson(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) {
+      throw new ValidationError('request body is too large');
+    }
+    chunks.push(buffer);
+  }
+  if (chunks.length === 0) return {};
+  const text = Buffer.concat(chunks).toString('utf8');
+  if (text.trim() === '') return {};
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ValidationError('request body is not valid JSON');
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return {};
+  }
+  return value as Record<string, unknown>;
+}
+
+function requireString(body: Record<string, unknown>, field: string): string {
+  const value = body[field];
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new ValidationError(`${field} is required`);
+  }
+  return value;
+}
+
+function optionalString(
+  body: Record<string, unknown>,
+  field: string,
+): string | undefined {
+  const value = body[field];
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+function requireInteger(body: Record<string, unknown>, field: string): number {
+  const value = body[field];
+  if (!Number.isSafeInteger(value)) {
+    throw new ValidationError(`${field} must be an integer in minor units`);
+  }
+  return value as number;
+}
+
+function optionalInteger(
+  body: Record<string, unknown>,
+  field: string,
+): number | undefined {
+  const value = body[field];
+  if (value === undefined) return undefined;
+  if (!Number.isSafeInteger(value)) {
+    throw new ValidationError(`${field} must be an integer in minor units`);
+  }
+  return value as number;
+}
+
+function sendJson(
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+): void {
+  if (response.writableEnded) return;
+  const payload = JSON.stringify(body);
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(payload),
+  });
+  response.end(payload);
+}
+
+function sendError(response: ServerResponse, error: unknown): void {
+  if (response.writableEnded) return;
+  if (error instanceof DomainError) {
+    sendJson(response, error.httpStatus, {
+      error: { code: error.code, message: error.message },
+    });
+    return;
+  }
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  sendJson(response, 500, {
+    error: { code: 'INTERNAL_ERROR', message },
+  });
+}

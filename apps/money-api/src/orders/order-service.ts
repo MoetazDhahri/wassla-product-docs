@@ -1,0 +1,968 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  ConcurrencyConflictError,
+  GuardFailedError,
+  InsufficientFundsError,
+  Money,
+  NotFoundError,
+  ValidationError,
+  applyTransition,
+  capturePosting,
+  computeFee,
+  computeNet,
+  payoutFailedPosting,
+  payoutPaidPosting,
+  payoutRequestPosting,
+  refundHeldPosting,
+  refundPaidPosting,
+  releasePosting,
+  type OrderState,
+  type TransitionId,
+  type TransitionResult,
+} from '@wassla/domain';
+import { withTransaction, type Db } from '../db/database.js';
+import type { LedgerRepository } from '../ledger/ledger-repository.js';
+import { DAY_MS, DURATION, type Clock } from '../platform/clock.js';
+import type { PartnerAdapter } from '../platform/partner-adapter.js';
+import { appendRawEvent, appendTransitionEvents } from './events.js';
+import type { TimerStore } from './timers.js';
+
+export interface Order {
+  readonly id: string;
+  readonly publicRef: string;
+  readonly sellerId: string;
+  readonly linkId: string | null;
+  readonly state: OrderState;
+  readonly version: number;
+  readonly itemTitle: string;
+  readonly unitPriceMinor: number;
+  readonly quantity: number;
+  readonly shippingMinor: number;
+  readonly totalMinor: number;
+  readonly currency: 'EUR' | 'TND';
+  readonly feeMinor: number | null;
+  readonly netMinor: number | null;
+  readonly refundedMinor: number;
+  readonly deliverySignalSource: string | null;
+  readonly manualReview: string;
+  readonly partnerChargeRef: string | null;
+  readonly paidAt: string | null;
+  readonly shippedAt: string | null;
+  readonly deliveredAt: string | null;
+  readonly confirmedAt: string | null;
+  readonly releasedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+interface OrderRow {
+  id: string;
+  public_ref: string;
+  seller_id: string;
+  link_id: string | null;
+  state: OrderState;
+  version: number;
+  item_title: string;
+  unit_price_minor: number;
+  quantity: number;
+  shipping_minor: number;
+  total_minor: number;
+  currency: 'EUR' | 'TND';
+  fee_minor: number | null;
+  net_minor: number | null;
+  refunded_minor: number;
+  delivery_signal_source: string | null;
+  manual_review: string;
+  partner_charge_ref: string | null;
+  paid_at: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  confirmed_at: string | null;
+  released_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateOrderInput {
+  readonly sellerId: string;
+  readonly itemTitle: string;
+  readonly unitPriceMinor: number;
+  readonly quantity: number;
+  readonly shippingMinor: number;
+  readonly linkId?: string;
+}
+
+export interface ShippingProofInput {
+  readonly carrier: string;
+  readonly trackingNumber: string;
+  readonly parcelPhotoId: string;
+  readonly receiptPhotoId: string;
+}
+
+export interface PayoutRecord {
+  readonly id: string;
+  readonly sellerId: string;
+  readonly amountMinor: number;
+  readonly currency: 'EUR' | 'TND';
+  readonly status: 'REQUESTED' | 'PAID' | 'FAILED';
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+interface OrderChanges {
+  readonly state: OrderState;
+  readonly paidAt?: string;
+  readonly shippedAt?: string;
+  readonly deliveredAt?: string;
+  readonly confirmedAt?: string;
+  readonly releasedAt?: string;
+  readonly feeMinor?: number;
+  readonly netMinor?: number;
+  readonly refundedMinor?: number;
+  readonly deliverySignalSource?: 'CARRIER' | 'BUYER' | 'SELLER' | 'OPS';
+  readonly partnerChargeRef?: string;
+  readonly settlementCurrency?: 'EUR' | 'TND';
+  readonly manualReview?: 'NONE' | 'NO_DELIVERY_SIGNAL' | 'MAX_HOLD';
+}
+
+function mapOrder(row: OrderRow): Order {
+  return {
+    id: row.id,
+    publicRef: row.public_ref,
+    sellerId: row.seller_id,
+    linkId: row.link_id,
+    state: row.state,
+    version: row.version,
+    itemTitle: row.item_title,
+    unitPriceMinor: row.unit_price_minor,
+    quantity: row.quantity,
+    shippingMinor: row.shipping_minor,
+    totalMinor: row.total_minor,
+    currency: row.currency,
+    feeMinor: row.fee_minor,
+    netMinor: row.net_minor,
+    refundedMinor: row.refunded_minor,
+    deliverySignalSource: row.delivery_signal_source,
+    manualReview: row.manual_review,
+    partnerChargeRef: row.partner_charge_ref,
+    paidAt: row.paid_at,
+    shippedAt: row.shipped_at,
+    deliveredAt: row.delivered_at,
+    confirmedAt: row.confirmed_at,
+    releasedAt: row.released_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function publicRef(): string {
+  return randomBytes(5).toString('hex').toUpperCase();
+}
+
+/**
+ * P1 order and escrow service. Every command runs one transaction that writes
+ * the state change, the immutable event(s), the outbox row(s) and, when money
+ * moves, exactly one balanced posting.
+ */
+export class OrderService {
+  constructor(
+    private readonly db: Db,
+    private readonly ledger: LedgerRepository,
+    private readonly clock: Clock,
+    private readonly adapter: PartnerAdapter,
+    private readonly timers: TimerStore,
+  ) {}
+
+  createOrder(input: CreateOrderInput): Order {
+    if (input.sellerId.trim() === '') {
+      throw new ValidationError('sellerId is required');
+    }
+    if (input.itemTitle.trim() === '') {
+      throw new ValidationError('itemTitle is required');
+    }
+    if (!Number.isSafeInteger(input.quantity) || input.quantity < 1) {
+      throw new ValidationError('quantity must be a positive integer');
+    }
+    if (!Number.isSafeInteger(input.unitPriceMinor) || input.unitPriceMinor < 1) {
+      throw new ValidationError('unitPriceMinor must be a positive integer');
+    }
+    if (!Number.isSafeInteger(input.shippingMinor) || input.shippingMinor < 0) {
+      throw new ValidationError('shippingMinor must be a non-negative integer');
+    }
+    const unit = Money.of(input.unitPriceMinor, 'EUR');
+    const shipping = Money.of(input.shippingMinor, 'EUR');
+    const total = unit.times(input.quantity).add(shipping);
+    if (total.minor < 1000) {
+      throw new ValidationError('the minimum order total is €10.00');
+    }
+
+    return withTransaction(this.db, () => {
+      const now = this.clock.now();
+      const id = `ord_${randomUUID()}`;
+      const ref = publicRef();
+      this.db
+        .prepare(
+          `INSERT INTO orders
+             (id, public_ref, seller_id, link_id, state, version, item_title,
+              unit_price_minor, quantity, shipping_minor, total_minor, currency,
+              refunded_minor, manual_review, risk_verdict, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'CREATED', 0, ?, ?, ?, ?, ?, 'EUR', 0, 'NONE', 'ALLOW', ?, ?)`,
+        )
+        .run(
+          id,
+          ref,
+          input.sellerId,
+          input.linkId ?? null,
+          input.itemTitle,
+          unit.minor,
+          input.quantity,
+          shipping.minor,
+          total.minor,
+          now.toISOString(),
+          now.toISOString(),
+        );
+
+      const transition = applyTransition(null, 'T-01', {
+        actor: 'SELLER',
+        now,
+      });
+      appendTransitionEvents(this.db, id, 0, transition, now, {
+        actorId: input.sellerId,
+      });
+      this.timers.schedule(
+        id,
+        'LINK_EXPIRY',
+        this.clock.dueAt(DURATION.days(7)),
+      );
+      return this.requireOrder(id);
+    });
+  }
+
+  getOrder(id: string): Order {
+    const row = this.db
+      .prepare('SELECT * FROM orders WHERE id = ?')
+      .get(id) as OrderRow | undefined;
+    if (row === undefined) throw new NotFoundError(`order ${id}`);
+    return mapOrder(row);
+  }
+
+  listOrders(): readonly Order[] {
+    const rows = this.db
+      .prepare('SELECT * FROM orders ORDER BY created_at DESC')
+      .all() as unknown as OrderRow[];
+    return rows.map(mapOrder);
+  }
+
+  getEvents(orderId: string): readonly Record<string, unknown>[] {
+    return this.db
+      .prepare(
+        `SELECT seq, id, order_seq, type, from_state, to_state, actor_type,
+                actor_id, reason_code, evidence_json, order_version_after,
+                occurred_at, prev_hash, row_hash
+           FROM order_events
+          WHERE order_id = ?
+          ORDER BY order_seq`,
+      )
+      .all(orderId) as unknown as Array<Record<string, unknown>>;
+  }
+
+  startPayment(orderId: string): {
+    order: Order;
+    payment: {
+      chargeRef: string;
+      redirectUrl: string;
+      signature: string;
+      amountMinor: number;
+      currency: 'EUR' | 'TND';
+    };
+  } {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const now = this.clock.now();
+      const transition = applyTransition(order.state, 'T-02', {
+        actor: 'BUYER',
+        linkActive: true,
+        stockAvailable: true,
+        noOpenAttempt: true,
+        now,
+      });
+      const payment = this.adapter.createCharge({
+        orderId,
+        amountMinor: order.totalMinor,
+        currency: order.currency,
+      });
+      this.updateOrder(order, transition, {
+        state: transition.to,
+        partnerChargeRef: payment.chargeRef,
+      });
+      this.timers.schedule(
+        orderId,
+        'PAYMENT_ABANDON',
+        this.clock.dueAt(DURATION.minutes(30)),
+      );
+      return {
+        order: this.requireOrder(orderId),
+        payment: {
+          chargeRef: payment.chargeRef,
+          redirectUrl: payment.redirectUrl,
+          signature: payment.signature,
+          amountMinor: payment.amountMinor,
+          currency: payment.currency,
+        },
+      };
+    });
+  }
+
+  capture(
+    orderId: string,
+    input: {
+      chargeRef: string;
+      signature: string;
+      amountMinor: number;
+      currency: 'EUR' | 'TND';
+    },
+  ): Order {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      if (!this.adapter.verifyChargeSignature(input.chargeRef, input.signature)) {
+        throw new GuardFailedError('partner_signature_valid');
+      }
+      if (
+        input.amountMinor !== order.totalMinor ||
+        input.currency !== order.currency
+      ) {
+        throw new GuardFailedError('amount_and_currency_match');
+      }
+      const reused = this.db
+        .prepare(
+          'SELECT id FROM orders WHERE partner_charge_ref = ? AND id <> ?',
+        )
+        .get(input.chargeRef, orderId);
+      if (reused !== undefined) {
+        throw new GuardFailedError('partner_charge_unseen');
+      }
+      if (
+        order.partnerChargeRef === input.chargeRef &&
+        order.state !== 'CREATED' &&
+        order.state !== 'AWAITING_PAYMENT'
+      ) {
+        return order;
+      }
+
+      const now = this.clock.now();
+      const transitionId: TransitionId =
+        order.state === 'AWAITING_PAYMENT' ? 'T-04' : 'T-05';
+      const transition = applyTransition(order.state, transitionId, {
+        actor: 'SYSTEM',
+        partnerSignatureValid: true,
+        amountAndCurrencyMatch: true,
+        partnerChargeUnseen: true,
+        linkActive: true,
+        stockAvailable: true,
+        now,
+      });
+      this.ledger.post(
+        capturePosting({
+          orderId,
+          sellerId: order.sellerId,
+          amount: Money.of(order.totalMinor, order.currency),
+          effectiveAt: now,
+        }),
+        now,
+      );
+      this.updateOrder(order, transition, {
+        state: transition.to,
+        paidAt: now.toISOString(),
+        partnerChargeRef: input.chargeRef,
+      });
+      this.timers.cancel(orderId, 'PAYMENT_ABANDON');
+      this.timers.cancel(orderId, 'LINK_EXPIRY');
+      this.timers.schedule(
+        orderId,
+        'BUYER_CANCEL',
+        this.clock.dueAt(DURATION.days(5)),
+      );
+      this.timers.schedule(
+        orderId,
+        'AUTO_CANCEL',
+        this.clock.dueAt(DURATION.days(10)),
+      );
+      this.timers.schedule(
+        orderId,
+        'MAX_HOLD',
+        this.clock.dueAt(DURATION.days(45)),
+      );
+      return this.requireOrder(orderId);
+    });
+  }
+
+  ship(orderId: string, proof: ShippingProofInput): Order {
+    const complete =
+      proof.carrier.trim() !== '' &&
+      proof.trackingNumber.trim() !== '' &&
+      proof.parcelPhotoId.trim() !== '' &&
+      proof.receiptPhotoId.trim() !== '';
+    if (!complete) {
+      throw new GuardFailedError('shipping_proof_complete');
+    }
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const now = this.clock.now();
+      const transition = applyTransition(order.state, 'T-09', {
+        actor: 'SELLER',
+        shippingProofComplete: true,
+        noOpenDispute: true,
+        riskHold: 'NONE',
+        now,
+      });
+      this.updateOrder(order, transition, {
+        state: transition.to,
+        shippedAt: now.toISOString(),
+      });
+      this.timers.cancel(orderId, 'BUYER_CANCEL');
+      this.timers.cancel(orderId, 'AUTO_CANCEL');
+      this.timers.cancel(orderId, 'MAX_HOLD');
+      this.timers.schedule(
+        orderId,
+        'DELIVERY_ASK',
+        this.clock.dueAt(DURATION.days(21)),
+      );
+      return this.requireOrder(orderId);
+    });
+  }
+
+  signalDelivery(
+    orderId: string,
+    source: 'CARRIER' | 'SELLER' | 'OPS',
+  ): Order {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const now = this.clock.now();
+      const transitionId: TransitionId =
+        source === 'CARRIER' ? 'T-14' : source === 'SELLER' ? 'T-15' : 'T-16';
+      const transition = applyTransition(order.state, transitionId, {
+        actor: source === 'CARRIER' ? 'SYSTEM' : source,
+        deliverySignalPresent: true,
+        approverCount: 2,
+        now,
+      });
+      this.updateOrder(order, transition, {
+        state: transition.to,
+        deliverySignalSource: source,
+        deliveredAt: now.toISOString(),
+      });
+      this.timers.cancel(orderId, 'DELIVERY_ASK');
+      this.timers.schedule(
+        orderId,
+        'CONFIRM_WINDOW',
+        this.clock.dueAt(DURATION.days(5)),
+      );
+      return this.requireOrder(orderId);
+    });
+  }
+
+  confirm(
+    orderId: string,
+    actor: 'BUYER' | 'SYSTEM' | 'OPS' = 'BUYER',
+    autoRelease = true,
+  ): Order {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const now = this.clock.now();
+
+      if (order.state === 'CONFIRMED') {
+        return autoRelease ? this.releaseInternal(order) : order;
+      }
+
+      let transition: TransitionResult;
+      const changes: {
+        state: OrderState;
+        confirmedAt: string;
+        deliverySignalSource?: 'CARRIER' | 'BUYER' | 'SELLER' | 'OPS';
+        deliveredAt?: string;
+      } = {
+        state: 'CONFIRMED',
+        confirmedAt: now.toISOString(),
+      };
+
+      if (order.state === 'SHIPPED') {
+        transition = applyTransition(order.state, 'T-17', {
+          actor: 'BUYER',
+          deliverySignalPresent: true,
+          buyerConfirmationPresent: true,
+          now,
+        });
+        changes.deliverySignalSource = 'BUYER';
+        changes.deliveredAt = now.toISOString();
+      } else if (order.state === 'DELIVERED_PENDING') {
+        const transitionId: TransitionId =
+          actor === 'BUYER' ? 'T-18' : actor === 'OPS' ? 'T-21' : 'T-19';
+        transition = applyTransition(order.state, transitionId, {
+          actor,
+          buyerConfirmationPresent: true,
+          deliverySignalPresent: true,
+          noOpenDispute: true,
+          riskHold: 'NONE',
+          approverCount: 2,
+          now,
+        });
+      } else if (order.state === 'DISPUTED') {
+        transition = applyTransition(order.state, 'T-25', {
+          actor: 'BUYER',
+          buyerConfirmationPresent: true,
+          now,
+        });
+      } else {
+        throw new GuardFailedError('order_is_confirmable');
+      }
+
+      this.updateOrder(order, transition, changes);
+      this.timers.cancel(orderId, 'CONFIRM_WINDOW');
+      const updated = this.requireOrder(orderId);
+      return autoRelease ? this.releaseInternal(updated) : updated;
+    });
+  }
+
+  release(orderId: string): Order {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      return this.releaseInternal(order);
+    });
+  }
+
+  private releaseInternal(order: Order): Order {
+    const now = this.clock.now();
+    const transition = applyTransition(order.state, 'T-23', {
+      actor: 'SYSTEM',
+      confirmedEventPresent: order.confirmedAt !== null,
+      deliverySignalPresent: order.deliverySignalSource !== null,
+      now,
+    });
+    const gross = Money.of(order.totalMinor, order.currency);
+    const fee = computeFee(gross);
+    const net = computeNet(gross);
+    this.ledger.post(
+      releasePosting({
+        orderId: order.id,
+        sellerId: order.sellerId,
+        gross,
+        fee,
+        net,
+        effectiveAt: now,
+      }),
+      now,
+    );
+    const updated = this.updateOrder(order, transition, {
+      state: 'RELEASED',
+      feeMinor: fee.minor,
+      netMinor: net.minor,
+      releasedAt: now.toISOString(),
+      settlementCurrency: 'EUR',
+    });
+    this.timers.cancel(order.id);
+    return updated;
+  }
+
+  /**
+   * Full refund. A held order goes to REFUNDED with P-04a + P-04b; no fee.
+   * Partial refunds are only reachable through a dispute decision.
+   */
+  refund(orderId: string, amountMinor: number): Order {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const amount = Money.of(amountMinor, order.currency);
+      if (amount.minor !== order.totalMinor) {
+        throw new ValidationError(
+          'partial refunds require a dispute decision (T-28)',
+        );
+      }
+      const now = this.clock.now();
+      const transitionId: TransitionId =
+        order.state === 'DISPUTED' ? 'T-27' : 'T-29';
+      const transition = applyTransition(order.state, transitionId, {
+        actor: 'OPS',
+        approverCount: 2,
+        appealWindowElapsed: true,
+        now,
+      });
+      this.ledger.post(
+        refundHeldPosting({
+          orderId,
+          sellerId: order.sellerId,
+          amount,
+          effectiveAt: now,
+        }),
+        now,
+      );
+      this.ledger.post(
+        refundPaidPosting({
+          orderId,
+          amount,
+          effectiveAt: now,
+        }),
+        now,
+      );
+      this.updateOrder(order, transition, {
+        state: 'REFUNDED',
+        refundedMinor: amount.minor,
+        feeMinor: 0,
+        netMinor: 0,
+      });
+      this.timers.cancel(orderId);
+      return this.requireOrder(orderId);
+    });
+  }
+
+  cancel(
+    orderId: string,
+    by: 'SELLER' | 'BUYER' | 'SYSTEM' | 'OPS',
+  ): Order {
+    return withTransaction(this.db, () => {
+      const order = this.requireOrder(orderId);
+      const now = this.clock.now();
+      const daysSincePayment =
+        order.paidAt === null
+          ? 0
+          : Math.floor((now.getTime() - Date.parse(order.paidAt)) / DAY_MS);
+
+      const transitionId: TransitionId =
+        order.state === 'CREATED'
+          ? 'T-08'
+          : by === 'BUYER'
+            ? 'T-11'
+            : by === 'SYSTEM'
+              ? 'T-12'
+              : by === 'OPS'
+                ? 'T-13'
+                : 'T-10';
+      const transition = applyTransition(order.state, transitionId, {
+        actor: by,
+        daysSincePayment,
+        approverCount: 2,
+        now,
+      });
+
+      if (order.state === 'PAID_HELD') {
+        this.ledger.post(
+          refundHeldPosting({
+            orderId,
+            sellerId: order.sellerId,
+            amount: Money.of(order.totalMinor, order.currency),
+            effectiveAt: now,
+          }),
+          now,
+        );
+        this.ledger.post(
+          refundPaidPosting({
+            orderId,
+            amount: Money.of(order.totalMinor, order.currency),
+            effectiveAt: now,
+          }),
+          now,
+        );
+      }
+
+      this.updateOrder(order, transition, {
+        state: 'CANCELLED',
+        refundedMinor: order.state === 'PAID_HELD' ? order.totalMinor : 0,
+      });
+      this.timers.cancel(orderId);
+      return this.requireOrder(orderId);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Timer targets. Each re-checks the state; a stale timer does nothing.
+  // -------------------------------------------------------------------------
+
+  expireOrder(orderId: string): Order {
+    const order = this.requireOrder(orderId);
+    if (order.state !== 'CREATED') return order;
+    return withTransaction(this.db, () => {
+      const now = this.clock.now();
+      const transition = applyTransition(order.state, 'T-07', {
+        actor: 'SYSTEM',
+        noOpenAttempt: true,
+        now,
+      });
+      return this.updateOrder(order, transition, { state: 'EXPIRED' });
+    });
+  }
+
+  abandonPayment(orderId: string): Order {
+    const order = this.requireOrder(orderId);
+    if (order.state !== 'AWAITING_PAYMENT') return order;
+    return withTransaction(this.db, () => {
+      const now = this.clock.now();
+      const transition = applyTransition(order.state, 'T-03', {
+        actor: 'SYSTEM',
+        now,
+      });
+      this.timers.cancel(orderId, 'PAYMENT_ABANDON');
+      return this.updateOrder(order, transition, { state: 'CREATED' });
+    });
+  }
+
+  autoConfirmAndRelease(orderId: string): Order {
+    const order = this.requireOrder(orderId);
+    if (order.state !== 'DELIVERED_PENDING') return order;
+    return this.confirm(orderId, 'SYSTEM', true);
+  }
+
+  markMaxHold(orderId: string, now: Date): Order {
+    const order = this.requireOrder(orderId);
+    if (order.state !== 'PAID_HELD') return order;
+    return withTransaction(this.db, () => {
+      const updated = this.db
+        .prepare(
+          `UPDATE orders
+              SET manual_review = 'MAX_HOLD', version = version + 1, updated_at = ?
+            WHERE id = ? AND version = ?`,
+        )
+        .run(now.toISOString(), orderId, order.version);
+      if (updated.changes !== 1) {
+        throw new ConcurrencyConflictError(`order ${orderId}`);
+      }
+      appendRawEvent(this.db, {
+        orderId,
+        type: 'order.manual.review.required',
+        state: order.state,
+        orderVersionAfter: order.version + 1,
+        actorType: 'SYSTEM',
+        occurredAt: now,
+        reasonCode: 'max_hold',
+      });
+      return this.requireOrder(orderId);
+    });
+  }
+
+  emitReminder(orderId: string, reasonCode: string, now: Date): void {
+    const order = this.requireOrder(orderId);
+    appendRawEvent(this.db, {
+      orderId,
+      type: 'order.reminder.due',
+      state: order.state,
+      orderVersionAfter: order.version,
+      actorType: 'SYSTEM',
+      occurredAt: now,
+      reasonCode,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Wallet and payouts (P1-028)
+  // -------------------------------------------------------------------------
+
+  wallet(sellerId: string): {
+    sellerId: string;
+    currencies: ReadonlyArray<Record<string, number | string>>;
+  } {
+    const balances = this.ledger.balancesForSeller(sellerId);
+    const byCurrency = new Map<string, Map<string, number>>();
+    for (const row of balances) {
+      const bucket = byCurrency.get(row.currency) ?? new Map<string, number>();
+      bucket.set(row.code, row.balance.minor);
+      byCurrency.set(row.currency, bucket);
+    }
+    const currencies = [...byCurrency.entries()].map(([currency, codes]) => ({
+      currency,
+      held: codes.get('LA-201') ?? 0,
+      available: codes.get('LA-202') ?? 0,
+      pendingOut: codes.get('LA-203') ?? 0,
+      reserved: (codes.get('LA-204') ?? 0) + (codes.get('LA-205') ?? 0),
+      onCard: codes.get('LA-206') ?? 0,
+    }));
+    return { sellerId, currencies };
+  }
+
+  requestPayout(sellerId: string, amountMinor: number): PayoutRecord {
+    const amount = Money.of(amountMinor, 'EUR');
+    if (amount.minor < 500) {
+      throw new ValidationError('the minimum withdrawal is €5.00');
+    }
+    const available = this.ledger.getBalance('LA-202', sellerId, 'EUR');
+    if (amount.compare(available) > 0) {
+      throw new InsufficientFundsError('LA-202');
+    }
+    return withTransaction(this.db, () => {
+      const now = this.clock.now();
+      const id = `pay_${randomUUID()}`;
+      this.db
+        .prepare(
+          `INSERT INTO payouts
+             (id, seller_id, amount_minor, currency, status, created_at, updated_at)
+           VALUES (?, ?, ?, 'EUR', 'REQUESTED', ?, ?)`,
+        )
+        .run(id, sellerId, amount.minor, now.toISOString(), now.toISOString());
+      this.ledger.post(
+        payoutRequestPosting({
+          payoutId: id,
+          sellerId,
+          amount,
+          effectiveAt: now,
+        }),
+        now,
+      );
+      return this.requirePayout(id);
+    });
+  }
+
+  settlePayout(payoutId: string): PayoutRecord {
+    return withTransaction(this.db, () => {
+      const payout = this.requirePayout(payoutId);
+      if (payout.status !== 'REQUESTED') return payout;
+      const now = this.clock.now();
+      this.ledger.post(
+        payoutPaidPosting({
+          payoutId,
+          sellerId: payout.sellerId,
+          amount: Money.of(payout.amountMinor, payout.currency),
+          effectiveAt: now,
+        }),
+        now,
+      );
+      this.db
+        .prepare(
+          "UPDATE payouts SET status = 'PAID', updated_at = ? WHERE id = ?",
+        )
+        .run(now.toISOString(), payoutId);
+      return this.requirePayout(payoutId);
+    });
+  }
+
+  failPayout(payoutId: string): PayoutRecord {
+    return withTransaction(this.db, () => {
+      const payout = this.requirePayout(payoutId);
+      if (payout.status !== 'REQUESTED') return payout;
+      const now = this.clock.now();
+      this.ledger.post(
+        payoutFailedPosting({
+          payoutId,
+          sellerId: payout.sellerId,
+          amount: Money.of(payout.amountMinor, payout.currency),
+          effectiveAt: now,
+        }),
+        now,
+      );
+      this.db
+        .prepare(
+          "UPDATE payouts SET status = 'FAILED', updated_at = ? WHERE id = ?",
+        )
+        .run(now.toISOString(), payoutId);
+      return this.requirePayout(payoutId);
+    });
+  }
+
+  getPayout(payoutId: string): PayoutRecord {
+    return this.requirePayout(payoutId);
+  }
+
+  listOutbox(): readonly Record<string, unknown>[] {
+    return this.db
+      .prepare(
+        `SELECT event_type, aggregate_id, aggregate_version, payload_json,
+                occurred_at, status
+           FROM outbox
+          ORDER BY id`,
+      )
+      .all() as unknown as Array<Record<string, unknown>>;
+  }
+
+  private requireOrder(id: string): Order {
+    return this.getOrder(id);
+  }
+
+  private requirePayout(id: string): PayoutRecord {
+    const row = this.db
+      .prepare('SELECT * FROM payouts WHERE id = ?')
+      .get(id) as
+      | {
+          id: string;
+          seller_id: string;
+          amount_minor: number;
+          currency: 'EUR' | 'TND';
+          status: 'REQUESTED' | 'PAID' | 'FAILED';
+          created_at: string;
+          updated_at: string;
+        }
+      | undefined;
+    if (row === undefined) throw new NotFoundError(`payout ${id}`);
+    return {
+      id: row.id,
+      sellerId: row.seller_id,
+      amountMinor: row.amount_minor,
+      currency: row.currency,
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  private updateOrder(
+    order: Order,
+    transition: TransitionResult,
+    changes: OrderChanges,
+  ): Order {
+    const now = this.clock.now();
+    const nextVersion = order.version + 1;
+    const columns: Array<[string, string | number | null]> = [
+      ['state', changes.state],
+      ['updated_at', now.toISOString()],
+    ];
+    if (changes.paidAt !== undefined) columns.push(['paid_at', changes.paidAt]);
+    if (changes.shippedAt !== undefined) {
+      columns.push(['shipped_at', changes.shippedAt]);
+    }
+    if (changes.deliveredAt !== undefined) {
+      columns.push(['delivered_at', changes.deliveredAt]);
+    }
+    if (changes.confirmedAt !== undefined) {
+      columns.push(['confirmed_at', changes.confirmedAt]);
+    }
+    if (changes.releasedAt !== undefined) {
+      columns.push(['released_at', changes.releasedAt]);
+    }
+    if (changes.feeMinor !== undefined) {
+      columns.push(['fee_minor', changes.feeMinor]);
+    }
+    if (changes.netMinor !== undefined) {
+      columns.push(['net_minor', changes.netMinor]);
+    }
+    if (changes.refundedMinor !== undefined) {
+      columns.push(['refunded_minor', changes.refundedMinor]);
+    }
+    if (changes.deliverySignalSource !== undefined) {
+      columns.push(['delivery_signal_source', changes.deliverySignalSource]);
+    }
+    if (changes.partnerChargeRef !== undefined) {
+      columns.push(['partner_charge_ref', changes.partnerChargeRef]);
+    }
+    if (changes.settlementCurrency !== undefined) {
+      columns.push(['settlement_currency', changes.settlementCurrency]);
+    }
+    if (changes.manualReview !== undefined) {
+      columns.push(['manual_review', changes.manualReview]);
+    }
+
+    const assignments = columns.map(([column]) => `${column} = ?`).join(', ');
+    const result = this.db
+      .prepare(
+        `UPDATE orders SET ${assignments}, version = version + 1
+          WHERE id = ? AND version = ?`,
+      )
+      .run(
+        ...(columns.map(([, value]) => value) as Array<string | number | null>),
+        order.id,
+        order.version,
+      );
+    if (result.changes !== 1) {
+      throw new ConcurrencyConflictError(`order ${order.id}`);
+    }
+
+    appendTransitionEvents(this.db, order.id, nextVersion, transition, now, {
+      actorId: order.sellerId,
+      evidence: { orderPublicRef: order.publicRef },
+    });
+    return this.requireOrder(order.id);
+  }
+}

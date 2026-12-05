@@ -1,0 +1,114 @@
+# @wassla/money-api
+
+The runnable **P1 Money** service for the 24-hour build. It covers Khalil's
+demo-critical tickets end to end: order state machine, escrow, double-entry
+ledger, idempotency, outbox, timers and payouts.
+
+## Run it
+
+From the repository root:
+
+```bash
+npm install
+npm run build
+npm test          # 57 tests across the domain and the service
+npm start         # http://localhost:4000
+```
+
+Environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `4000` | HTTP port |
+| `DATABASE_PATH` | `wassla-money.db` | SQLite file (use `:memory:` for throwaway) |
+| `ENVIRONMENT` | `local` | Returned by `GET /v1/config` and the banner headers |
+| `CLOCK_MODE` | `ACCELERATED` | `ACCELERATED`: 1 real minute = 1 simulated day |
+
+Delete `wassla-money.db` to reset the demo (the ledger is append-only by design).
+
+## Demo path (the €80 order)
+
+1. `GET /v1/orders` returns the seeded Hamdi order (`€70 + €10 shipping`, `CREATED`).
+2. `POST /v1/orders/{id}/pay` with `Idempotency-Key: pay-1` returns a sandbox
+   `chargeRef`, `redirectUrl` and `signature`.
+3. `POST /v1/orders/{id}/capture` with `{chargeRef, signature, amountMinor: 8000,
+   currency: "EUR"}` moves the order to `PAID_HELD` and posts **P-01**.
+4. `POST /v1/orders/{id}/ship` with carrier, tracking and two photo ids → `SHIPPED`.
+5. `POST /v1/orders/{id}/deliver` `{ "source": "CARRIER" }` → `DELIVERED_PENDING`.
+6. `POST /v1/orders/{id}/confirm` → `CONFIRMED` and immediately `RELEASED`;
+   posts **P-02** (€76.80 AVAILABLE, €3.20 fee).
+7. `GET /v1/sellers/seller-hamdi/wallet` shows `available: 7680`.
+8. `POST /v1/sellers/seller-hamdi/payouts` `{ "amountMinor": 5000 }` → **P-06a**;
+   `POST /v1/payouts/{id}/settle` → **P-06b**.
+
+`POST /v1/sandbox/advance` `{ "minutes": 7 }` advances seven simulated days and
+fires every due timer (link expiry, auto-cancel, auto-confirm, max hold).
+
+## API
+
+Every state-changing request except the partner capture webhook requires an
+`Idempotency-Key` header (max 64 chars). A replay returns the first response
+with `meta.replayed = true`; a different body on the same key returns 409.
+
+| Method | Path | Ticket |
+|---|---|---|
+| GET | `/health` | — |
+| GET | `/v1/config` | P1-019 simulation flag |
+| GET | `/v1/orders` · `/v1/orders/:id` · `/v1/orders/:id/events` | P1-017 |
+| POST | `/v1/orders` | P1-009 |
+| POST | `/v1/orders/:id/pay` | P1-010 |
+| POST | `/v1/orders/:id/capture` | P1-012 |
+| POST | `/v1/orders/:id/ship` | P1-014 |
+| POST | `/v1/orders/:id/deliver` | P1-015 |
+| POST | `/v1/orders/:id/confirm` · `/release` | P1-016 |
+| POST | `/v1/orders/:id/refund` | P1-026 |
+| POST | `/v1/orders/:id/cancel` | P1-022 |
+| GET | `/v1/sellers/:id/wallet` | P1-038 (read side) |
+| POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
+| POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` | P1-004, P1-013, P1-036 |
+
+Responses use integer minor units and a currency code; no formatted money
+string crosses the API. Errors are `{ "error": { "code", "message" } }` with a
+stable machine code from `packages/domain`.
+
+## What is enforced where
+
+| Invariant | Where |
+|---|---|
+| Integer money only; mixed currencies rejected | `Money` value object |
+| Debits equal credits per posting | `validatePosting` + SQLite `CHECK` + last-line trigger |
+| Postings and lines are append-only | SQLite `BEFORE UPDATE/DELETE` triggers |
+| A customer account can never go negative | SQLite `AFTER INSERT` trigger |
+| One posting per idempotency key | Unique index + repository replay |
+| One event per transition, ordered, hash-chained | `appendTransitionEvents` + triggers |
+| Release needs a `CONFIRMED` event and a delivery signal | `applyTransition('T-23')` guards |
+| State changes and ledger postings commit together | Nested-safe transactions (savepoints) |
+| Events are published from the outbox | Same transaction as the state change |
+
+## Deliberate hackathon deviations
+
+1. **SQLite instead of PostgreSQL 17.** No Docker or Postgres on the demo
+   laptop. The schema and triggers mirror `02-architecture/04-data-model.md`;
+   the repository layer is the only SQL-aware code, so swapping to `pg`/Kysely
+   later is contained.
+2. **`T-29` also starts from `PAID_HELD`.** The catalog lists
+   `SHIPPED`/`DELIVERED_PENDING`, but P1-026 requires a held order to end
+   `REFUNDED`. The extension is recorded here as a proposed rule change.
+3. **No dispute endpoints yet.** A €20 partial refund is implemented and tested
+   at the ledger level (P-05) but the HTTP route only allows a full refund until
+   the P2 dispute decision flow exists.
+4. **The sandbox adapter is synchronous.** Real partner calls need the
+   two-transaction `payment_operations` pattern; the sandbox has no network
+   failure to model.
+5. **Wallet is a read view.** S-08 top-up, FX conversion and auto-payout are
+   Should-wave work, not in this increment.
+
+## Suggested next branches
+
+- `feat/p1-disputes-partial-refund`: T-22/T-26/T-27/T-28 endpoints, partial
+  refund via P-05, release-review hold.
+- `feat/p1-fee-sweep-reconciliation`: P-03 sweep endpoint and the LI-04
+  coverage check.
+- `feat/p1-property-and-concurrency`: 1,000 random ledger sequences and 50
+  parallel withdrawals.
+- `feat/p1-005-openapi`: publish the HTTP contract and generate the client.

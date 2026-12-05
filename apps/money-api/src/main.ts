@@ -1,0 +1,54 @@
+import { openDatabase } from './db/database.js';
+import { createAppServer } from './http/server.js';
+import { LedgerRepository } from './ledger/ledger-repository.js';
+import { OrderService } from './orders/order-service.js';
+import { TimerService, TimerStore } from './orders/timers.js';
+import { seedDemo } from './seed.js';
+import { Clock, type ClockMode } from './platform/clock.js';
+import { IdempotencyStore } from './platform/idempotency.js';
+import { SandboxPartnerAdapter } from './platform/partner-adapter.js';
+
+const databasePath = process.env['DATABASE_PATH'] ?? 'wassla-money.db';
+const port = Number(process.env['PORT'] ?? 4000);
+const environment = process.env['ENVIRONMENT'] ?? 'local';
+const clockMode: ClockMode =
+  process.env['CLOCK_MODE'] === 'REAL' ? 'REAL' : 'ACCELERATED';
+
+const db = openDatabase(databasePath);
+const clock = new Clock(clockMode);
+const ledger = new LedgerRepository(db);
+const adapter = new SandboxPartnerAdapter();
+const timerStore = new TimerStore(db);
+const orders = new OrderService(db, ledger, clock, adapter, timerStore);
+const timers = new TimerService(db, clock, timerStore, orders);
+const idempotency = new IdempotencyStore(db);
+
+seedDemo(orders);
+
+const server = createAppServer({
+  orders,
+  timers,
+  idempotency,
+  clock,
+  environment,
+  simulation: environment !== 'production',
+});
+
+server.listen(port, () => {
+  console.log(
+    `Wassla money API on http://localhost:${port} (env=${environment}, clock=${clockMode}, simulation=true)`,
+  );
+  console.log(`Database: ${databasePath}`);
+  console.log('Try: GET /v1/config, GET /v1/orders, POST /v1/sandbox/advance');
+});
+
+function shutdown(): void {
+  console.log('Shutting down…');
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

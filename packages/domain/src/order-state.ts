@@ -558,7 +558,7 @@ export const TRANSITIONS: readonly TransitionRule[] = [
   },
   {
     id: 'T-29',
-    from: ['SHIPPED', 'DELIVERED_PENDING'],
+    from: ['PAID_HELD', 'SHIPPED', 'DELIVERED_PENDING'],
     to: 'REFUNDED',
     actors: ['OPS'],
     guards: ['two_approvers'],
@@ -602,6 +602,7 @@ export interface TransitionResult {
   readonly transitionId: TransitionId;
   readonly from: OrderState | null;
   readonly to: OrderState;
+  readonly actor: Actor;
   readonly event: OrderEvent;
   readonly additionalEvents: readonly OrderEvent[];
   readonly ledger: readonly PostingTemplate[];
@@ -659,6 +660,7 @@ export function applyTransition(
     transitionId: rule.id,
     from,
     to: targetOf(rule, context, from),
+    actor: context.actor,
     event: rule.event,
     additionalEvents: rule.additionalEvents ?? [],
     ledger: rule.ledger,
