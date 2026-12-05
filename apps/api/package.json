@@ -1,0 +1,17 @@
+{
+  "name": "@wassla/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wassla API and worker. Foundation stub until P2-006/P2-007 land the runtime.",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js",
+    "dev": "node --watch dist/main.js"
+  },
+  "dependencies": {
+    "@wassla/config": "workspace:*"
+  }
+}

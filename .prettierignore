@@ -1,0 +1,25 @@
+# Narrative documentation keeps its authored wrapping.
+00-product/
+01-business-logic/
+02-architecture/
+03-design/
+04-decisions/
+05-risk-compliance/
+06-workstreams/
+07-demo-and-pitch/
+08-engineering-spec/
+
+# Packages that predate the shared formatter. A later formatter-only PR can
+# adopt them without mixing style churn into their feature branches.
+packages/agents/
+packages/ai/
+packages/bill-payments-sim/
+packages/design-tokens/
+packages/voice/
+
+# Generated and vendored files.
+packages/api-client/src/schema.d.ts
+**/dist/
+node_modules/
+pnpm-lock.yaml
+README.md

@@ -12,6 +12,22 @@ This folder is the single, complete reference for building Wassla with a team of
 
 ---
 
+## Build the workspace
+
+The repository is also a pnpm and Turborepo workspace. On Node 24.3 or newer:
+
+```bash
+pnpm install
+pnpm build
+```
+
+Then use `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm mock` (Prism at
+`http://localhost:4010`) and `pnpm openapi:lint`. The full local gate is
+`pnpm check`. See [repository conventions](08-engineering-spec/07-repository-conventions.md)
+and the [OpenAPI contract](openapi/README.md).
+
+---
+
 ## How to read this folder
 
 | If you are… | Start with |

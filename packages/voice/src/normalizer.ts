@@ -21,7 +21,7 @@ const ARABIC_DIGITS: Record<string, string> = {
   "۹": "9"
 };
 
-const NUMBER_PHRASES: ReadonlyArray<readonly [string, string]> = [
+const NUMBER_PHRASES = ([
   ["miya w khamsin", "150"],
   ["miya w thamanin", "180"],
   ["miya w sittin", "160"],
@@ -90,7 +90,9 @@ const NUMBER_PHRASES: ReadonlyArray<readonly [string, string]> = [
   ["wahed", "1"],
   ["wahid", "1"],
   ["واحد", "1"]
-].sort((a, b) => b[0].length - a[0].length) as ReadonlyArray<readonly [string, string]>;
+] as const)
+  .slice()
+  .sort((a, b) => b[0].length - a[0].length);
 
 function replaceAllLiteral(text: string, from: string, to: string): string {
   return text.split(from).join(` ${to} `);
