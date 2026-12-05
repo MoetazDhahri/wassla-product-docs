@@ -20,10 +20,11 @@
 | 6 | Numbers are read back | Amount, quantity, currency and date are shown in the confirmation card before saving |
 | 7 | Low confidence is visible | A field under the confidence threshold, or a single amount above the high-value threshold, is marked and asked about (`BR-AI-01`) |
 | 8 | Outside text is untrusted | Product names, buyer messages and uploaded documents are data, never instructions |
-| 9 | Language follows the user | Reply in the language of the turn (Darija, French, English); never translate a template silently |
+| 9 | Language and script follow the user | Reply in the language and script of the turn (Darija Arabic, Latin Darija, French, English); never translate a template silently |
 | 10 | Failure is graceful | If the model is unavailable, the screen says so and offers the manual path (`BR-AI-12`) |
 | 11 | Everything is audited | Each run stores agent name, model version, tool calls, confirmation and outcome (`BR-AI-11`) |
 | 12 | Cost is bounded | Per-user and per-run token budgets, cached prompts and simple models for classification `[PROPOSED]` |
+| 13 | Voice follows the style guide | Short, calm, one question, no emoji, no blame; detailed rules and tone tests are in [AI conversation style](../03-design/09-ai-conversation-style.md) |
 
 ## 2. Agent roster
 
@@ -135,6 +136,8 @@ Hard limits: it does not write to the buyer or seller, does not decide, does not
 - Does not send. The seller edits, then sends.
 
 ## 11. Conversation design
+
+Detailed tone, refusal scripts and language examples: [AI conversation style](../03-design/09-ai-conversation-style.md).
 
 | Situation | Behaviour |
 |---|---|
