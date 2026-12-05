@@ -115,7 +115,7 @@ export function quoteFx(input: QuoteFxInput): FxQuote {
   const targetMinor = convert(input.direction, input.amountMinor, rateMicro);
 
   return {
-    quoteId: input.quoteId,
+    ...(input.quoteId === undefined ? {} : { quoteId: input.quoteId }),
     direction: input.direction,
     sourceMinor: assertNonNegativeMinor(input.amountMinor, 'amount'),
     targetMinor,
