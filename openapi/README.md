@@ -48,6 +48,13 @@ is no hand-written mock data to drift.
 5. Commit the regenerated `packages/api-client/src/schema.d.ts` in the same PR.
 6. Ask P2 to review within one working day.
 
+## Proposals
+
+Drafts that are **not** part of the live contract live in
+[`proposals/`](proposals/README.md). The first one covers wallet, cards, books,
+chat, bill payments and the assistant. A proposal moves into `wassla-v1.yaml`
+only after its owners approve it.
+
 ## Deliberate v0 limits
 
 - This is the skeleton plus the first money and trust paths, not the full
