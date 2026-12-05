@@ -322,5 +322,48 @@ export const MIGRATIONS: readonly Migration[] = [
         ON chargebacks (seller_id, status);
     `,
   },
+  {
+    version: 5,
+    name: 'wallet_should',
+    sql: `
+      CREATE TABLE seller_settings (
+        seller_id TEXT PRIMARY KEY,
+        kyc_level TEXT NOT NULL DEFAULT 'L1' CHECK (kyc_level IN ('L0','L1','L2','L3')),
+        receive_currency TEXT NOT NULL DEFAULT 'EUR' CHECK (receive_currency IN ('EUR','TND')),
+        auto_payout_enabled INTEGER NOT NULL DEFAULT 0 CHECK (auto_payout_enabled IN (0,1)),
+        auto_payout_threshold_minor INTEGER NOT NULL DEFAULT 0 CHECK (auto_payout_threshold_minor >= 0),
+        auto_payout_currency TEXT NOT NULL DEFAULT 'EUR' CHECK (auto_payout_currency IN ('EUR','TND')),
+        last_auto_payout_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE fx_quotes (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        from_currency TEXT NOT NULL CHECK (from_currency IN ('EUR','TND')),
+        to_currency TEXT NOT NULL CHECK (to_currency IN ('EUR','TND')),
+        rate_micro INTEGER NOT NULL CHECK (rate_micro > 0),
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        converted_minor INTEGER NOT NULL CHECK (converted_minor > 0),
+        status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','USED','EXPIRED')),
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT
+      );
+
+      CREATE INDEX idx_fx_quotes_seller ON fx_quotes (seller_id, status);
+
+      CREATE TABLE topups (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        currency TEXT NOT NULL DEFAULT 'EUR' CHECK (currency IN ('EUR','TND')),
+        reference TEXT,
+        status TEXT NOT NULL DEFAULT 'CREDITED' CHECK (status IN ('CREDITED','SUSPENSE')),
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 

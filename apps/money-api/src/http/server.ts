@@ -13,11 +13,13 @@ import {
   IdempotencyStore,
   requestFingerprint,
 } from '../platform/idempotency.js';
+import type { WalletService } from '../wallet/wallet-service.js';
 
 export interface AppContext {
   readonly orders: OrderService;
   readonly ledger: LedgerRepository;
   readonly timers: TimerService;
+  readonly wallet: WalletService;
   readonly idempotency: IdempotencyStore;
   readonly clock: Clock;
   readonly environment: string;
@@ -315,6 +317,137 @@ async function handle(
     sendJson(response, 200, {
       data: context.orders.wallet(decodeURIComponent(walletPath[1])),
     });
+    return;
+  }
+
+  const historyPath = path.match(
+    /^\/v1\/sellers\/([^/]+)\/wallet\/history$/,
+  );
+  if (method === 'GET' && historyPath?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.wallet.history(decodeURIComponent(historyPath[1])),
+    });
+    return;
+  }
+
+  const settingsPath = path.match(/^\/v1\/sellers\/([^/]+)\/settings$/);
+  if (settingsPath?.[1] !== undefined && method === 'GET') {
+    sendJson(response, 200, {
+      data: context.wallet.getSettings(decodeURIComponent(settingsPath[1])),
+    });
+    return;
+  }
+  if (settingsPath?.[1] !== undefined && method === 'POST') {
+    const sellerId = decodeURIComponent(settingsPath[1]);
+    const kycLevel = optionalString(body, 'kycLevel');
+    if (
+      kycLevel !== undefined &&
+      !['L0', 'L1', 'L2', 'L3'].includes(kycLevel)
+    ) {
+      throw new ValidationError('kycLevel must be L0, L1, L2 or L3');
+    }
+    const receiveCurrency = optionalString(body, 'receiveCurrency');
+    if (
+      receiveCurrency !== undefined &&
+      receiveCurrency !== 'EUR' &&
+      receiveCurrency !== 'TND'
+    ) {
+      throw new ValidationError('receiveCurrency must be EUR or TND');
+    }
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.wallet.updateSettings(sellerId, {
+        ...(kycLevel === undefined
+          ? {}
+          : { kycLevel: kycLevel as 'L0' | 'L1' | 'L2' | 'L3' }),
+        ...(receiveCurrency === undefined
+          ? {}
+          : { receiveCurrency: receiveCurrency as 'EUR' | 'TND' }),
+        ...(body['autoPayoutEnabled'] === undefined
+          ? {}
+          : { autoPayoutEnabled: body['autoPayoutEnabled'] === true }),
+        ...(body['autoPayoutThresholdMinor'] === undefined
+          ? {}
+          : {
+              autoPayoutThresholdMinor: requireInteger(
+                body,
+                'autoPayoutThresholdMinor',
+              ),
+            }),
+      }),
+    );
+    return;
+  }
+
+  const topUpPath = path.match(/^\/v1\/sellers\/([^/]+)\/topups$/);
+  if (method === 'POST' && topUpPath?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(topUpPath[1]);
+    const reference = optionalString(body, 'reference');
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.wallet.topUp(sellerId, {
+        amountMinor: requireInteger(body, 'amountMinor'),
+        ownName: body['ownName'] === true,
+        ...(reference === undefined ? {} : { reference }),
+      }),
+    );
+    return;
+  }
+
+  const quotePath = path.match(/^\/v1\/sellers\/([^/]+)\/fx\/quotes$/);
+  if (method === 'POST' && quotePath?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(quotePath[1]);
+    const fromCurrency = requireString(body, 'fromCurrency');
+    if (fromCurrency !== 'EUR' && fromCurrency !== 'TND') {
+      throw new ValidationError('fromCurrency must be EUR or TND');
+    }
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.wallet.quoteConversion(sellerId, {
+        fromCurrency,
+        amountMinor: requireInteger(body, 'amountMinor'),
+      }),
+    );
+    return;
+  }
+
+  const executeQuotePath = path.match(
+    /^\/v1\/sellers\/([^/]+)\/fx\/quotes\/([^/]+)\/execute$/,
+  );
+  if (
+    method === 'POST' &&
+    executeQuotePath?.[1] !== undefined &&
+    executeQuotePath[2] !== undefined
+  ) {
+    const sellerId = decodeURIComponent(executeQuotePath[1]);
+    const quoteId = decodeURIComponent(executeQuotePath[2]);
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.wallet.executeConversion(sellerId, quoteId),
+    );
+    return;
+  }
+
+  const autoPayoutPath = path.match(
+    /^\/v1\/sellers\/([^/]+)\/auto-payout\/run$/,
+  );
+  if (method === 'POST' && autoPayoutPath?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(autoPayoutPath[1]);
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.wallet.runAutoPayout(sellerId),
+    );
+    return;
+  }
+
+  const levelPath = path.match(/^\/v1\/sandbox\/sellers\/([^/]+)\/level$/);
+  if (method === 'POST' && levelPath?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(levelPath[1]);
+    const level = requireString(body, 'level');
+    if (!['L0', 'L1', 'L2', 'L3'].includes(level)) {
+      throw new ValidationError('level must be L0, L1, L2 or L3');
+    }
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.wallet.setKycLevel(
+        sellerId,
+        level as 'L0' | 'L1' | 'L2' | 'L3',
+      ),
+    );
     return;
   }
 

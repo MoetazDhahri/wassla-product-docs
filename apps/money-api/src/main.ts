@@ -7,6 +7,7 @@ import { seedDemo } from './seed.js';
 import { Clock, type ClockMode } from './platform/clock.js';
 import { IdempotencyStore } from './platform/idempotency.js';
 import { SandboxPartnerAdapter } from './platform/partner-adapter.js';
+import { WalletService } from './wallet/wallet-service.js';
 
 const databasePath = process.env['DATABASE_PATH'] ?? 'wassla-money.db';
 const port = Number(process.env['PORT'] ?? 4000);
@@ -21,6 +22,7 @@ const adapter = new SandboxPartnerAdapter();
 const timerStore = new TimerStore(db);
 const orders = new OrderService(db, ledger, clock, adapter, timerStore);
 const timers = new TimerService(db, clock, timerStore, orders);
+const wallet = new WalletService(db, ledger, clock, orders);
 const idempotency = new IdempotencyStore(db);
 
 seedDemo(orders);
@@ -29,6 +31,7 @@ const server = createAppServer({
   orders,
   ledger,
   timers,
+  wallet,
   idempotency,
   clock,
   environment,

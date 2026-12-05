@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 76 tests across the domain and the service
+npm test          # 85 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -70,8 +70,14 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/chargebacks/:id/resolve` | P1-046 / P1-047 |
 | GET | `/v1/chargebacks` | P1-046 |
 | GET | `/v1/sellers/:id/wallet` | P1-038 (read side) |
+| GET | `/v1/sellers/:id/wallet/history` | P1-045 |
 | GET | `/v1/sellers/:id/ledger` | P1-032 |
-| GET | `/v1/sellers/:id/payouts` | P1-028 |
+| GET | `/v1/sellers/:id/settings` · POST | P1-041 / P1-043 |
+| POST | `/v1/sellers/:id/topups` | P1-040 |
+| POST | `/v1/sellers/:id/fx/quotes` · `/fx/quotes/:quoteId/execute` | P1-042 |
+| POST | `/v1/sellers/:id/auto-payout/run` | P1-043 |
+| POST | `/v1/sandbox/sellers/:id/level` | P1-041 demo control |
+| GET | `/v1/sellers/:id/payouts` | P1-028 / P1-039 |
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
 | GET | `/v1/ops/orders` | P1-024 |
 | POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
@@ -118,6 +124,11 @@ stable machine code from `packages/domain`.
    lost chargeback makes Wassla advance the shortfall (P-09b); the next release
    clears the receivable and sweeps the cash back (P-09d). Every seller account
    still refuses a negative balance.
+7. **Wallet Should-wave simplifications.** FX uses the planning rate of 3.400
+   and both legs are separate postings (one per currency). A top-up from a
+   non-own-name account is refused rather than sent to suspense. The payout
+   endpoint enforces the minimum, AVAILABLE balance and `PENDING_OUT`, but the
+   OTP step-up of P1-039 is not wired yet.
 
 ## Contract
 
@@ -130,9 +141,10 @@ every state-changing order command declares `Idempotency-Key`. See
 ## Ticket coverage
 
 `P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-029`, `P1-032`–`P1-033`,
-`P1-037`, `P1-044` (sweep and coverage), `P1-046`–`P1-048` and the read side of
-`P1-038`. Not yet built: `P1-036` (full sandbox outcome controls) and the
-P2-owned limit/risk integrations (`P1-030`, `P1-031`).
+`P1-037`, `P1-038`–`P1-043`, `P1-044` (sweep and coverage), `P1-045`,
+`P1-046`–`P1-048`. Not yet built: `P1-036` (full sandbox outcome controls),
+the OTP step-up in `P1-039`, daily statement reconciliation, and the P2-owned
+limit/risk integrations (`P1-030`, `P1-031`).
 
 ## Suggested next branches
 

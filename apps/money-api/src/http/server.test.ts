@@ -8,6 +8,7 @@ import { TimerService, TimerStore } from '../orders/timers.js';
 import { Clock } from '../platform/clock.js';
 import { IdempotencyStore } from '../platform/idempotency.js';
 import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
+import { WalletService } from '../wallet/wallet-service.js';
 import { createAppServer } from './server.js';
 
 interface JsonResponse {
@@ -31,10 +32,12 @@ async function startApi(): Promise<{
   const store = new TimerStore(db);
   const orders = new OrderService(db, ledger, clock, adapter, store);
   const timers = new TimerService(db, clock, store, orders);
+  const wallet = new WalletService(db, ledger, clock, orders);
   const server = createAppServer({
     orders,
     ledger,
     timers,
+    wallet,
     idempotency: new IdempotencyStore(db),
     clock,
     environment: 'local',
@@ -447,3 +450,74 @@ test('HTTP: release and refund race produce exactly one outcome', async () => {
     await api.close();
   }
 });
+
+test('HTTP: wallet level, top-up, FX quote, execution and history', async () => {
+  const api = await startApi();
+  try {
+    const before = await api.call(
+      'GET',
+      '/v1/sellers/seller-hamdi/settings',
+    );
+    assert.equal(
+      ((before.body['data'] as Record<string, unknown>)['settings'] as Record<
+        string,
+        unknown
+      >)['kycLevel'],
+      'L1',
+    );
+
+    const level = await api.call(
+      'POST',
+      '/v1/sandbox/sellers/seller-hamdi/level',
+      { level: 'L2' },
+      nextKey('level'),
+    );
+    assert.equal(level.status, 200);
+
+    const topUp = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/topups',
+      { amountMinor: 20_000, ownName: true, reference: 'BANK-1' },
+      nextKey('topup'),
+    );
+    assert.equal(topUp.status, 200);
+
+    const quote = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/fx/quotes',
+      { fromCurrency: 'EUR', amountMinor: 5000 },
+      nextKey('quote'),
+    );
+    assert.equal(quote.status, 200);
+    const quoteData = quote.body['data'] as Record<string, unknown>;
+    assert.equal(quoteData['convertedMinor'], 170_000);
+
+    const executed = await api.call(
+      'POST',
+      `/v1/sellers/seller-hamdi/fx/quotes/${String(quoteData['id'])}/execute`,
+      {},
+      nextKey('execute'),
+    );
+    assert.equal(executed.status, 200);
+
+    const wallet = await api.call('GET', '/v1/sellers/seller-hamdi/wallet');
+    const currencies = (wallet.body['data'] as Record<string, unknown>)[
+      'currencies'
+    ] as Array<Record<string, unknown>>;
+    const eur = currencies.find((row) => row['currency'] === 'EUR');
+    const tnd = currencies.find((row) => row['currency'] === 'TND');
+    assert.equal(eur?.['available'], 15_000);
+    assert.equal(tnd?.['available'], 170_000);
+
+    const history = await api.call(
+      'GET',
+      '/v1/sellers/seller-hamdi/wallet/history',
+    );
+    const lines = history.body['data'] as Array<Record<string, unknown>>;
+    assert.ok(lines.some((line) => line['type'] === 'P-07a'));
+    assert.ok(lines.some((line) => line['type'] === 'P-08'));
+  } finally {
+    await api.close();
+  }
+});
+

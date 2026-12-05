@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { openDatabase } from '../db/database.js';
+import { LedgerRepository } from '../ledger/ledger-repository.js';
+import { OrderService } from '../orders/order-service.js';
+import { TimerStore } from '../orders/timers.js';
+import { Clock } from '../platform/clock.js';
+import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
+import { WalletService } from './wallet-service.js';
+
+const SELLER = 'seller-hamdi';
+
+function setup(): {
+  wallet: WalletService;
+  ledger: LedgerRepository;
+  clock: Clock;
+} {
+  const db = openDatabase(':memory:');
+  const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
+  const ledger = new LedgerRepository(db);
+  const orders = new OrderService(
+    db,
+    ledger,
+    clock,
+    new SandboxPartnerAdapter(),
+    new TimerStore(db),
+  );
+  return { wallet: new WalletService(db, ledger, clock, orders), ledger, clock };
+}
+
+test('wallet defaults to L1 and refuses a top-up until L2', () => {
+  const { wallet } = setup();
+  const view = wallet.getSettings(SELLER);
+  assert.equal(view.settings.kycLevel, 'L1');
+  assert.equal(view.capMinorEur, 100_000);
+  assert.equal(view.projectedMinorEur, 0);
+  assert.throws(
+    () => wallet.topUp(SELLER, { amountMinor: 1000, ownName: true }),
+    /L2 or higher/,
+  );
+});
+
+test('an L2 top-up must be in the seller own name and credits AVAILABLE', () => {
+  const { wallet, ledger } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  assert.throws(
+    () => wallet.topUp(SELLER, { amountMinor: 1000, ownName: false }),
+    /own name/,
+  );
+  const result = wallet.topUp(SELLER, {
+    amountMinor: 20_000,
+    ownName: true,
+    reference: 'BANK-1',
+  });
+  assert.match(result.topUpId, /^topup_/);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 20_000);
+  assert.equal(result.settings.projectedMinorEur, 20_000);
+  assert.ok(
+    wallet.history(SELLER).some((line) => line['type'] === 'P-07a'),
+  );
+});
+
+test('the L2 balance cap is enforced at top-up', () => {
+  const { wallet } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 500_000, ownName: true });
+  assert.throws(
+    () => wallet.topUp(SELLER, { amountMinor: 100, ownName: true }),
+    /wallet cap/,
+  );
+  const view = wallet.getSettings(SELLER);
+  assert.equal(view.projectedMinorEur, 500_000);
+  assert.equal(view.remainingMinorEur, 0);
+});
+
+test('a EUR quote converts at 3.400 and is single-use', () => {
+  const { wallet, ledger } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 20_000, ownName: true });
+
+  const quote = wallet.quoteConversion(SELLER, {
+    fromCurrency: 'EUR',
+    amountMinor: 5000,
+  });
+  assert.equal(quote.rateMicro, 3_400_000);
+  assert.equal(quote.convertedMinor, 170_000);
+  assert.equal(quote.status, 'ACTIVE');
+
+  const result = wallet.executeConversion(SELLER, quote.id);
+  assert.equal(result.quote.status, 'USED');
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 15_000);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'TND').minor, 170_000);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'TND').minor, 170_000);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+  assert.equal(ledger.coverageCheck('TND').ok, true);
+
+  assert.throws(
+    () => wallet.executeConversion(SELLER, quote.id),
+    /already used/,
+  );
+});
+
+test('a quote older than 30 seconds is refused', () => {
+  const { wallet, clock } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 20_000, ownName: true });
+  const quote = wallet.quoteConversion(SELLER, {
+    fromCurrency: 'EUR',
+    amountMinor: 5000,
+  });
+  clock.advanceDomain(31_000);
+  assert.throws(
+    () => wallet.executeConversion(SELLER, quote.id),
+    /expired/,
+  );
+});
+
+test('a TND quote converts back to EUR and keeps coverage', () => {
+  const { wallet, ledger } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 20_000, ownName: true });
+  const first = wallet.quoteConversion(SELLER, {
+    fromCurrency: 'EUR',
+    amountMinor: 5000,
+  });
+  wallet.executeConversion(SELLER, first.id);
+
+  const second = wallet.quoteConversion(SELLER, {
+    fromCurrency: 'TND',
+    amountMinor: 170_000,
+  });
+  assert.equal(second.convertedMinor, 5000);
+  wallet.executeConversion(SELLER, second.id);
+
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'TND').minor, 0);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 20_000);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'TND').minor, 0);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+  assert.equal(ledger.coverageCheck('TND').ok, true);
+});
+
+test('auto-payout runs once per day above the threshold', () => {
+  const { wallet, ledger } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 20_000, ownName: true });
+  wallet.updateSettings(SELLER, {
+    autoPayoutEnabled: true,
+    autoPayoutThresholdMinor: 1000,
+  });
+
+  const first = wallet.runAutoPayout(SELLER);
+  assert.ok('payout' in first);
+  assert.equal(first.payout.amountMinor, 19_000);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 1000);
+  assert.equal(ledger.getBalance('LA-203', SELLER, 'EUR').minor, 19_000);
+
+  const second = wallet.runAutoPayout(SELLER);
+  assert.deepEqual(second, { skipped: 'already_ran_today' });
+});
+
+test('auto-payout is off by default', () => {
+  const { wallet } = setup();
+  assert.deepEqual(wallet.runAutoPayout(SELLER), { skipped: 'disabled' });
+});

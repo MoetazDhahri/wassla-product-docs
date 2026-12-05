@@ -179,6 +179,7 @@ export type PostingKind =
   | 'P-06c'
   | 'P-07a'
   | 'P-07b'
+  | 'P-08'
   | 'P-09a'
   | 'P-09b'
   | 'P-09c'
@@ -555,6 +556,42 @@ export function topUpPosting(input: {
       line('LA-202', 'CREDIT', input.amount, input.sellerId),
     ],
   );
+}
+
+/**
+ * P-08 conversion has one balanced leg per currency because the ledger holds
+ * one currency per posting. Both legs share the quote ID.
+ */
+export function conversionPostings(input: {
+  quoteId: string;
+  sellerId: string;
+  from: Money;
+  to: Money;
+  effectiveAt: Date;
+}): { source: PostingDraft; target: PostingDraft } {
+  const source = draft(
+    'P-08',
+    {
+      idempotencyRef: `fx-quote:${input.quoteId}:source`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-202', 'DEBIT', input.from, input.sellerId),
+      line('LA-101', 'CREDIT', input.from),
+    ],
+  );
+  const target = draft(
+    'P-08',
+    {
+      idempotencyRef: `fx-quote:${input.quoteId}:target`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-101', 'DEBIT', input.to),
+      line('LA-202', 'CREDIT', input.to, input.sellerId),
+    ],
+  );
+  return { source, target };
 }
 
 /** P-09a: a chargeback freezes part of AVAILABLE into CHARGEBACK HOLD. */

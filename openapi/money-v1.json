@@ -585,6 +585,156 @@
         }
       }
     },
+    "/v1/sellers/{sellerId}/settings": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "getSellerSettings",
+        "tags": ["Wallet"],
+        "responses": {
+          "200": { "description": "KYC level, receive currency, auto-payout and cap" }
+        }
+      },
+      "post": {
+        "operationId": "updateSellerSettings",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kycLevel": { "type": "string", "enum": ["L0", "L1", "L2", "L3"] },
+                  "receiveCurrency": { "type": "string", "enum": ["EUR", "TND"] },
+                  "autoPayoutEnabled": { "type": "boolean" },
+                  "autoPayoutThresholdMinor": { "type": "integer", "minimum": 0 },
+                  "autoPayoutCurrency": { "type": "string", "enum": ["EUR", "TND"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Updated settings and cap" } }
+      }
+    },
+    "/v1/sellers/{sellerId}/topups": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "post": {
+        "operationId": "topUpWallet",
+        "tags": ["Wallet"],
+        "summary": "P1-040 identified top-up from the seller own account; L2+",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amountMinor", "ownName"],
+                "properties": {
+                  "amountMinor": { "type": "integer", "minimum": 100 },
+                  "ownName": { "type": "boolean" },
+                  "reference": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "AVAILABLE credited" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/sellers/{sellerId}/fx/quotes": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "post": {
+        "operationId": "quoteConversion",
+        "tags": ["Wallet"],
+        "summary": "P1-042 30-second FX quote",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fromCurrency", "amountMinor"],
+                "properties": {
+                  "fromCurrency": { "type": "string", "enum": ["EUR", "TND"] },
+                  "amountMinor": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Quote ACTIVE for 30 seconds" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/sellers/{sellerId}/fx/quotes/{quoteId}/execute": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SellerId" },
+        { "$ref": "#/components/parameters/QuoteId" }
+      ],
+      "post": {
+        "operationId": "executeConversion",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Both currency legs posted; quote USED" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/sellers/{sellerId}/wallet/history": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "getWalletHistory",
+        "tags": ["Wallet"],
+        "responses": {
+          "200": { "description": "Ledger lines for the seller, oldest first" }
+        }
+      }
+    },
+    "/v1/sellers/{sellerId}/auto-payout/run": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "post": {
+        "operationId": "runAutoPayout",
+        "tags": ["Wallet"],
+        "summary": "P1-043 one payout per day above the threshold",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Payout created or a documented skip reason" }
+        }
+      }
+    },
+    "/v1/sandbox/sellers/{sellerId}/level": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "post": {
+        "operationId": "setSandboxKycLevel",
+        "tags": ["Sandbox"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["level"],
+                "properties": {
+                  "level": { "type": "string", "enum": ["L0", "L1", "L2", "L3"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Sandbox KYC level changed" } }
+      }
+    },
     "/v1/sandbox/advance": {
       "post": {
         "operationId": "advanceClock",
@@ -687,6 +837,12 @@
       },
       "ChargebackId": {
         "name": "chargebackId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "QuoteId": {
+        "name": "quoteId",
         "in": "path",
         "required": true,
         "schema": { "type": "string" }
