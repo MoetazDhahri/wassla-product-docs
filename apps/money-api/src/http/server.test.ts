@@ -1019,6 +1019,28 @@ test('HTTP: Passport generation, public verification and withdrawal', async () =
   }
 });
 
+test('HTTP: error catalog and no free-text error messages', async () => {
+  const api = await startApi();
+  try {
+    const catalog = await api.call('GET', '/v1/errors');
+    assert.equal(catalog.status, 200);
+    const entries = catalog.body['data'] as Array<Record<string, unknown>>;
+    assert.ok(entries.some((entry) => entry['code'] === 'HELD_FUNDS_NOT_WITHDRAWABLE'));
+    assert.ok(entries.some((entry) => entry['code'] === 'LIMIT_PER_ORDER'));
+
+    const invalid = await api.call('POST', '/v1/orders', {
+      sellerId: 'seller-hamdi',
+    });
+    assert.equal(invalid.status, 400);
+    const error = invalid.body['error'] as Record<string, unknown>;
+    assert.equal(error['code'], 'VALIDATION_FAILED');
+    assert.equal(error['messageKey'], 'errors.validation_failed');
+    assert.equal('message' in error, false);
+  } finally {
+    await api.close();
+  }
+});
+
 test('HTTP: linked account, QR payment and tokenization unavailability', async () => {
   const api = await startApi();
   try {

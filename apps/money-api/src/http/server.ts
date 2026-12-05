@@ -4,7 +4,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import { DomainError, ValidationError } from '@wassla/domain';
+import { DomainError, ERROR_CATALOG, ValidationError } from '@wassla/domain';
 import type { CardService } from '../cards/card-service.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import type { LinkedAccountService } from '../linked-accounts/linked-account-service.js';
@@ -93,6 +93,11 @@ async function handle(
         },
       },
     });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/errors') {
+    sendJson(response, 200, { data: ERROR_CATALOG });
     return;
   }
 
@@ -1213,13 +1218,11 @@ function sendError(response: ServerResponse, error: unknown): void {
       error: {
         code: error.code,
         messageKey: error.messageKey,
-        message: error.message,
       },
     });
     return;
   }
-  const message = error instanceof Error ? error.message : 'Unknown error';
   sendJson(response, 500, {
-    error: { code: 'INTERNAL_ERROR', message },
+    error: { code: 'INTERNAL_ERROR', messageKey: 'errors.internal_error' },
   });
 }

@@ -10,7 +10,7 @@ Status is about this repository, not about merging to `main`.
 | `P1-001`–`P1-010` | Money type, state table, adapter, clock, OpenAPI, ledger, idempotency, outbox, orders, checkout |
 | `P1-012`–`P1-017` | Escrow hold, timers, shipping, delivery, release, immutable events |
 | `P1-019`–`P1-023` | Simulation flag, domain events, thin-slice test, shipping/delivery timers |
-| `P1-024`–`P1-034` | Max hold/Ops queue, dispute freeze, refunds, payout, refusal, limits, risk, ledger read, property/state tests |
+| `P1-024`–`P1-035` | Max hold/Ops queue, dispute freeze, refunds, payout, refusal, limits, risk, ledger read, property/state tests, error catalog |
 | `P1-036`–`P1-038` | Sandbox controls, seed, wallet view |
 | `P1-039`–`P1-045` | Withdrawal + OTP, top-up, caps, FX quotes, auto-payout, reconciliation, history |
 | `P1-046`–`P1-049` | Chargebacks, receivable, concurrency, dormant wallet |
@@ -29,7 +29,6 @@ Status is about this repository, not about merging to `main`.
 | `P1-011` | Hosted card page / 3-D Secure UI |
 | `P1-018` | 5-minute webhook timestamp window |
 | `P1-029` | ar/fr/en translation files |
-| `P1-035` | Full error catalog artifact |
 | `P1-037` | Seed covers one order; demo reset covers three states |
 | `P1-040` | Non-own-name top-up is refused, not sent to suspense |
 | `P1-041` | Release is not held at the cap |
@@ -69,3 +68,4 @@ The work is a stack of feature branches (no merge to `main`):
 15. `feat/s13-passport-backend`
 16. `feat/p1-059-metrics`
 17. `feat/p1-remaining-delivery`
+18. `feat/p1-035-error-catalog`

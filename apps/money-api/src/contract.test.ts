@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ORDER_STATES } from '@wassla/domain';
+import { ERROR_CODES, ORDER_STATES } from '@wassla/domain';
 
 interface Operation {
   operationId?: string;
@@ -12,6 +12,7 @@ interface Operation {
 interface Schema {
   properties?: Record<string, { enum?: unknown[] }>;
   required?: string[];
+  enum?: unknown[];
 }
 
 interface Spec {
@@ -32,6 +33,7 @@ const spec = JSON.parse(
 const EXPECTED_PATHS = [
   '/health',
   '/v1/config',
+  '/v1/errors',
   '/v1/orders',
   '/v1/orders/{orderId}',
   '/v1/orders/{orderId}/events',
@@ -202,8 +204,10 @@ test('every operation has an operationId and at least one response', () => {
   }
 });
 
-test('errors expose a stable code, message key and message', () => {
+test('errors expose a stable code and message key, without free text', () => {
   const error = spec.components.schemas['Error'];
-  assert.deepEqual(error?.required, ['code', 'messageKey', 'message']);
+  assert.deepEqual(error?.required, ['code', 'messageKey']);
+  const codeSchema = spec.components.schemas['ErrorCode'];
+  assert.deepEqual(codeSchema?.enum, [...ERROR_CODES]);
   assert.ok(spec.components.responses['RuleViolation'] !== undefined);
 });

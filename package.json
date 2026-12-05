@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @wassla/domain && npm run build -w @wassla/money-api",
-    "typecheck": "npm run typecheck -w @wassla/domain && npm run typecheck -w @wassla/money-api",
+    "typecheck": "npm run build -w @wassla/domain && npm run typecheck -w @wassla/domain && npm run typecheck -w @wassla/money-api",
     "test": "npm run test -w @wassla/domain && npm run test -w @wassla/money-api"
   },
   "engines": {

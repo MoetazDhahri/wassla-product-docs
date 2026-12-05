@@ -46,7 +46,49 @@
                             "now": { "type": "string", "format": "date-time" }
                           }
                         },
-                        "currencies": { "type": "array", "items": { "type": "string" } }
+                        "currencies": { "type": "array", "items": { "type": "string" } },
+                        "features": {
+                          "type": "object",
+                          "properties": {
+                            "qrPayments": { "type": "boolean" },
+                            "linkedAccounts": { "type": "boolean" },
+                            "tokenization": { "type": "boolean" },
+                            "realWallets": { "type": "boolean" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/errors": {
+      "get": {
+        "operationId": "listErrorCatalog",
+        "tags": ["Ops"],
+        "summary": "P1-035 stable refusal codes and message keys",
+        "responses": {
+          "200": {
+            "description": "Every money error code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["code", "messageKey", "httpStatus"],
+                        "properties": {
+                          "code": { "$ref": "#/components/schemas/ErrorCode" },
+                          "messageKey": { "type": "string" },
+                          "httpStatus": { "type": "integer" }
+                        }
                       }
                     }
                   }
@@ -1624,12 +1666,45 @@
       },
       "Error": {
         "type": "object",
-        "required": ["code", "messageKey", "message"],
+        "required": ["code", "messageKey"],
         "properties": {
-          "code": { "type": "string", "description": "Stable machine code" },
-          "messageKey": { "type": "string", "description": "Translation key, e.g. errors.held_funds_not_withdrawable" },
-          "message": { "type": "string" }
+          "code": { "$ref": "#/components/schemas/ErrorCode" },
+          "messageKey": { "type": "string", "description": "Translation key, e.g. errors.held_funds_not_withdrawable" }
         }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "MONEY_CURRENCY_MISMATCH",
+          "MONEY_INVALID_AMOUNT",
+          "MONEY_NEGATIVE_AMOUNT",
+          "MONEY_UNSUPPORTED_CURRENCY",
+          "FX_INVALID_RATE",
+          "ORDER_INVALID_TRANSITION",
+          "ORDER_GUARD_FAILED",
+          "LEDGER_UNBALANCED_POSTING",
+          "LEDGER_INSUFFICIENT_FUNDS",
+          "HELD_FUNDS_NOT_WITHDRAWABLE",
+          "CHARGEBACK_OPEN",
+          "CHARGEBACK_RECEIVABLE",
+          "IDEMPOTENCY_CONFLICT",
+          "ORDER_VERSION_CONFLICT",
+          "STEP_UP_REQUIRED",
+          "OTP_INVALID",
+          "OTP_EXPIRED",
+          "PARTNER_OPERATION_FAILED",
+          "WITHDRAWALS_FROZEN",
+          "LIMIT_LEVEL",
+          "LIMIT_PER_ORDER",
+          "LIMIT_MONTHLY",
+          "RISK_BLOCKED",
+          "RISK_REVIEW_HOLD",
+          "TOKENIZATION_UNAVAILABLE",
+          "PASSPORT_NOT_ELIGIBLE",
+          "VALIDATION_FAILED",
+          "NOT_FOUND",
+          "INTERNAL_ERROR"
+        ]
       },
       "ErrorEnvelope": {
         "type": "object",
