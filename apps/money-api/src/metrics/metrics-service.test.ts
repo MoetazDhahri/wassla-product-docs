@@ -79,6 +79,25 @@ test('metrics start empty and expose counts, timers and outbox lag', () => {
   assert.equal(current.orders.awaitingPaymentOver30m, 0);
 });
 
+test('rejected partner webhooks are counted without personal data', () => {
+  const { orders, metrics } = setup();
+  const order = createOrder(orders, 'Rejected webhook');
+  const started = orders.startPayment(order.id);
+  assert.throws(() =>
+    orders.capture(order.id, {
+      chargeRef: started.payment.chargeRef,
+      signature: 'not-the-signature',
+      amountMinor: 8000,
+      currency: 'EUR',
+      timestamp: started.payment.timestamp,
+    }),
+  );
+
+  const snapshot = metrics.snapshot();
+  assert.equal(snapshot.webhooks.rejected, 1);
+  assert.equal(JSON.stringify(snapshot).includes(SELLER), false);
+});
+
 test('stuck confirmation and overdue payment are counted after their windows', () => {
   const { orders, metrics, clock } = setup();
   const awaiting = createOrder(orders, 'Abandoned payment');

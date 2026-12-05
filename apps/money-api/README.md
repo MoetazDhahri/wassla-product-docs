@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 174 tests across the domain and the service
+npm test          # 175 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -177,9 +177,9 @@ stable machine code from `packages/domain`.
     and Chromium PDF rendering is not wired. The sandbox `force` route can
     generate a sample before 8 weeks / 30 transactions.
 13. **Metrics are JSON counts.** `/v1/metrics` exposes stuck orders, overdue
-    payments, timer lag, outbox lag, reconciliation status, open chargebacks and
-    requested payouts. P2's dashboard/alerts consume it; no seller or buyer data
-    is included.
+    payments, timer lag, outbox lag, reconciliation status, rejected partner
+    webhooks, open chargebacks and requested payouts. P2's dashboard/alerts
+    consume it; no seller or buyer data is included.
 14. **Linked accounts store only the last four RIB characters.** S-21 is the
     backlog gap ticket; the full RIB stays in P2's payout-account module.
 15. **QR payments are delivery-free wallet credits.** C-04 uses the per-order

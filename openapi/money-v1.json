@@ -1565,7 +1565,7 @@
       "get": {
         "operationId": "moneyMetrics",
         "tags": ["Ops"],
-        "summary": "P1-059 counts for stuck orders, timers, outbox and reconciliation",
+        "summary": "P1-059 counts for stuck orders, timers, outbox, webhooks and reconciliation",
         "responses": { "200": { "description": "Money metrics; counts only, no PII" } }
       }
     },

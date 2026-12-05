@@ -28,6 +28,7 @@ export interface MoneyMetrics {
     readonly EURDifferenceMinor: number | null;
     readonly TNDDifferenceMinor: number | null;
   };
+  readonly webhooks: { readonly rejected: number };
   readonly chargebacks: { readonly open: number };
   readonly payouts: { readonly requested: number };
   readonly ledger: {
@@ -131,6 +132,11 @@ export class MetricsService {
         TND: tnd?.status ?? null,
         EURDifferenceMinor: eur?.differenceMinor ?? null,
         TNDDifferenceMinor: tnd?.differenceMinor ?? null,
+      },
+      webhooks: {
+        rejected: this.count(
+          "SELECT COUNT(*) AS count FROM outbox WHERE event_type = 'partner.webhook.rejected'",
+        ),
       },
       chargebacks: {
         open: this.count(

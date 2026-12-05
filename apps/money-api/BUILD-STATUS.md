@@ -43,6 +43,8 @@ Status is about this repository, not about merging to `main`.
 | `P1-023` review | 21 days after shipping with no signal emits the buyer reminder; 5 more days with no reply sets `manualReview = NO_DELIVERY_SIGNAL` and queues the order for Ops without moving money. Any later signal or dispute cancels the review timer. |
 | Migration gate | `db/migrations.test.ts` proves a fresh database applies every migration from zero, creates every expected table, and a second run is a no-op. |
 | Agent reads | `AGENT-READ-ACCESS.md` maps P4's money read tools to existing P1 endpoints and lists the P2/P4-owned reads. |
+| `P1-059` webhooks | `/v1/metrics` now reports rejected partner webhooks alongside stuck orders, timer/outbox lag and reconciliation difference. |
+| `P1-058` review | `SECURITY-REVIEW.md` refreshed for the step-up, timestamp and Ops-token changes; the stale timestamp item is closed. |
 
 ## Partial
 
@@ -135,3 +137,4 @@ The work is a stack of feature branches (no merge to `main`):
 33. `feat/p1-047-reserve-release`
 34. `feat/p1-023-delivery-review`
 35. `feat/p1-migration-gate`
+36. `feat/p1-metrics-webhooks`
