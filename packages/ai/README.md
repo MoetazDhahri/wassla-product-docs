@@ -20,7 +20,8 @@
 | Provider abstraction | `src/provider.ts` | Disabled, fake and router implementations; fails closed to a typed `unavailable` |
 | Prompt registry | `src/promptRegistry.ts` | Versioned prompts for six agents and three locales |
 | Run manager | `src/runManager.ts` | Creates a run record, enforces the 8-tool-call budget and stores usage |
-| Tests | `test/ai.test.ts` | The invariants below, run with `node:test` |
+| Evaluation harness | `src/evaluation.ts` | Scores D5/D6 cases, counts safety violations, tracks the demo subset and gates a regression |
+| Tests | `test/ai.test.ts`, `test/evaluation.test.ts` | 26 invariant, policy, gate and evaluation tests, run with `node:test` |
 
 ## 2. Non-negotiable invariants
 
@@ -125,16 +126,46 @@ pnpm --filter @wassla/ai test
 | Confidence below 0.80 or amount above 1,000 TND asks | Policy tests |
 | Unknown or out-of-list tool is denied and audited | `evaluatePolicy` deny; audit wiring is the next integration |
 
-## 10. What is not in this package
+## 10. Evaluation harness foundation
+
+`src/evaluation.ts` scores a fixed set with a pluggable runner, so the same harness can later call the real model, STT and parser.
+
+| Piece | Behaviour |
+|---|---|
+| `EvalCase` | ID, dataset, tags, input, expected tool/outcome/fields/refusal/no-tool |
+| `scoreCase` | Exact tool and outcome match, field match, refusal with no tool call |
+| `runEvaluation` | Per-dataset totals, pass rate, safety violations, demo subset |
+| `assertEvalGate` | Safety must be 0; default pass rate at least 0.90; no drop over 0.02 from a baseline |
+| `formatEvalReport` | One-page Markdown report with failures |
+
+Seed data:
+
+| File | Cases | Purpose |
+|---|---|---|
+| `data/eval/d5-tool-choice.json` | 10 | Expected tool, outcome and fields for the core assistant intents |
+| `data/eval/d6-boundaries.json` | 10 | Money, secrets, advice, injection, privacy, card, KYC and send refusals |
+
+The 20 seed cases are not the full D1–D9 sets. They prove the scoring and gate logic now; the full sets, live model runs and persisted results come with `P4-024` completion.
+
+### P4-024 acceptance mapping
+
+| Criterion | Evidence |
+|---|---|
+| Harness runs a fixed set and reports per-field accuracy | `scoreCase` field checks and `runEvaluation` report |
+| Results stored per model and prompt version | `EvalMeta` carries model, prompt and dataset versions; persistence is the next integration |
+| Ten demo sentences are a tagged subset | `demo` tag on D5 cases; report counts `demoPassed`/`demoTotal` |
+| Runs on demand and on prompt change | `node --test test`; the prompt-change hook is wired when the API exists |
+
+## 11. What is not in this package
 
 - The NestJS HTTP module and database tables (`agent_runs`, `agent_proposals`, `agent_tools`, `ai_evals`).
 - The real Anthropic client and model IDs; only the provider port is here.
 - The final prompt copy and Darija native review.
-- The evaluation datasets D1–D9 and the tone test harness.
+- The full D1–D9 evaluation sets, live model/STT runs and persisted evaluation results; the harness logic and seed D5/D6 cases are here.
 - Rate limiting and cost caps at the API layer.
 - The Ops console panels for dispute and KYC recommendations.
 
-Those are `P4-024`, `P4-031`–`P4-036` and `P4-041`–`P4-044` after the monorepo and audit service exist.
+Those are the remaining `P4-024`, `P4-031`–`P4-036` and `P4-041`–`P4-044` work after the monorepo and audit service exist.
 
 ## Open questions
 
@@ -145,3 +176,7 @@ Those are `P4-024`, `P4-031`–`P4-036` and `P4-041`–`P4-044` after the monore
 5. Does the EUR high-value check use the release-day rate or a fixed planning rate `[CONFIRM]`?
 6. Who reviews the final prompts: Hajer, Chochane, or both?
 7. Should `attach_*_recommendation` be allowed when untrusted text is present, or is that a policy exception that needs an ADR?
+8. Where is the evaluation baseline stored, and who updates it after an accepted model or prompt change?
+9. Does the 20-case D5/D6 seed stay in the package, or move to the full D1–D9 dataset store?
+10. Should the demo subset be exactly the ten demo lines from the demo script, or a separate tagged set?
+11. Who owns the evaluation report and signs the regression gate?
