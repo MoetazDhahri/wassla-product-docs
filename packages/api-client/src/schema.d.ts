@@ -64,7 +64,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a one-time code (sandbox rail in local and sandbox) */
+        /**
+         * Send a one-time code (sandbox rail in local and sandbox)
+         * @description Limits: 5 requests per phone per hour, 20 per phone per 24 hours and
+         *     10 per device per hour. A device burst is alerted at 5 requests per
+         *     hour. The resend cooldown is 60 seconds; five wrong codes lock the
+         *     number for 15 minutes.
+         */
         post: operations["requestOtp"];
         delete?: never;
         options?: never;
