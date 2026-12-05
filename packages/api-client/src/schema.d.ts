@@ -428,7 +428,7 @@ export interface components {
         /** @enum {string} */
         OrderState: "CREATED" | "AWAITING_PAYMENT" | "PAID_HELD" | "SHIPPED" | "DELIVERED_PENDING" | "CONFIRMED" | "RELEASED" | "DISPUTED" | "REFUNDED" | "CANCELLED" | "EXPIRED";
         /** @enum {string} */
-        LinkStatus: "ACTIVE" | "DISABLED" | "EXPIRED" | "SOLD_OUT";
+        LinkStatus: "ACTIVE" | "PAUSED" | "DISABLED" | "EXPIRED" | "SOLD_OUT";
         Problem: {
             /** Format: uri */
             type: string;
