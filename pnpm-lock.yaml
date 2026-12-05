@@ -224,6 +224,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@wassla/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@wassla/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -370,6 +373,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@wassla/audit':
+        specifier: workspace:*
+        version: link:../audit
       jose:
         specifier: 6.3.0
         version: 6.3.0

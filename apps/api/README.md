@@ -22,6 +22,13 @@ The server exposes:
 Every response carries `X-Trace-Id` and `X-Environment`. The same trace id is in
 the JSON log line, the error report and the error response.
 
+## Access rules
+
+`src/http/access.ts` is the route access manifest. The server route names are
+typed from it, and the unit test fails if a route is missing an access rule.
+Current routes are public meta/telemetry probes; seller and staff routes added
+later must add an entry and use `@wassla/auth` permission/ownership guards.
+
 ## Telemetry
 
 The shared [`@wassla/observability`](../../packages/observability/README.md)
