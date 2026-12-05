@@ -22,6 +22,14 @@ export const REQUIRED_L1_DOCUMENTS = [
   'RIB',
 ] as const satisfies readonly DocumentKind[];
 
+export const REQUIRED_L2_DOCUMENTS = ['ACTIVITY_PROOF'] as const satisfies readonly DocumentKind[];
+export const REQUIRED_L3_DOCUMENTS = [
+  'COMPANY_DOCUMENT',
+] as const satisfies readonly DocumentKind[];
+
+/** BR-KYC-03: three released orders with no dispute. */
+export const L2_MIN_RELEASED_ORDERS = 3;
+
 export type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type CaseStatus = 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
 
@@ -38,6 +46,21 @@ export const KYC_LEVEL_CONFIG: Record<KycLevel, KycLevelConfig> = {
   L2: { perOrderMinor: 100_000, monthlyMinor: 500_000, currency: 'EUR' },
   L3: { perOrderMinor: 300_000, monthlyMinor: 2_500_000, currency: 'EUR' },
 };
+
+/**
+ * BR-KYC-03. The automatic L2 gate has exactly three conditions: the seller is
+ * L1, Ops approved the proof of activity, and at least three released orders
+ * have no dispute. The decision is pure so every missing condition is testable.
+ */
+export function evaluateL2Conditions(input: L2ConditionInput): L2ConditionResult {
+  const reasons: L2BlockReason[] = [];
+  if (input.level !== 'L1') reasons.push('level_not_l1');
+  if (!input.activityProofApproved) reasons.push('activity_proof_missing');
+  if (input.releasedOrdersWithoutDispute < L2_MIN_RELEASED_ORDERS) {
+    reasons.push('released_orders_insufficient');
+  }
+  return { eligible: reasons.length === 0, reasons };
+}
 
 export type KycErrorCode =
   | 'validation_failed'
@@ -111,9 +134,55 @@ export interface ApproveL1Result {
   level: 'L1';
 }
 
+export type L2BlockReason =
+  'level_not_l1' | 'activity_proof_missing' | 'released_orders_insufficient';
+
+export interface L2ConditionInput {
+  level: KycLevel;
+  activityProofApproved: boolean;
+  releasedOrdersWithoutDispute: number;
+}
+
+export interface L2ConditionResult {
+  eligible: boolean;
+  reasons: readonly L2BlockReason[];
+}
+
+export interface EvaluateL2UpgradeInput {
+  userId: string;
+  reviewerId: string;
+  traceId?: string | null;
+}
+
+export interface L2UpgradeResult {
+  upgraded: boolean;
+  level: KycLevel;
+  reasons: readonly L2BlockReason[];
+}
+
+export interface ApproveL3Input {
+  userId: string;
+  reviewerId: string;
+  traceId?: string | null;
+}
+
+export interface LevelChangeResult {
+  previousLevel: KycLevel;
+  level: KycLevel;
+}
+
+export interface ReduceLevelInput {
+  userId: string;
+  reviewerId: string;
+  toLevel: KycLevel;
+  reasonCode: string;
+  traceId?: string | null;
+}
+
 interface CaseRow {
   id: string;
   user_id: string;
+  level: KycLevel;
   status: CaseStatus;
   submitted_at: Date | null;
   reason_code: string | null;
@@ -143,7 +212,7 @@ export class KycService {
     if (!level) throw new KycError('not_found', 'Seller not found.', 404);
 
     const caseResult = await this.database.query(
-      `SELECT id, status, submitted_at, reason_code
+      `SELECT id, user_id, level, status, submitted_at, reason_code
        FROM kyc.cases
        WHERE user_id = $1
        ORDER BY created_at DESC
@@ -176,7 +245,7 @@ export class KycService {
         .filter((document) => document.review_status === 'APPROVED')
         .map((document) => document.kind),
     );
-    const missingDocuments = REQUIRED_L1_DOCUMENTS.filter((kind) => !approved.has(kind));
+    const missingDocuments = requiredDocumentsFor(row.level).filter((kind) => !approved.has(kind));
 
     return {
       level,
@@ -233,7 +302,14 @@ export class KycService {
     };
   }
 
-  async submitCase(userId: string): Promise<SubmitCaseResult> {
+  async submitCase(
+    userId: string,
+    level: Exclude<KycLevel, 'L0'> = 'L1',
+  ): Promise<SubmitCaseResult> {
+    if (level !== 'L1' && level !== 'L2' && level !== 'L3') {
+      throw new KycError('validation_failed', 'Unknown KYC level.', 400);
+    }
+
     return this.database.transaction(async (tx) => {
       const user = await tx.query(`SELECT id FROM auth.users WHERE id = $1 FOR UPDATE`, [userId]);
       if (!user.rows[0]) {
@@ -242,11 +318,12 @@ export class KycService {
 
       const open = await tx.query(
         `SELECT id FROM kyc.cases
-         WHERE user_id = $1 AND status IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW')
+         WHERE user_id = $1 AND level = $2
+           AND status IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW')
          ORDER BY created_at DESC
          LIMIT 1
          FOR UPDATE`,
-        [userId],
+        [userId, level],
       );
       const openCase = open.rows[0] as { id: string } | undefined;
 
@@ -263,8 +340,8 @@ export class KycService {
       const caseId = randomUUID();
       await tx.query(
         `INSERT INTO kyc.cases (id, user_id, level, status, submitted_at)
-         VALUES ($1, $2, 'L1', 'SUBMITTED', now())`,
-        [caseId, userId],
+         VALUES ($1, $2, $3, 'SUBMITTED', now())`,
+        [caseId, userId, level],
       );
       return { caseId, status: 'SUBMITTED' };
     });
@@ -280,14 +357,22 @@ export class KycService {
 
     await this.database.transaction(async (tx) => {
       const result = await tx.query(
-        `SELECT id, case_id, scan_status, review_status
-         FROM kyc.documents
-         WHERE id = $1
-         FOR UPDATE`,
+        `SELECT d.id, d.case_id, d.kind, d.scan_status, d.review_status, c.user_id
+         FROM kyc.documents d
+         JOIN kyc.cases c ON c.id = d.case_id
+         WHERE d.id = $1
+         FOR UPDATE OF d`,
         [input.documentId],
       );
       const document = result.rows[0] as
-        | { id: string; case_id: string; scan_status: string; review_status: ReviewStatus }
+        | {
+            id: string;
+            case_id: string;
+            kind: DocumentKind;
+            scan_status: string;
+            review_status: ReviewStatus;
+            user_id: string;
+          }
         | undefined;
       if (!document) {
         throw new KycError('not_found', 'Document not found.', 404);
@@ -332,6 +417,14 @@ export class KycService {
         summary: `Document review: ${input.decision}`,
         traceId: input.traceId ?? null,
       });
+
+      if (input.decision === 'APPROVED' && document.kind === 'ACTIVITY_PROOF') {
+        await this.evaluateL2UpgradeInTransaction(tx, {
+          userId: document.user_id,
+          reviewerId: input.reviewerId,
+          traceId: input.traceId ?? null,
+        });
+      }
     });
   }
 
@@ -409,6 +502,197 @@ export class KycService {
       return { caseId: row.id, previousLevel, level: 'L1' };
     });
   }
+
+  async getLevel(userId: string): Promise<KycLevel> {
+    const user = await this.database.query(`SELECT kyc_level FROM auth.users WHERE id = $1`, [
+      userId,
+    ]);
+    const level = (user.rows[0] as { kyc_level: KycLevel } | undefined)?.kyc_level;
+    if (!level) throw new KycError('not_found', 'Seller not found.', 404);
+    return level;
+  }
+
+  /** Safe to call after every release; it upgrades only when all L2 rules hold. */
+  async evaluateL2Upgrade(input: EvaluateL2UpgradeInput): Promise<L2UpgradeResult> {
+    return this.database.transaction((tx) => this.evaluateL2UpgradeInTransaction(tx, input));
+  }
+
+  async approveL3(input: ApproveL3Input): Promise<LevelChangeResult> {
+    return this.database.transaction(async (tx) => {
+      const user = await tx.query(`SELECT kyc_level FROM auth.users WHERE id = $1 FOR UPDATE`, [
+        input.userId,
+      ]);
+      const previousLevel = (user.rows[0] as { kyc_level: KycLevel } | undefined)?.kyc_level;
+      if (!previousLevel) throw new KycError('not_found', 'Seller not found.', 404);
+      if (previousLevel !== 'L2') {
+        throw new KycError('requirements_not_met', 'L2 is required before L3.', 422, {
+          currentLevel: previousLevel,
+          requiredLevel: 'L2',
+        });
+      }
+
+      const documents = await tx.query(
+        `SELECT 1
+         FROM kyc.documents d
+         JOIN kyc.cases c ON c.id = d.case_id
+         WHERE c.user_id = $1
+           AND d.kind = 'COMPANY_DOCUMENT'
+           AND d.review_status = 'APPROVED'
+           AND d.scan_status = 'CLEAN'
+         LIMIT 1`,
+        [input.userId],
+      );
+      if (documents.rows.length === 0) {
+        throw new KycError(
+          'requirements_not_met',
+          'A company or tax document must be approved.',
+          422,
+          { missingDocuments: REQUIRED_L3_DOCUMENTS },
+        );
+      }
+
+      await this.changeLevel(tx, {
+        userId: input.userId,
+        reviewerId: input.reviewerId,
+        previousLevel,
+        level: 'L3',
+        reasonCode: 'company_document_approved',
+        traceId: input.traceId ?? null,
+      });
+      return { previousLevel, level: 'L3' };
+    });
+  }
+
+  async reduceLevel(input: ReduceLevelInput): Promise<LevelChangeResult> {
+    const reasonCode = input.reasonCode.trim();
+    if (reasonCode.length === 0) {
+      throw new KycError('validation_failed', 'A downgrade reason is required.', 400);
+    }
+    if (!KYC_LEVELS.includes(input.toLevel)) {
+      throw new KycError('validation_failed', 'Unknown KYC level.', 400);
+    }
+
+    return this.database.transaction(async (tx) => {
+      const user = await tx.query(`SELECT kyc_level FROM auth.users WHERE id = $1 FOR UPDATE`, [
+        input.userId,
+      ]);
+      const previousLevel = (user.rows[0] as { kyc_level: KycLevel } | undefined)?.kyc_level;
+      if (!previousLevel) throw new KycError('not_found', 'Seller not found.', 404);
+      if (KYC_LEVELS.indexOf(input.toLevel) >= KYC_LEVELS.indexOf(previousLevel)) {
+        throw new KycError('validation_failed', 'A downgrade must move to a lower KYC level.', 400);
+      }
+
+      await this.changeLevel(tx, {
+        userId: input.userId,
+        reviewerId: input.reviewerId,
+        previousLevel,
+        level: input.toLevel,
+        reasonCode,
+        traceId: input.traceId ?? null,
+      });
+      return { previousLevel, level: input.toLevel };
+    });
+  }
+
+  private async evaluateL2UpgradeInTransaction(
+    tx: KycQueryable,
+    input: EvaluateL2UpgradeInput,
+  ): Promise<L2UpgradeResult> {
+    const user = await tx.query(`SELECT kyc_level FROM auth.users WHERE id = $1 FOR UPDATE`, [
+      input.userId,
+    ]);
+    const level = (user.rows[0] as { kyc_level: KycLevel } | undefined)?.kyc_level;
+    if (!level) throw new KycError('not_found', 'Seller not found.', 404);
+
+    const proof = await tx.query(
+      `SELECT 1
+       FROM kyc.documents d
+       JOIN kyc.cases c ON c.id = d.case_id
+       WHERE c.user_id = $1
+         AND d.kind = 'ACTIVITY_PROOF'
+         AND d.review_status = 'APPROVED'
+         AND d.scan_status = 'CLEAN'
+       LIMIT 1`,
+      [input.userId],
+    );
+    const orders = await tx.query(
+      `SELECT COUNT(*)::int AS count
+       FROM money.orders o
+       WHERE o.seller_id = $1
+         AND o.state = 'RELEASED'
+         AND NOT EXISTS (SELECT 1 FROM disputes.disputes d WHERE d.order_id = o.id)`,
+      [input.userId],
+    );
+    const releasedOrdersWithoutDispute = Number(
+      (orders.rows[0] as { count?: unknown } | undefined)?.count ?? 0,
+    );
+    const verdict = evaluateL2Conditions({
+      level,
+      activityProofApproved: proof.rows.length > 0,
+      releasedOrdersWithoutDispute,
+    });
+    if (!verdict.eligible) {
+      return { upgraded: false, level, reasons: verdict.reasons };
+    }
+
+    await this.changeLevel(tx, {
+      userId: input.userId,
+      reviewerId: input.reviewerId,
+      previousLevel: level,
+      level: 'L2',
+      reasonCode: 'activity_proof_and_three_released_orders',
+      traceId: input.traceId ?? null,
+    });
+    return { upgraded: true, level: 'L2', reasons: [] };
+  }
+
+  private async changeLevel(
+    tx: KycQueryable,
+    input: {
+      userId: string;
+      reviewerId: string;
+      previousLevel: KycLevel;
+      level: KycLevel;
+      reasonCode: string;
+      traceId: string | null;
+    },
+  ): Promise<void> {
+    await tx.query(`UPDATE auth.users SET kyc_level = $2, updated_at = now() WHERE id = $1`, [
+      input.userId,
+      input.level,
+    ]);
+    await tx.query(
+      `INSERT INTO kyc.level_history
+         (id, user_id, from_level, to_level, reviewer_id, reason_code)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        randomUUID(),
+        input.userId,
+        input.previousLevel,
+        input.level,
+        input.reviewerId,
+        input.reasonCode,
+      ],
+    );
+    await new AuditLog(tx).record({
+      actor: { type: 'staff', id: input.reviewerId },
+      action:
+        KYC_LEVELS.indexOf(input.level) > KYC_LEVELS.indexOf(input.previousLevel)
+          ? 'kyc.level.upgraded'
+          : 'kyc.level.reduced',
+      subject: { type: 'seller', id: input.userId },
+      outcome: 'success',
+      summary: `KYC level ${input.previousLevel} to ${input.level}: ${input.reasonCode}`,
+      traceId: input.traceId,
+    });
+  }
+}
+
+function requiredDocumentsFor(level: KycLevel): readonly DocumentKind[] {
+  if (level === 'L1') return REQUIRED_L1_DOCUMENTS;
+  if (level === 'L2') return REQUIRED_L2_DOCUMENTS;
+  if (level === 'L3') return REQUIRED_L3_DOCUMENTS;
+  return [];
 }
 
 function tunisMonthWindow(now: Date): { start: Date; resetsAt: Date } {

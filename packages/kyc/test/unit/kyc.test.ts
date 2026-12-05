@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { KycDatabase, KycQueryable } from '../../src/database.js';
-import { KYC_LEVEL_CONFIG, KycError, KycService, REQUIRED_L1_DOCUMENTS } from '../../src/kyc.js';
+import {
+  KYC_LEVEL_CONFIG,
+  KycError,
+  KycService,
+  REQUIRED_L1_DOCUMENTS,
+  evaluateL2Conditions,
+} from '../../src/kyc.js';
 
 class ScriptedDatabase implements KycDatabase {
   readonly calls: Array<{ text: string; values: readonly unknown[] | undefined }> = [];
@@ -31,6 +37,31 @@ describe('KYC configuration', () => {
 
   it('requires ID front/back, selfie and RIB', () => {
     expect(REQUIRED_L1_DOCUMENTS).toEqual(['ID_FRONT', 'ID_BACK', 'SELFIE', 'RIB']);
+  });
+});
+
+describe('L2 conditions', () => {
+  it('is eligible only when every BR-KYC-03 condition holds', () => {
+    expect(
+      evaluateL2Conditions({
+        level: 'L1',
+        activityProofApproved: true,
+        releasedOrdersWithoutDispute: 3,
+      }),
+    ).toEqual({ eligible: true, reasons: [] });
+  });
+
+  it('names each missing condition', () => {
+    expect(
+      evaluateL2Conditions({
+        level: 'L0',
+        activityProofApproved: false,
+        releasedOrdersWithoutDispute: 2,
+      }),
+    ).toEqual({
+      eligible: false,
+      reasons: ['level_not_l1', 'activity_proof_missing', 'released_orders_insufficient'],
+    });
   });
 });
 
@@ -104,5 +135,44 @@ describe('KycService', () => {
         decision: 'REJECTED',
       }),
     ).rejects.toBeInstanceOf(KycError);
+  });
+
+  it('does not upgrade L2 while the activity proof is missing', async () => {
+    const database = new ScriptedDatabase();
+    database.push([{ kyc_level: 'L1' }]);
+    database.push([]);
+    database.push([{ count: 3 }]);
+    const service = new KycService(database);
+
+    const result = await service.evaluateL2Upgrade({
+      userId: 'seller-1',
+      reviewerId: 'reviewer-1',
+    });
+
+    expect(result).toEqual({
+      upgraded: false,
+      level: 'L1',
+      reasons: ['activity_proof_missing'],
+    });
+  });
+
+  it('upgrades L1 to L2 when proof and three clean releases hold', async () => {
+    const database = new ScriptedDatabase();
+    database.push([{ kyc_level: 'L1' }]);
+    database.push([{ ok: 1 }]);
+    database.push([{ count: 3 }]);
+    database.push([]); // user update
+    database.push([]); // level history
+    database.push([{ id: 'audit-1' }]); // audit
+    const service = new KycService(database);
+
+    const result = await service.evaluateL2Upgrade({
+      userId: 'seller-1',
+      reviewerId: 'reviewer-1',
+      traceId: 'trace-l2',
+    });
+
+    expect(result).toEqual({ upgraded: true, level: 'L2', reasons: [] });
+    expect(database.calls.some((call) => call.text.includes('kyc.level_history'))).toBe(true);
   });
 });
