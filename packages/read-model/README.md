@@ -56,7 +56,24 @@ The read model folds events; it does not recompute money. Two facts must therefo
 
 The second matters for `BR-FEE-11`: after a €20 refund on an €80 order the seller keeps €57.60, not €76.80, because the fee is recomputed on the retained amount. The read model cannot derive that without the fee engine, so the writer records it. When a refund event omits `netMinor`, the dashboard falls back to `total − refunded`, which is fee-ignorant; that path is documented and tested so the gap is visible.
 
-## 5. Contract mapping
+## 5. Postgres adapter (`P4-012`)
+
+`apps/api/db/migrations/money` keeps the facts on `money.orders` and the history on `money.order_events`. `src/adapters.ts` feeds this package from those rows.
+
+```ts
+const projections = fromMoneyOrders(orderRows); // live path
+// or, to replay:
+const replay = foldOrderEvents(moneyOrderEvents(orderRows));
+```
+
+| Function | Use |
+|---|---|
+| `fromMoneyOrders(rows)` | Projects the live table; parses `pg`'s bigint strings with a safe-integer check |
+| `moneyOrderEvents(rows)` | Rebuilds a replay log from the order timestamps and its final state |
+
+A test asserts both produce identical transaction rows and dashboard, which is the concrete form of the `P4-026` replay property against the real schema. `buyer_first_name` comes from `buyer_contacts.full_name`, first token only.
+
+## 6. Contract mapping
 
 `toTransactionView`, `toTransactionListView` and `toDashboardView` produce exactly the JSON of `openapi/wassla-v1.yaml`:
 
@@ -68,7 +85,7 @@ toTransactionView(rows[0]);
 
 The tests assert the key sets, so a change to the contract and a change to the mapper cannot drift apart silently.
 
-## 6. Tests
+## 7. Tests
 
 ```sh
 pnpm --filter @wassla/read-model test
@@ -76,7 +93,7 @@ pnpm --filter @wassla/read-model test
 
 The `P4-026` block proves: replay into an empty model gives identical figures; a shuffled log gives identical totals; duplicate delivery changes nothing; and 10,000 orders build a dashboard in well under the 500 ms budget (about 27 ms here).
 
-## 7. Known gaps
+## 8. Known gaps
 
 1. No incremental apply: the model is rebuilt from the log each time. That is correct and fast enough for 10k orders; a real deployment adds a checkpointed reducer.
 2. `receiptUrl` points at a base that no endpoint serves yet; `P4-019` adds the route.

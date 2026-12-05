@@ -11,6 +11,9 @@ export type { Page, PageInput, ReadModelOptions, TransactionFilter } from './tra
 export { DASHBOARD_BUCKETS, buildDashboard } from './dashboard.ts';
 export type { DashboardOptions } from './dashboard.ts';
 
+export { fromMoneyOrders, moneyOrderEvents } from './adapters.ts';
+export type { MoneyOrderRow } from './adapters.ts';
+
 export { toDashboardView, toTransactionListView, toTransactionView } from './views.ts';
 export type { DashboardView, TransactionListView, TransactionView } from './views.ts';
 
