@@ -200,10 +200,10 @@ npm run demo:reset -w @wassla/money-api
 npm start
 ```
 
-The reset seeds Hamdi at L2, €200 available, one active card, a `RELEASED`
-order, a `PAID_HELD` order and a `DELIVERED_PENDING` order. Advance five
-accelerated minutes (`POST /v1/sandbox/advance {"minutes":5}`) to auto-release
-the staged order.
+The reset seeds Hamdi at L2, €200 available, one active card and one order in
+every one of the 12 order states. The `DELIVERED_PENDING` order is the staged
+release; advance five accelerated minutes
+(`POST /v1/sandbox/advance {"minutes":5}`) to auto-release it.
 
 ## Ticket coverage
 

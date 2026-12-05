@@ -28,7 +28,6 @@ Status is about this repository, not about merging to `main`.
 |---|---|
 | `P1-011` | Hosted card page / 3-D Secure UI |
 | `P1-018` | 5-minute webhook timestamp window |
-| `P1-037` | Seed covers one order; demo reset covers three states |
 | `P1-041` | Release is not held at the cap |
 | `P1-044` | Real partner statement file |
 | `P1-053` | In-app 3-D Secure approval |
@@ -69,3 +68,4 @@ The work is a stack of feature branches (no merge to `main`):
 19. `feat/p1-029-error-translations`
 20. `feat/p1-040-topup-suspense`
 21. `feat/p1-047-reserve`
+22. `feat/p1-037-seed-all-states`

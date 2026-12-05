@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ORDER_STATES } from '@wassla/domain';
 import { CardService } from './cards/card-service.js';
 import { openDatabase } from './db/database.js';
 import { LedgerRepository } from './ledger/ledger-repository.js';
@@ -10,7 +11,7 @@ import { SandboxPartnerAdapter } from './platform/partner-adapter.js';
 import { seedDemoState } from './seed.js';
 import { WalletService } from './wallet/wallet-service.js';
 
-test('the demo seed creates a released, a held and a staged order plus a card', () => {
+test('the demo seed creates one order in every state plus a card', () => {
   const db = openDatabase(':memory:');
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
   const ledger = new LedgerRepository(db);
@@ -26,9 +27,29 @@ test('the demo seed creates a released, a held and a staged order plus a card', 
 
   const result = seedDemoState({ orders, wallet, cards });
   const states = new Set(result.orders.map((order) => order.state));
-  assert.equal(states.has('RELEASED'), true);
-  assert.equal(states.has('PAID_HELD'), true);
-  assert.equal(states.has('DELIVERED_PENDING'), true);
+  for (const state of ORDER_STATES) {
+    assert.equal(states.has(state), true, `missing seeded state ${state}`);
+  }
+  assert.equal(states.size, ORDER_STATES.length);
+  assert.equal(result.orders.length, ORDER_STATES.length);
+  assert.equal(orders.listOrders().length, ORDER_STATES.length);
+
+  for (const seeded of result.orders) {
+    assert.equal(orders.getOrder(seeded.id).totalMinor, 8000);
+  }
+  const released = result.orders.find((order) => order.state === 'RELEASED');
+  assert.ok(released);
+  assert.equal(orders.getOrder(released.id).feeMinor, 320);
+  assert.equal(orders.getOrder(released.id).netMinor, 7680);
+  const refunded = result.orders.find((order) => order.state === 'REFUNDED');
+  assert.ok(refunded);
+  assert.equal(orders.getOrder(refunded.id).feeMinor, 0);
+  const partial = result.orders.find(
+    (order) => order.state === 'PARTIALLY_REFUNDED',
+  );
+  assert.ok(partial);
+  assert.equal(orders.getOrder(partial.id).feeMinor, 240);
+  assert.equal(orders.getOrder(partial.id).netMinor, 5760);
 
   assert.equal(cards.listCards(result.sellerId).length, 1);
   assert.equal(
