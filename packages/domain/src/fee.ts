@@ -31,6 +31,12 @@ export const MIN_FEE_MINOR = 100;
 /** Smallest order total a payment link may charge, in EUR cents, `BR-FEE-09`. */
 export const MIN_ORDER_TOTAL_MINOR = 1_000;
 
+/**
+ * Upper bound used by the property tests: 3,000,000 cents (€30,000), the range
+ * named in the computation-test table of `BL03` §4.
+ */
+export const MAX_PROPERTY_CENTS = 3_000_000;
+
 export interface FeeBreakdown {
   /** Amount the fee applies to, in EUR cents. */
   amountMinor: number;

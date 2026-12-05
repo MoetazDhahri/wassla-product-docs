@@ -8,6 +8,7 @@ export {
 
 export {
   FEE_RATE_PERCENT,
+  MAX_PROPERTY_CENTS,
   MIN_FEE_MINOR,
   MIN_ORDER_TOTAL_MINOR,
   computeFee,
