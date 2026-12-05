@@ -1,4 +1,5 @@
 import type { Lang } from '@wassla/ui';
+import { buyerArTN, buyerEn, buyerFr } from './buyer-messages';
 
 /**
  * Copy for the seller app. English is the working source, French is a draft for
@@ -229,6 +230,7 @@ const en = {
   'transactions.error.generic': 'We could not load your transactions. Nothing changed. Try again.',
   'transactions.error.offline':
     'No internet. Your transactions are safe. Try again when you are online.',
+  ...buyerEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -471,6 +473,7 @@ const fr: Record<MessageKey, string> = {
     'Nous n’avons pas pu charger vos transactions. Rien n’a changé. Réessayez.',
   'transactions.error.offline':
     'Pas d’internet. Vos transactions sont en sécurité. Réessayez une fois en ligne.',
+  ...buyerFr,
 };
 
 // [CONFIRM] every string below needs native Tunisian review.
@@ -694,6 +697,7 @@ const arTN: Record<MessageKey, string> = {
   'transactions.action.retry': 'عاود',
   'transactions.error.generic': 'ما نجمناش نحمّلو المعاملات متاعك. ما تبدّل حتى شي. عاود.',
   'transactions.error.offline': 'ما فماش إنترنت. المعاملات متاعك في أمان. عاود وين ترجع أونلاين.',
+  ...buyerArTN,
 };
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, fr, 'ar-TN': arTN };
