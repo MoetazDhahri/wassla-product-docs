@@ -198,3 +198,13 @@ export class InMemoryShippingProofRepository implements ShippingProofRepository 
     this.byOrder.set(proof.orderId, list);
   }
 }
+
+export { TrackingService, createSandboxCarrier } from './tracking.ts';
+export type {
+  CarrierAdapter,
+  CarrierResponse,
+  CarrierStatus,
+  TrackingProblem,
+  TrackingResult,
+  TrackingServiceOptions,
+} from './tracking.ts';
