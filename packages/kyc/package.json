@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@wassla/audit": "workspace:*",
+    "@wassla/domain": "workspace:*",
     "pg": "8.23.1"
   },
   "devDependencies": {
