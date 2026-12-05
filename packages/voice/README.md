@@ -1,0 +1,110 @@
+# @wassla/voice
+
+**Purpose:** the non-UI voice backend foundation for the virtual assistant: a speech-provider port, a Tunisian Darija number and date normalizer, an intent parser, a fallback router and typed fallback signals.
+**Owner:** Moetaz (AI runtime), with Hajer (AI UX and Darija review)
+**Tickets:** `P4-031` speech-to-text service foundation · `P4-033` intent, amount and date parsing
+**Related:** [AI architecture](../../02-architecture/07-ai-architecture.md) · [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [AI conversation style and voice persona](../../03-design/09-ai-conversation-style.md) · [Darija speech ADR](../../04-decisions/ADR-011-darija-speech-strategy.md) · [Voice persona ADR](../../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md) · [P4 backlog](../../06-workstreams/p4-business-intelligence-backlog.md) · [AI module](../ai/README.md) · [Darija benchmark](../../06-workstreams/assignments/moetaz/P4-014-darija-benchmark/README.md)
+
+---
+
+> **Status:** `[PROPOSED]` foundation. No provider has been chosen; this package uses a fake provider for tests. No audio is stored, no model is called and no screen is built. Provider selection and `BR-AI-08` acceptance come from the `P4-014` benchmark.
+
+## 1. What is implemented
+
+| Area | File | Behaviour |
+|---|---|---|
+| Speech port | `src/provider.ts` | `SpeechProvider` interface, disabled provider, fake provider, fallback router |
+| Normalizer | `src/normalizer.ts` | Arabic-Indic digits, Tunisian number words, common phrases, minor-unit conversion |
+| Parser | `src/parser.ts` | Intent, amount, currency, quantity, unit, product, category, date, country, shipping, order reference, counterparty, missing fields and confidence |
+| Pipeline | `src/pipeline.ts` | Transcribe → normalize → parse; safe result when speech is unavailable |
+| Tests | `test/voice.test.ts` | 14 voice, normalizer and parser tests |
+
+## 2. What the parser covers
+
+| Input | Result |
+|---|---|
+| “record a sale of 150 dinars to Ali el bareh” | `record_sale`, 150,000 TND, Ali, yesterday |
+| “record an expense of 40 euros for packaging” | `record_expense`, €40.00, Packaging |
+| “create a link for 5 litres of olive oil at 80 euros with 10 euros shipping to France” | `create_link`, €80.00, 5 litres, olive oil, €10.00 shipping, France |
+| “where is order W-1042” | `check_order`, W-1042 |
+| “explain the fee on an 80 euro order” | `explain_fee`, €80.00 |
+| “اعمل رابط لخمسة ليتر زيت زيتون بثمانين أورو” | `create_link`, 5 litres, olive oil, €80.00 |
+
+**Number words:** `alfeyn`, `miya w khamsin`, `thamanin`, `خمسين`, `ثمانين`, `ألفين`, `مية و خمسين` and Arabic-Indic digits. The lexicon is deliberately small; the full list is reviewed with the benchmark.
+
+**Dates:** `el bareh` / `البارح` / yesterday, `el youm` / `اليوم` / today, `ghodwa` / `غدوة` / tomorrow, and `last week`. Dates are returned as ISO `YYYY-MM-DD` relative to a supplied clock.
+
+**Missing fields:** the parser returns `missing` and lower confidence instead of guessing. A missing amount, currency, category, quantity, product, shipping or country blocks an automatic save and becomes a clarifying question.
+
+## 3. Safety and privacy
+
+- No audio is stored by this package. The caller uploads to private storage and deletes after transcription, at most 24 hours on failure.
+- No transcripts or personal data are logged.
+- The provider port has a disabled implementation for the kill switch.
+- The fake provider exists for tests only; it does not call a real service.
+- The parser returns structured fields; it never creates a link, entry or payment.
+- The confirmation gate and mandate policy remain in `@wassla/ai` and `@wassla/bill-payments-sim`.
+
+## 4. Usage
+
+```ts
+import {
+  FakeSpeechProvider,
+  VoicePipeline
+} from "@wassla/voice";
+
+const pipeline = new VoicePipeline(
+  new FakeSpeechProvider("fake", [{
+    text: "record a sale of 150 dinars to Ali",
+    confidence: 0.93,
+    provider: "fake"
+  }]),
+  { now: new Date() }
+);
+
+const result = await pipeline.process(audioBytes);
+// result.parsed.intent === "record_sale"
+// result.parsed.amountMinor === 150000
+```
+
+For production, swap the fake provider for the chosen speech provider behind the same port. A typed path can call `parseUtterance(text)` directly.
+
+## 5. Acceptance mapping
+
+### P4-031
+
+| Criterion | Evidence |
+|---|---|
+| STT sits behind a provider interface | `SpeechProvider`, `SpeechRouter` |
+| A 10-second sentence is transcribed under 3 seconds | Provider-dependent; measured in the `P4-014` benchmark, not this package |
+| Audio is deleted after transcription | Caller responsibility; package does not store audio |
+| Service failure offers typed input | `processSafely` returns `unavailable`; typed path calls `parseUtterance` |
+| Audio and transcripts are not logged | Package has no logger and stores no audio |
+
+### P4-033
+
+| Criterion | Evidence |
+|---|---|
+| Demo set at least 9/10 on type and amount | Not measured until the benchmark/recordings; parser tests cover the demo patterns |
+| 100-set at least 90/85 | `BR-AI-08` gate in `P4-014` |
+| Number words and dates understood | Normalizer and date tests |
+| Low confidence asks, not guesses | `missing` and `confidence` fields |
+
+## 6. What is not included
+
+- The chosen STT provider, real audio streaming and provider cost.
+- The full 100-sentence benchmark and native Darija review.
+- The voice capture/transcript screen (UI — frozen).
+- The model-backed parser; this is a deterministic foundation for the demo patterns.
+- Audio storage, deletion jobs and the private bucket.
+- The confirmation gate and assistant tools; those live in `@wassla/ai`.
+
+## Open questions
+
+1. Which provider wins the `P4-014` benchmark, and does it support streaming?
+2. Is Latin-script Darija input first-class, or Arabic script only?
+3. How large is the reviewed number-word lexicon, and who owns it?
+4. Does the parser stay deterministic, or move to the fast model after the benchmark?
+5. What is the exact audio retention window and deletion job?
+6. Does the app need partial transcripts for barge-in, or only final transcripts?
+7. Who reviews the Darija examples before the demo?
