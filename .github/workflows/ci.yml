@@ -81,9 +81,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # GitHub Advanced Security is required for dependency review. The repository
+  # is private and GHAS is not enabled yet, so this job is opt-in through the
+  # repository variable ENABLE_DEPENDENCY_REVIEW=true. P2-051 owns enabling it.
   dependency-review:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && vars.ENABLE_DEPENDENCY_REVIEW == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

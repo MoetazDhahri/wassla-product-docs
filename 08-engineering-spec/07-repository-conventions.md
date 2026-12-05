@@ -79,7 +79,7 @@ The CI workflow `.github/workflows/ci.yml` runs:
 7. generated-client drift check;
 8. secret scan;
 9. import-boundary check;
-10. dependency review on pull requests (high severity fails).
+10. dependency review on pull requests when the `ENABLE_DEPENDENCY_REVIEW` repository variable is `true` (high severity fails). The private repository does not have GitHub Advanced Security yet, so the job is skipped until `P2-051` enables it.
 
 A branch administrator enables **branch protection** on `main` with `Verify` as a required status check, one approval, stale-approval dismissal and no direct pushes. This repository file cannot configure GitHub settings; the checklist is recorded here and in the decision closure register.
 
@@ -148,7 +148,7 @@ No real personal data belongs in any environment. The demo is synthetic and ever
 - The app entries are **buildable stubs**, not Expo/Next/Nest applications. Their real frameworks arrive with the owning tickets (`P3-003`, `P3-007`, `P2-006`).
 - `P2-007` (PostgreSQL, Redis and queues) is not in this PR. The environment contract for its URLs is already validated.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
-- The dependency review action is enabled, but the broader dependency and secret scanning ticket is `P2-051`.
+- The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.
 - The AI/backend packages already on `main` (`ai`, `agents`, `voice`, `bill-payments-sim`) and `design-tokens` predate the shared ESLint/Prettier config. They are excluded from the style checks so this foundation PR does not mix a repository-wide reformat into feature work; their tests still run through Turborepo. A later formatter-only PR adopts them.
 
 ## Open questions
