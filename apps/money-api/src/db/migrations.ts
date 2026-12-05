@@ -449,5 +449,13 @@ export const MIGRATIONS: readonly Migration[] = [
         ON card_authorizations (card_id, created_at);
     `,
   },
+  {
+    version: 9,
+    name: 'dormant_wallet',
+    sql: `
+      ALTER TABLE seller_settings ADD COLUMN last_wallet_activity_at TEXT;
+      ALTER TABLE seller_settings ADD COLUMN dormant_reminded_at TEXT;
+    `,
+  },
 ];
 

@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 111 tests across the domain and the service
+npm test          # 114 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -91,7 +91,7 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
 | GET | `/v1/ops/orders` | P1-024 |
 | POST | `/v1/sellers/:id/payouts` · `/v1/payouts/:id/settle` · `/fail` | P1-028 |
-| POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` · `/v1/sandbox/fee-sweep` | P1-004, P1-013, P1-036, P1-044 |
+| POST | `/v1/sandbox/advance` · `/v1/sandbox/timers/run` · `/v1/sandbox/fee-sweep` · `/v1/sandbox/dormant-scan` | P1-004, P1-013, P1-036, P1-044, P1-049 |
 
 Responses use integer minor units and a currency code; no formatted money
 string crosses the API. Errors are `{ "error": { "code", "message" } }` with a
@@ -164,11 +164,27 @@ documented, that `Order.state` matches the domain state table exactly, and that
 every state-changing order command declares `Idempotency-Key`. See
 `openapi/README.md`.
 
+## Demo reset
+
+`P1-060` is a CLI, not an endpoint: the ledger is insert-only, so a reset
+deletes the local SQLite file and rebuilds the demo state.
+
+```bash
+npm run demo:reset -w @wassla/money-api
+npm start
+```
+
+The reset seeds Hamdi at L2, €200 available, one active card, a `RELEASED`
+order, a `PAID_HELD` order and a `DELIVERED_PENDING` order. Advance five
+accelerated minutes (`POST /v1/sandbox/advance {"minutes":5}`) to auto-release
+the staged order.
+
 ## Ticket coverage
 
-`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-048`,
-`P1-050`–`P1-055`. Every P1 Must and Should ticket and the C-01 card core are
-represented. Not built: C-13 wallet-pay tokenization and C-04 QR payments.
+`P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-049`,
+`P1-050`–`P1-055`, `P1-060`. Every P1 Must and Should ticket and the C-01 card
+core are represented. Not built: `P1-058`/`P1-059`, `P1-061`–`P1-064`,
+`S-13` (next), `S-21`, `C-04`, `C-13`, `C-15`.
 
 ## Suggested next branches
 

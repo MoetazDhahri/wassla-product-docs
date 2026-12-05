@@ -5,6 +5,7 @@ import { LedgerRepository } from '../ledger/ledger-repository.js';
 import { OrderService } from '../orders/order-service.js';
 import { TimerStore } from '../orders/timers.js';
 import { Clock } from '../platform/clock.js';
+import { DURATION } from '../platform/clock.js';
 import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
 import { WalletService } from './wallet-service.js';
 
@@ -14,6 +15,7 @@ function setup(): {
   wallet: WalletService;
   ledger: LedgerRepository;
   clock: Clock;
+  db: ReturnType<typeof openDatabase>;
 } {
   const db = openDatabase(':memory:');
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
@@ -25,7 +27,7 @@ function setup(): {
     new SandboxPartnerAdapter(),
     new TimerStore(db),
   );
-  return { wallet: new WalletService(db, ledger, clock, orders), ledger, clock };
+  return { wallet: new WalletService(db, ledger, clock, orders), ledger, clock, db };
 }
 
 test('wallet defaults to L1 and refuses a top-up until L2', () => {
@@ -162,3 +164,41 @@ test('auto-payout is off by default', () => {
   const { wallet } = setup();
   assert.deepEqual(wallet.runAutoPayout(SELLER), { skipped: 'disabled' });
 });
+
+test('a dormant wallet emits one reminder with no balance after 180 days', () => {
+  const { wallet, clock, db } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 20_000, ownName: true });
+  clock.advanceDomain(DURATION.days(180));
+
+  const first = wallet.runDormantScan();
+  assert.deepEqual(first.reminded, [SELLER]);
+  const events = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'wallet.dormant.reminder'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(events.length, 1);
+  const payload = JSON.parse(events[0]!.payload_json) as Record<
+    string,
+    unknown
+  >;
+  assert.equal(payload['sellerId'], SELLER);
+  assert.equal('balance' in payload, false);
+  assert.equal('balanceMinor' in payload, false);
+
+  assert.deepEqual(wallet.runDormantScan().reminded, []);
+
+  clock.advanceDomain(DURATION.minutes(1));
+  wallet.topUp(SELLER, { amountMinor: 100, ownName: true });
+  clock.advanceDomain(DURATION.days(180));
+  assert.deepEqual(wallet.runDormantScan().reminded, [SELLER]);
+});
+
+test('a wallet with no balance is not reminded', () => {
+  const { wallet, clock } = setup();
+  wallet.getSettings(SELLER);
+  clock.advanceDomain(DURATION.days(180));
+  assert.deepEqual(wallet.runDormantScan().reminded, []);
+});
+

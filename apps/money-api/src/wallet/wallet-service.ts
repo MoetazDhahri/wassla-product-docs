@@ -15,7 +15,7 @@ import { withTransaction, type Db } from '../db/database.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import { emitOutbox } from '../orders/events.js';
 import type { OrderService, PayoutRecord } from '../orders/order-service.js';
-import { type Clock } from '../platform/clock.js';
+import { type Clock, DURATION } from '../platform/clock.js';
 
 export type KycLevel = 'L0' | 'L1' | 'L2' | 'L3';
 
@@ -417,6 +417,75 @@ export class WalletService {
       orderId: line.orderId,
       effectiveAt: line.effectiveAt,
     }));
+  }
+
+  /**
+   * P1-049 / BR-WAL-11: once per dormant period, emit a reminder for a wallet
+   * that still holds money after 180 days without ledger activity. The event
+   * deliberately carries no balance.
+   */
+  runDormantScan(): { reminded: readonly string[] } {
+    const rows = this.db
+      .prepare(
+        'SELECT seller_id, created_at, dormant_reminded_at FROM seller_settings',
+      )
+      .all() as Array<{
+      seller_id: string;
+      created_at: string;
+      dormant_reminded_at: string | null;
+    }>;
+    const now = this.clock.now();
+    const cutoff = now.getTime() - DURATION.days(180);
+    const reminded: string[] = [];
+
+    for (const row of rows) {
+      const statement = this.ledger.statementForSeller(row.seller_id);
+      const lastActivity = statement.lines.reduce(
+        (latest, line) => Math.max(latest, Date.parse(line.effectiveAt)),
+        Date.parse(row.created_at),
+      );
+      if (lastActivity > cutoff) continue;
+
+      const wallet = this.orders.wallet(row.seller_id);
+      const hasBalance = wallet.currencies.some(
+        (currency) =>
+          Number(currency['held']) +
+            Number(currency['available']) +
+            Number(currency['pendingOut']) >
+          0,
+      );
+      if (!hasBalance) continue;
+      if (
+        row.dormant_reminded_at !== null &&
+        Date.parse(row.dormant_reminded_at) >= lastActivity
+      ) {
+        continue;
+      }
+
+      emitOutbox(this.db, {
+        eventType: 'wallet.dormant.reminder',
+        aggregateType: 'WALLET',
+        aggregateId: row.seller_id,
+        aggregateVersion: 0,
+        payload: { sellerId: row.seller_id },
+        occurredAt: now,
+      });
+      this.db
+        .prepare(
+          `UPDATE seller_settings
+              SET dormant_reminded_at = ?, last_wallet_activity_at = ?, updated_at = ?
+            WHERE seller_id = ?`,
+        )
+        .run(
+          now.toISOString(),
+          new Date(lastActivity).toISOString(),
+          now.toISOString(),
+          row.seller_id,
+        );
+      reminded.push(row.seller_id);
+    }
+
+    return { reminded };
   }
 
   private projectedBalanceMinor(sellerId: string): number {

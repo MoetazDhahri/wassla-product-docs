@@ -986,6 +986,14 @@
         "responses": { "200": { "description": "Amount swept and whether there was anything to sweep" } }
       }
     },
+    "/v1/sandbox/dormant-scan": {
+      "post": {
+        "operationId": "runDormantScan",
+        "tags": ["Sandbox"],
+        "summary": "P1-049 emit dormant wallet reminders",
+        "responses": { "200": { "description": "Sellers reminded in this run" } }
+      }
+    },
     "/v1/ledger/reconciliation": {
       "get": {
         "operationId": "listReconciliationRuns",
