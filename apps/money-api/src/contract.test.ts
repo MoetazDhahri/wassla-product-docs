@@ -70,6 +70,9 @@ const EXPECTED_PATHS = [
   '/v1/sandbox/clock',
   '/v1/sandbox/state',
   '/v1/ledger/integrity',
+  '/v1/ledger/reconciliation',
+  '/v1/sandbox/reconciliation/mismatch',
+  '/v1/sandbox/partner-outcomes',
   '/v1/ledger/coverage',
   '/v1/ops/orders',
 ];
@@ -110,6 +113,7 @@ test('every state-changing order command declares Idempotency-Key', () => {
     '/v1/sellers/{sellerId}/step-up',
     '/v1/step-up/{challengeId}/verify',
     '/v1/sandbox/sellers/{sellerId}/level',
+    '/v1/ledger/reconciliation',
     '/v1/sellers/{sellerId}/payouts',
     '/v1/payouts/{payoutId}/settle',
     '/v1/payouts/{payoutId}/fail',

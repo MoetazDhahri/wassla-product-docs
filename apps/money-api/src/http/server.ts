@@ -6,6 +6,7 @@ import {
 } from 'node:http';
 import { DomainError, ValidationError } from '@wassla/domain';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
+import type { ReconciliationService } from '../ledger/reconciliation-service.js';
 import type { OrderService } from '../orders/order-service.js';
 import type { TimerService } from '../orders/timers.js';
 import type { Clock } from '../platform/clock.js';
@@ -13,14 +14,17 @@ import {
   IdempotencyStore,
   requestFingerprint,
 } from '../platform/idempotency.js';
+import type { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
 import type { StepUpService } from '../platform/step-up.js';
 import type { WalletService } from '../wallet/wallet-service.js';
 
 export interface AppContext {
   readonly orders: OrderService;
   readonly ledger: LedgerRepository;
+  readonly reconciliation: ReconciliationService;
   readonly timers: TimerService;
   readonly wallet: WalletService;
+  readonly adapter: SandboxPartnerAdapter;
   readonly stepUp: StepUpService;
   readonly idempotency: IdempotencyStore;
   readonly clock: Clock;
@@ -507,6 +511,90 @@ async function handle(
     return;
   }
 
+  if (method === 'POST' && path === '/v1/ledger/reconciliation') {
+    const currency = requireString(body, 'currency');
+    if (currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    const partnerBalanceMinor = optionalInteger(body, 'partnerBalanceMinor');
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'RECONCILIATION',
+      `${currency}:${context.clock.now().toISOString().slice(0, 10)}`,
+      () =>
+        context.reconciliation.run(
+          currency,
+          partnerBalanceMinor,
+        ),
+    );
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/ledger/reconciliation') {
+    const currency = url.searchParams.get('currency');
+    if (currency !== null && currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    sendJson(response, 200, {
+      data: context.reconciliation.list(
+        currency === null ? undefined : currency,
+      ),
+    });
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/sandbox/reconciliation/mismatch') {
+    if (!context.simulation) {
+      throw new ValidationError('sandbox controls are disabled');
+    }
+    const currency = requireString(body, 'currency');
+    if (currency !== 'EUR' && currency !== 'TND') {
+      throw new ValidationError('currency must be EUR or TND');
+    }
+    context.reconciliation.setSandboxOffset(
+      currency,
+      requireInteger(body, 'differenceMinor'),
+    );
+    sendJson(response, 200, { data: { currency, offsetSet: true } });
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/sandbox/partner-outcomes') {
+    if (!context.simulation) {
+      throw new ValidationError('sandbox controls are disabled');
+    }
+    const operation = requireString(body, 'operation');
+    if (
+      operation !== 'RELEASE' &&
+      operation !== 'REFUND' &&
+      operation !== 'PAYOUT'
+    ) {
+      throw new ValidationError(
+        'operation must be RELEASE, REFUND or PAYOUT',
+      );
+    }
+    const outcome = requireString(body, 'outcome');
+    if (
+      outcome !== 'SUCCESS' &&
+      outcome !== 'DECLINE' &&
+      outcome !== 'FAIL' &&
+      outcome !== 'PENDING'
+    ) {
+      throw new ValidationError(
+        'outcome must be SUCCESS, DECLINE, FAIL or PENDING',
+      );
+    }
+    context.adapter.force(operation, outcome);
+    sendJson(response, 200, {
+      data: { operation, outcome, forced: context.adapter.forcedOutcome(operation) },
+    });
+    return;
+  }
+
   if (method === 'GET' && path === '/v1/ledger/coverage') {
     sendJson(response, 200, {
       data: {
@@ -598,6 +686,10 @@ async function handle(
         chargebacks: context.orders.listChargebacks(),
         outbox: context.orders.listOutbox(),
         integrity: context.ledger.integrityCheck(),
+        reconciliation: {
+          EUR: context.reconciliation.latest('EUR') ?? null,
+          TND: context.reconciliation.latest('TND') ?? null,
+        },
         coverage: {
           EUR: context.ledger.coverageCheck('EUR'),
           TND: context.ledger.coverageCheck('TND'),

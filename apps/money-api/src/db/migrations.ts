@@ -385,5 +385,29 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_step_up_seller ON step_up_challenges (seller_id, status);
     `,
   },
+  {
+    version: 7,
+    name: 'reconciliation',
+    sql: `
+      CREATE TABLE reconciliation_runs (
+        id TEXT PRIMARY KEY,
+        period_date TEXT NOT NULL,
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        status TEXT NOT NULL CHECK (status IN ('MATCHED','MISMATCH')),
+        internal_minor INTEGER NOT NULL,
+        partner_minor INTEGER NOT NULL,
+        difference_minor INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX idx_reconciliation_currency
+        ON reconciliation_runs (currency, created_at DESC);
+
+      CREATE TABLE sandbox_reconciliation_offsets (
+        currency TEXT PRIMARY KEY CHECK (currency IN ('EUR','TND')),
+        difference_minor INTEGER NOT NULL DEFAULT 0
+      );
+    `,
+  },
 ];
 

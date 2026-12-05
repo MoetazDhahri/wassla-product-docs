@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { openDatabase } from '../db/database.js';
 import { LedgerRepository } from '../ledger/ledger-repository.js';
+import { ReconciliationService } from '../ledger/reconciliation-service.js';
 import { OrderService } from '../orders/order-service.js';
 import { TimerService, TimerStore } from '../orders/timers.js';
 import { Clock } from '../platform/clock.js';
@@ -31,6 +32,7 @@ async function startApi(
   const db = openDatabase(':memory:');
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00.000Z'));
   const ledger = new LedgerRepository(db);
+  const reconciliation = new ReconciliationService(db, ledger, clock);
   const adapter = new SandboxPartnerAdapter();
   const store = new TimerStore(db);
   const stepUp = new StepUpService(db, clock);
@@ -47,8 +49,10 @@ async function startApi(
   const server = createAppServer({
     orders,
     ledger,
+    reconciliation,
     timers,
     wallet,
+    adapter,
     stepUp,
     idempotency: new IdempotencyStore(db),
     clock,
@@ -654,4 +658,125 @@ test('HTTP: sandbox clock mode switch and state panel', async () => {
     await api.close();
   }
 });
+
+test('HTTP: forced release outcome leaves the order CONFIRMED', async () => {
+  const api = await startApi();
+  try {
+    const orderId = await createDeliveredOrder(api);
+    const forced = await api.call(
+      'POST',
+      '/v1/sandbox/partner-outcomes',
+      { operation: 'RELEASE', outcome: 'DECLINE' },
+    );
+    assert.equal(forced.status, 200);
+
+    const failed = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/confirm`,
+      {},
+      nextKey('confirm-forced-fail'),
+    );
+    assert.equal(failed.status, 502);
+    assert.equal(
+      (failed.body['error'] as Record<string, unknown>)['code'],
+      'PARTNER_OPERATION_FAILED',
+    );
+    const afterFailure = await api.call('GET', `/v1/orders/${orderId}`);
+    assert.equal(
+      (afterFailure.body['data'] as Record<string, unknown>)['state'],
+      'CONFIRMED',
+    );
+
+    await api.call('POST', '/v1/sandbox/partner-outcomes', {
+      operation: 'RELEASE',
+      outcome: 'SUCCESS',
+    });
+    const released = await api.call(
+      'POST',
+      `/v1/orders/${orderId}/release`,
+      {},
+      nextKey('release-retry'),
+    );
+    assert.equal(released.status, 200);
+    assert.equal(
+      (released.body['data'] as Record<string, unknown>)['state'],
+      'RELEASED',
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: reconciliation mismatch freezes payouts until fixed', async () => {
+  const api = await startApi();
+  try {
+    const orderId = await createDeliveredOrder(api);
+    await api.call(
+      'POST',
+      `/v1/orders/${orderId}/confirm`,
+      {},
+      nextKey('confirm-recon'),
+    );
+
+    await api.call('POST', '/v1/sandbox/reconciliation/mismatch', {
+      currency: 'EUR',
+      differenceMinor: 1,
+    });
+    const mismatch = await api.call(
+      'POST',
+      '/v1/ledger/reconciliation',
+      { currency: 'EUR' },
+      nextKey('recon-mismatch'),
+    );
+    assert.equal(mismatch.status, 200);
+    assert.equal(
+      (mismatch.body['data'] as Record<string, unknown>)['status'],
+      'MISMATCH',
+    );
+
+    const frozen = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/payouts',
+      { amountMinor: 500 },
+      nextKey('payout-frozen'),
+    );
+    assert.equal(frozen.status, 409);
+    assert.equal(
+      (frozen.body['error'] as Record<string, unknown>)['code'],
+      'WITHDRAWALS_FROZEN',
+    );
+
+    await api.call('POST', '/v1/sandbox/reconciliation/mismatch', {
+      currency: 'EUR',
+      differenceMinor: 0,
+    });
+    const matched = await api.call(
+      'POST',
+      '/v1/ledger/reconciliation',
+      { currency: 'EUR' },
+      nextKey('recon-matched'),
+    );
+    assert.equal(
+      (matched.body['data'] as Record<string, unknown>)['status'],
+      'MATCHED',
+    );
+
+    const paid = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/payouts',
+      { amountMinor: 500 },
+      nextKey('payout-unfrozen'),
+    );
+    assert.equal(paid.status, 200);
+
+    const runs = await api.call(
+      'GET',
+      '/v1/ledger/reconciliation?currency=EUR',
+    );
+    assert.equal((runs.body['data'] as unknown[]).length, 2);
+  } finally {
+    await api.close();
+  }
+});
+
 

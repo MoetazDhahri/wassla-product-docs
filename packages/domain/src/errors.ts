@@ -141,6 +141,28 @@ export class OtpExpiredError extends DomainError {
   }
 }
 
+/** A sandbox partner outcome refused a release, refund or payout. */
+export class PartnerOperationFailedError extends DomainError {
+  constructor(operation: string, status: string) {
+    super(
+      'PARTNER_OPERATION_FAILED',
+      `The partner ${operation} operation returned ${status}.`,
+      502,
+    );
+  }
+}
+
+/** BR-LED-06: a reconciliation mismatch freezes withdrawals. */
+export class ReconciliationFreezeError extends DomainError {
+  constructor() {
+    super(
+      'WITHDRAWALS_FROZEN',
+      'Withdrawals are paused while the daily reconciliation is being fixed.',
+      409,
+    );
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

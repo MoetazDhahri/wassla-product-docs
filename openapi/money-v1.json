@@ -856,6 +856,91 @@
         "responses": { "200": { "description": "Amount swept and whether there was anything to sweep" } }
       }
     },
+    "/v1/ledger/reconciliation": {
+      "get": {
+        "operationId": "listReconciliationRuns",
+        "tags": ["Ops"],
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["EUR", "TND"] }
+          }
+        ],
+        "responses": { "200": { "description": "Reconciliation runs, newest first" } }
+      },
+      "post": {
+        "operationId": "runReconciliation",
+        "tags": ["Ops"],
+        "summary": "Compare internal LA-101 with the partner statement",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["currency"],
+                "properties": {
+                  "currency": { "type": "string", "enum": ["EUR", "TND"] },
+                  "partnerBalanceMinor": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "MATCHED or MISMATCH report" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/sandbox/reconciliation/mismatch": {
+      "post": {
+        "operationId": "injectReconciliationMismatch",
+        "tags": ["Sandbox"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["currency", "differenceMinor"],
+                "properties": {
+                  "currency": { "type": "string", "enum": ["EUR", "TND"] },
+                  "differenceMinor": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Sandbox offset set" } }
+      }
+    },
+    "/v1/sandbox/partner-outcomes": {
+      "post": {
+        "operationId": "forcePartnerOutcome",
+        "tags": ["Sandbox"],
+        "summary": "Force the next release, refund or payout outcome",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operation", "outcome"],
+                "properties": {
+                  "operation": { "type": "string", "enum": ["RELEASE", "REFUND", "PAYOUT"] },
+                  "outcome": { "type": "string", "enum": ["SUCCESS", "DECLINE", "FAIL", "PENDING"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Forced outcome set" } }
+      }
+    },
     "/v1/ledger/integrity": {
       "get": {
         "operationId": "ledgerIntegrity",

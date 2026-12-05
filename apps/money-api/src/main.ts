@@ -1,6 +1,7 @@
 import { openDatabase } from './db/database.js';
 import { createAppServer } from './http/server.js';
 import { LedgerRepository } from './ledger/ledger-repository.js';
+import { ReconciliationService } from './ledger/reconciliation-service.js';
 import { OrderService } from './orders/order-service.js';
 import { TimerService, TimerStore } from './orders/timers.js';
 import { seedDemo } from './seed.js';
@@ -19,6 +20,7 @@ const clockMode: ClockMode =
 const db = openDatabase(databasePath);
 const clock = new Clock(clockMode);
 const ledger = new LedgerRepository(db);
+const reconciliation = new ReconciliationService(db, ledger, clock);
 const adapter = new SandboxPartnerAdapter();
 const timerStore = new TimerStore(db);
 const stepUp = new StepUpService(db, clock);
@@ -32,8 +34,10 @@ seedDemo(orders);
 const server = createAppServer({
   orders,
   ledger,
+  reconciliation,
   timers,
   wallet,
+  adapter,
   stepUp,
   idempotency,
   clock,

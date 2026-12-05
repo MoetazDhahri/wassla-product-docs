@@ -21,6 +21,9 @@ export interface OperationResult {
   readonly status: 'SUCCEEDED' | 'DECLINED' | 'PENDING';
 }
 
+export type PartnerOperation = 'CHARGE' | 'RELEASE' | 'REFUND' | 'PAYOUT';
+export type ForcedOutcome = 'SUCCESS' | 'DECLINE' | 'FAIL' | 'PENDING';
+
 export interface PartnerAdapter {
   createCharge(input: {
     orderId: string;
@@ -50,6 +53,20 @@ const SANDBOX_SECRET = 'wassla-sandbox-webhook-secret';
 
 export class SandboxPartnerAdapter implements PartnerAdapter {
   private sequence = 0;
+  private readonly forced = new Map<PartnerOperation, ForcedOutcome>();
+
+  /** Sandbox control: force the next outcome for one operation. */
+  force(operation: PartnerOperation, outcome: ForcedOutcome): void {
+    if (outcome === 'SUCCESS') {
+      this.forced.delete(operation);
+    } else {
+      this.forced.set(operation, outcome);
+    }
+  }
+
+  forcedOutcome(operation: PartnerOperation): ForcedOutcome {
+    return this.forced.get(operation) ?? 'SUCCESS';
+  }
 
   createCharge(input: {
     orderId: string;
@@ -83,9 +100,15 @@ export class SandboxPartnerAdapter implements PartnerAdapter {
     amountMinor: number;
     currency: 'EUR' | 'TND';
   }): OperationResult {
+    const forced = this.forcedOutcome('RELEASE');
     return {
       reference: `sbx_rel_${input.orderId}_${input.amountMinor}`,
-      status: 'SUCCEEDED',
+      status:
+        forced === 'PENDING'
+          ? 'PENDING'
+          : forced === 'DECLINE' || forced === 'FAIL'
+            ? 'DECLINED'
+            : 'SUCCEEDED',
     };
   }
 
@@ -94,9 +117,15 @@ export class SandboxPartnerAdapter implements PartnerAdapter {
     amountMinor: number;
     currency: 'EUR' | 'TND';
   }): OperationResult {
+    const forced = this.forcedOutcome('REFUND');
     return {
       reference: `sbx_rfd_${input.orderId}_${input.amountMinor}`,
-      status: 'SUCCEEDED',
+      status:
+        forced === 'PENDING'
+          ? 'PENDING'
+          : forced === 'DECLINE' || forced === 'FAIL'
+            ? 'DECLINED'
+            : 'SUCCEEDED',
     };
   }
 
@@ -105,9 +134,15 @@ export class SandboxPartnerAdapter implements PartnerAdapter {
     amountMinor: number;
     currency: 'EUR' | 'TND';
   }): OperationResult {
+    const forced = this.forcedOutcome('PAYOUT');
     return {
       reference: `sbx_pay_${input.payoutId}_${randomUUID().slice(0, 8)}`,
-      status: 'SUCCEEDED',
+      status:
+        forced === 'PENDING'
+          ? 'PENDING'
+          : forced === 'DECLINE' || forced === 'FAIL'
+            ? 'DECLINED'
+            : 'SUCCEEDED',
     };
   }
 }

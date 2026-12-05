@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 92 tests across the domain and the service
+npm test          # 98 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -79,6 +79,9 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/sellers/:id/step-up` · `/v1/step-up/:id/verify` | P1-039 |
 | POST | `/v1/sandbox/sellers/:id/level` | P1-041 demo control |
 | POST | `/v1/sandbox/clock` · `/v1/sandbox/state` | P1-036 |
+| POST | `/v1/sandbox/partner-outcomes` | P1-036 |
+| POST | `/v1/ledger/reconciliation` · GET | P1-044 |
+| POST | `/v1/sandbox/reconciliation/mismatch` | P1-044 |
 | GET | `/v1/sellers/:id/payouts` | P1-028 / P1-039 |
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
 | GET | `/v1/ops/orders` | P1-024 |
@@ -135,6 +138,10 @@ stable machine code from `packages/domain`.
    code in the response so the demo can finish the flow. Production must send it
    over SMS/WhatsApp and never return it from the API. The challenge is
    single-use, purpose-bound and expires after five minutes.
+9. **Reconciliation is sandbox-shaped.** The partner balance defaults to the
+   internal `LA-101` balance; `POST /v1/sandbox/reconciliation/mismatch` injects
+   a difference. A real statement file replaces this without changing the run
+   or freeze logic. Forced partner outcomes live in memory and reset on restart.
 
 ## Contract
 
@@ -147,10 +154,9 @@ every state-changing order command declares `Idempotency-Key`. See
 ## Ticket coverage
 
 `P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-029`, `P1-032`–`P1-033`,
-`P1-036` (clock, state panel and sandbox controls), `P1-037`, `P1-038`–`P1-043`,
-`P1-044` (sweep and coverage), `P1-045`, `P1-046`–`P1-048`. Not yet built:
-forced partner outcomes in `P1-036`, daily statement reconciliation in
-`P1-044`, and the P2-owned limit/risk integrations (`P1-030`, `P1-031`).
+`P1-036`, `P1-037`, `P1-038`–`P1-043`, `P1-044`, `P1-045`, `P1-046`–`P1-048`.
+Not yet built: the P2-owned limit/risk integrations (`P1-030`, `P1-031`) and
+the Could-wave cards (`C-01`, `C-13`).
 
 ## Suggested next branches
 

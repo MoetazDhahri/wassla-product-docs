@@ -8,6 +8,8 @@ import {
   InsufficientFundsError,
   Money,
   NotFoundError,
+  PartnerOperationFailedError,
+  ReconciliationFreezeError,
   ValidationError,
   applyTransition,
   capturePosting,
@@ -610,13 +612,11 @@ export class OrderService {
     actor: 'BUYER' | 'SYSTEM' | 'OPS' = 'BUYER',
     autoRelease = true,
   ): Order {
-    return withTransaction(this.db, () => {
+    const confirmed = withTransaction(this.db, () => {
       const order = this.requireOrder(orderId);
       const now = this.clock.now();
 
-      if (order.state === 'CONFIRMED') {
-        return autoRelease ? this.releaseInternal(order) : order;
-      }
+      if (order.state === 'CONFIRMED') return order;
 
       let transition: TransitionResult;
       const changes: {
@@ -662,9 +662,13 @@ export class OrderService {
 
       this.updateOrder(order, transition, changes);
       this.timers.cancel(orderId, 'CONFIRM_WINDOW');
-      const updated = this.requireOrder(orderId);
-      return autoRelease ? this.releaseInternal(updated) : updated;
+      return this.requireOrder(orderId);
     });
+
+    if (autoRelease && confirmed.state === 'CONFIRMED') {
+      return this.release(orderId);
+    }
+    return confirmed;
   }
 
   release(orderId: string): Order {
@@ -676,15 +680,23 @@ export class OrderService {
 
   private releaseInternal(order: Order): Order {
     const now = this.clock.now();
+    const gross = Money.of(order.totalMinor, order.currency);
+    const fee = computeFee(gross);
+    const net = computeNet(gross);
+    const partner = this.adapter.release({
+      orderId: order.id,
+      amountMinor: gross.minor,
+      currency: order.currency,
+    });
+    if (partner.status !== 'SUCCEEDED') {
+      throw new PartnerOperationFailedError('release', partner.status);
+    }
     const transition = applyTransition(order.state, 'T-23', {
       actor: 'SYSTEM',
       confirmedEventPresent: order.confirmedAt !== null,
       deliverySignalPresent: order.deliverySignalSource !== null,
       now,
     });
-    const gross = Money.of(order.totalMinor, order.currency);
-    const fee = computeFee(gross);
-    const net = computeNet(gross);
     const receivable = this.ledger.getBalance(
       'LA-121',
       order.sellerId,
@@ -736,6 +748,14 @@ export class OrderService {
         throw new ValidationError(
           'partial refunds require a dispute decision (T-28)',
         );
+      }
+      const partner = this.adapter.refund({
+        orderId,
+        amountMinor: amount.minor,
+        currency: order.currency,
+      });
+      if (partner.status !== 'SUCCEEDED') {
+        throw new PartnerOperationFailedError('refund', partner.status);
       }
       const now = this.clock.now();
       const transitionId: TransitionId =
@@ -1357,6 +1377,14 @@ export class OrderService {
     if (amount.minor < 500) {
       throw new ValidationError('the minimum withdrawal is €5.00');
     }
+    const latestReconciliation = this.db
+      .prepare(
+        "SELECT status FROM reconciliation_runs WHERE currency = 'EUR' ORDER BY rowid DESC LIMIT 1",
+      )
+      .get() as { status: string } | undefined;
+    if (latestReconciliation?.status === 'MISMATCH') {
+      throw new ReconciliationFreezeError();
+    }
     const openChargeback = this.db
       .prepare(
         "SELECT id FROM chargebacks WHERE seller_id = ? AND status = 'OPEN' LIMIT 1",
@@ -1398,6 +1426,14 @@ export class OrderService {
     return withTransaction(this.db, () => {
       const payout = this.requirePayout(payoutId);
       if (payout.status !== 'REQUESTED') return payout;
+      const partner = this.adapter.payout({
+        payoutId,
+        amountMinor: payout.amountMinor,
+        currency: payout.currency,
+      });
+      if (partner.status !== 'SUCCEEDED') {
+        throw new PartnerOperationFailedError('payout', partner.status);
+      }
       const now = this.clock.now();
       this.ledger.post(
         payoutPaidPosting({
