@@ -159,6 +159,9 @@ jobs:
       - name: KYC integration (L1 approval, history, rejection, scan gate)
         run: pnpm --filter @wassla/kyc test:integration
 
+      - name: Document storage integration (private upload, signed expiry, audit)
+        run: pnpm --filter @wassla/storage test:integration
+
   # GitHub Advanced Security is required for dependency review. The repository
   # is private and GHAS is not enabled yet, so this job is opt-in through the
   # repository variable ENABLE_DEPENDENCY_REVIEW=true. P2-051 owns enabling it.

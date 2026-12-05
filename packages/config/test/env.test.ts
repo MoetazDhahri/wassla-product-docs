@@ -10,6 +10,8 @@ const baseEnv = {
   OTP_PROVIDER_API_KEY: 'test-only-otp-provider-key',
   DOCUMENT_STORAGE_ENDPOINT: 'http://localhost:9000',
   DOCUMENT_STORAGE_BUCKET: 'wassla-documents',
+  DOCUMENT_STORAGE_ACCESS_KEY: 'local-development-only-storage-key',
+  DOCUMENT_STORAGE_SECRET_KEY: 'local-development-only-storage-secret',
 } satisfies NodeJS.ProcessEnv;
 
 describe('loadEnv', () => {
