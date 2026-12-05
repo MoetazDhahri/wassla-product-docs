@@ -159,6 +159,18 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
           backgroundColor: color.surface,
         }}
       >
+        <SummaryRow
+          label={t('orders.detail.orderNumber')}
+          value={order.public_ref}
+          testID="receipt-order-number"
+        />
+        {order.released_at === undefined || order.released_at === null ? null : (
+          <SummaryRow
+            label={t('orders.detail.released')}
+            value={formatDateTime(order.released_at, lang)}
+            testID="receipt-released"
+          />
+        )}
         {order.refunded_minor !== undefined && order.refunded_minor > 0 ? (
           <SummaryRow
             label={t('orders.detail.refunded')}

@@ -298,7 +298,12 @@ describe('OrderDetailScreen', () => {
   });
 
   it('shows the fee and the net once the order is released', async () => {
-    const released = order(1, { state: 'RELEASED', fee_minor: 320, net_minor: 7680 });
+    const released = order(1, {
+      state: 'RELEASED',
+      fee_minor: 320,
+      net_minor: 7680,
+      released_at: '2026-12-07T09:00:00Z',
+    });
     const fetchMock = vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname;
       if (path.endsWith('/events')) return json({ items: EVENTS, next_cursor: null });
@@ -308,10 +313,14 @@ describe('OrderDetailScreen', () => {
 
     await waitFor(() => expect(screen.getByTestId('order-receipt')).toBeTruthy());
     const receipt = screen.getByTestId('order-receipt').textContent ?? '';
+    expect(receipt).toContain('Order number');
+    expect(receipt).toContain('WSL-0001');
     expect(receipt).toContain('Fee');
     expect(receipt).toContain('€3.20');
     expect(receipt).toContain('You receive');
     expect(receipt).toContain('€76.80');
+    // 07 Dec 09:00 UTC is 10:00 in Tunisia.
+    expect(screen.getByTestId('receipt-released').textContent).toContain('10:00');
     expect(screen.queryByTestId('receipt-fee-pending')).toBeNull();
   });
 
