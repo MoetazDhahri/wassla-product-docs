@@ -23,8 +23,20 @@ pnpm build
 
 Then use `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm mock` (Prism at
 `http://localhost:4010`) and `pnpm openapi:lint`. The full local gate is
-`pnpm check`. See [repository conventions](08-engineering-spec/07-repository-conventions.md)
-and the [OpenAPI contract](openapi/README.md).
+`pnpm check`.
+
+For the database and queues:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d
+cp .env.example .env
+pnpm db:setup        # migrations + synthetic seed
+pnpm test:integration
+```
+
+See [repository conventions](08-engineering-spec/07-repository-conventions.md),
+the [OpenAPI contract](openapi/README.md) and the [local infrastructure
+guide](infra/README.md).
 
 ---
 

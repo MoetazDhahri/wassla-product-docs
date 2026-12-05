@@ -50,6 +50,13 @@ pnpm mock           # Prism mock at http://localhost:4010 (paths include /v1)
 pnpm openapi:lint   # Redocly validation
 pnpm openapi:examples
 pnpm openapi:generate
+
+# local services and database
+docker compose -f infra/docker-compose.yml up -d
+pnpm db:setup       # build, migrate and seed
+pnpm db:migrate
+pnpm db:seed
+pnpm test:integration
 ```
 
 Turborepo caches build, typecheck and test results; the second unchanged run is fast. `pnpm install --frozen-lockfile` is mandatory in CI.
@@ -79,7 +86,8 @@ The CI workflow `.github/workflows/ci.yml` runs:
 7. generated-client drift check;
 8. secret scan;
 9. import-boundary check;
-10. dependency review on pull requests when the `ENABLE_DEPENDENCY_REVIEW` repository variable is `true` (high severity fails). The private repository does not have GitHub Advanced Security yet, so the job is skipped until `P2-051` enables it.
+10. database and queues: migrations run twice from an empty PostgreSQL 17 database, the seed runs twice, and integration tests prove role restrictions, append-only audit and a BullMQ delayed job on the accelerated clock;
+11. dependency review on pull requests when the `ENABLE_DEPENDENCY_REVIEW` repository variable is `true` (high severity fails). The private repository does not have GitHub Advanced Security yet, so the job is skipped until `P2-051` enables it.
 
 A branch administrator enables **branch protection** on `main` with `Verify` as a required status check, one approval, stale-approval dismissal and no direct pushes. This repository file cannot configure GitHub settings; the checklist is recorded here and in the decision closure register.
 
@@ -125,6 +133,21 @@ Each environment has its own database, Redis, JWT signing key, OTP provider key 
 
 No real personal data belongs in any environment. The demo is synthetic and every surface says so.
 
+### Database and queue foundation
+
+`P2-007` provisions PostgreSQL 17 and Redis 8 through `infra/docker-compose.yml`. Migrations use `node-pg-migrate` with plain SQL files, one migration table and one folder per module: `platform`, `auth`, `kyc`, `risk`, `disputes`, `documents`, `audit`, `ops`, `billing`, then the shared `grants` folder.
+
+| Rule | Detail |
+|---|---|
+| Migration owner | `MIGRATION_DATABASE_URL` uses `wassla_migrator`; only deploy jobs and local setup receive it |
+| Runtime role | `DATABASE_URL` uses `wassla_app`; no `CREATE`, `ALTER`, `DROP` or `TRUNCATE` |
+| Forward-only | Shared environments never run `down`; reset locally by deleting the Docker volume |
+| Seed | `pnpm db:seed` upserts synthetic demo rows and is safe to repeat |
+| Queue clock | `AcceleratedClock` maps domain delays to BullMQ delays; factor 1440 means one real minute is one simulated day |
+| CI | The `Database and queues` job starts PostgreSQL and Redis service containers, migrates twice, seeds twice and runs the integration suite |
+
+The schema and queue commands are documented in [`apps/api/db/README.md`](../../apps/api/db/README.md) and [`infra/README.md`](../../infra/README.md).
+
 ## 6. Test and evidence rules
 
 - Unit tests use Node's test runner or Vitest; a failing test blocks merge.
@@ -142,11 +165,13 @@ No real personal data belongs in any environment. The demo is synthetic and ever
 | `P2-003` | `openapi/wassla-v1.yaml` OpenAPI 3.1 with conventions, tags, error shape, pagination, idempotency and examples; Redocly validation |
 | `P2-004` | `pnpm mock` Prism server; generated `packages/api-client`; client tests; example completeness check; drift check |
 | `P2-005` | env schema with start-up refusal; environment templates; secret scan; provider ownership table; production blocked |
+| `P2-007` | PostgreSQL 17 + Redis 8 compose; per-module SQL migrations and migration tables; idempotent seed; app-vs-migrator role grants; DDL-refusal and append-only audit tests; BullMQ delayed job on the accelerated clock; CI database job |
 
 ## 8. Deliberate limits of this slice
 
 - The app entries are **buildable stubs**, not Expo/Next/Nest applications. Their real frameworks arrive with the owning tickets (`P3-003`, `P3-007`, `P2-006`).
-- `P2-007` (PostgreSQL, Redis and queues) is not in this PR. The environment contract for its URLs is already validated.
+- The database contains the initial P2 schema areas only. P1 money tables, P4 business tables and business handlers arrive with their tickets. The `billing` schema is reserved.
+- Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.
 - The AI/backend packages already on `main` (`ai`, `agents`, `voice`, `bill-payments-sim`) and `design-tokens` predate the shared ESLint/Prettier config. They are excluded from the style checks so this foundation PR does not mix a repository-wide reformat into feature work; their tests still run through Turborepo. A later formatter-only PR adopts them.

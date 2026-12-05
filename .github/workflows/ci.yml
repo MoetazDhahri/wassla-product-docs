@@ -81,6 +81,75 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  database:
+    name: Database and queues
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: wassla
+          POSTGRES_USER: wassla_migrator
+          POSTGRES_PASSWORD: wassla_migrator
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wassla_migrator -d wassla"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      MIGRATION_DATABASE_URL: postgres://wassla_migrator:wassla_migrator@localhost:5432/wassla
+      DATABASE_URL: postgres://wassla_app:wassla_app_local@localhost:5432/wassla
+      REDIS_URL: redis://localhost:6379
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create the non-owner app role
+        run: pnpm --filter @wassla/api db:bootstrap
+
+      - name: Build the API and its dependencies
+        run: pnpm --filter "@wassla/api..." build
+
+      - name: Run migrations
+        run: pnpm --filter @wassla/api db:migrate
+
+      - name: Re-run migrations (idempotent)
+        run: pnpm --filter @wassla/api db:migrate
+
+      - name: Seed twice (idempotent)
+        run: pnpm --filter @wassla/api db:seed && pnpm --filter @wassla/api db:seed
+
+      - name: Integration tests (roles, migrations, audit, BullMQ)
+        run: pnpm --filter @wassla/api test:integration
+
   # GitHub Advanced Security is required for dependency review. The repository
   # is private and GHAS is not enabled yet, so this job is opt-in through the
   # repository variable ENABLE_DEPENDENCY_REVIEW=true. P2-051 owns enabling it.
