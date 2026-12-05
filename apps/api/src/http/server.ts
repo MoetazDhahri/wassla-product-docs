@@ -1,5 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AppLogger, ErrorTracker, Tracing } from '@wassla/observability';
+import { DomainError } from '@wassla/domain';
+import { SessionError, type SessionsService } from '@wassla/auth';
+import type { CrowdfundingService } from '../money/crowdfunding/crowdfunding-service.js';
+import type { OrderService, Order } from '../money/orders/order-service.js';
+import type { TimerService } from '../money/orders/timers.js';
 import { API_ROUTE_ACCESS, type ApiRouteName, type RouteAccess } from './access.js';
 
 export interface ApiRuntimeOptions {
@@ -12,12 +17,41 @@ export interface ApiRuntimeOptions {
   errorTracker: ErrorTracker;
   /** Enables the telemetry probe route used by the unit test only. */
   enableTestRoutes?: boolean;
+  auth?: { sessions: SessionsService };
+  money?: {
+    orders: OrderService;
+    crowdfunding: CrowdfundingService;
+    timers: TimerService;
+  };
+}
+
+interface RouteResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+interface RouteContext {
+  readonly request: IncomingMessage;
+  readonly body: Record<string, unknown>;
+  readonly url: URL;
+  readonly actorId: string | undefined;
 }
 
 interface RouteMatch {
   name: ApiRouteName;
   access: RouteAccess;
-  handle: () => { status: number; body: Record<string, unknown> };
+  handle: (context: RouteContext) => Promise<RouteResult> | RouteResult;
+}
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    detail: string,
+  ) {
+    super(detail);
+    this.name = 'HttpError';
+  }
 }
 
 /** Kept in sync with the access manifest; a missing rule fails TypeScript. */
@@ -25,6 +59,29 @@ export const API_ROUTE_NAMES = [
   'meta.health',
   'meta.environment',
   'telemetry.error',
+  'orders.list',
+  'orders.create',
+  'orders.get',
+  'orders.events',
+  'orders.pay',
+  'orders.capture',
+  'orders.ship',
+  'orders.deliver',
+  'orders.confirm',
+  'orders.release',
+  'orders.refund',
+  'orders.cancel',
+  'crowdfunding.list',
+  'crowdfunding.create',
+  'crowdfunding.get',
+  'crowdfunding.contract',
+  'crowdfunding.activate',
+  'crowdfunding.pledge',
+  'crowdfunding.close',
+  'crowdfunding.cancel',
+  'crowdfunding.delivery',
+  'crowdfunding.release',
+  'crowdfunding.refund',
 ] as const satisfies readonly ApiRouteName[];
 
 function sendJson(response: ServerResponse, status: number, body: Record<string, unknown>): void {
@@ -41,60 +98,529 @@ function sendProblem(
   traceId: string,
   code: string,
   detail: string,
+  messageKey = `error.${code}`,
 ): void {
   sendJson(response, status, {
     type: `https://errors.wassla.example/${code.replaceAll('_', '-')}`,
     code,
     status,
-    message_key: `error.${code}`,
+    message_key: messageKey,
     detail,
     trace_id: traceId,
   });
 }
 
-function matchRoute(request: IncomingMessage, options: ApiRuntimeOptions): RouteMatch | undefined {
-  if (request.method !== 'GET') return undefined;
+function route(name: ApiRouteName, handle: RouteMatch['handle']): RouteMatch {
+  return { name, access: API_ROUTE_ACCESS[name], handle };
+}
 
-  const path = (request.url ?? '/').split('?')[0];
+function orderView(order: Order): Record<string, unknown> {
+  return {
+    id: order.id,
+    public_ref: order.publicRef,
+    seller_id: order.sellerId,
+    link_id: order.linkId,
+    state: order.state,
+    version: order.version,
+    item_title: order.itemTitle,
+    unit_price_minor: order.unitPriceMinor,
+    quantity: order.quantity,
+    shipping_minor: order.shippingMinor,
+    total_minor: order.totalMinor,
+    currency: order.currency,
+    fee_minor: order.feeMinor,
+    net_minor: order.netMinor,
+    refunded_minor: order.refundedMinor,
+    delivery_signal_source: order.deliverySignalSource,
+    manual_review: order.manualReview,
+    partner_charge_ref: order.partnerChargeRef,
+    risk_verdict: order.riskVerdict,
+    risk_reasons: order.riskReasons,
+    paid_at: order.paidAt,
+    shipped_at: order.shippedAt,
+    delivered_at: order.deliveredAt,
+    confirmed_at: order.confirmedAt,
+    released_at: order.releasedAt,
+    created_at: order.createdAt,
+    updated_at: order.updatedAt,
+  };
+}
 
-  if (path === '/v1/meta/health') {
-    return {
-      name: 'meta.health',
-      access: API_ROUTE_ACCESS['meta.health'],
-      handle: () => ({
-        status: 200,
-        body: { status: 'ok', version: options.version },
-      }),
-    };
+function campaignView(
+  campaign: Awaited<ReturnType<CrowdfundingService['getCampaign']>>,
+): Record<string, unknown> {
+  return {
+    id: campaign.id,
+    creator_id: campaign.creatorId,
+    title: campaign.title,
+    description: campaign.description,
+    reward_description: campaign.rewardDescription,
+    goal_minor: campaign.goalMinor,
+    currency: campaign.currency,
+    deadline: campaign.deadline.toISOString(),
+    state: campaign.state,
+    pledged_minor: campaign.pledgedMinor,
+    backer_count: campaign.backerCount,
+    version: campaign.version,
+    created_at: campaign.createdAt.toISOString(),
+    activated_at: campaign.activatedAt?.toISOString() ?? null,
+    closed_at: campaign.closedAt?.toISOString() ?? null,
+    settled_at: campaign.settledAt?.toISOString() ?? null,
+  };
+}
+
+function contractView(
+  contract: Awaited<ReturnType<CrowdfundingService['getContract']>>,
+): Record<string, unknown> {
+  return {
+    id: contract.id,
+    campaign_id: contract.campaignId,
+    creator_id: contract.creatorId,
+    platform_id: contract.platformId,
+    state: contract.state,
+    currency: contract.currency,
+    goal_minor: contract.goalMinor,
+    deadline: contract.deadline.toISOString(),
+    fee_bps: contract.feeBps,
+    reward_description: contract.rewardDescription,
+    parties: contract.parties,
+    created_at: contract.createdAt.toISOString(),
+  };
+}
+
+function requireString(body: Record<string, unknown>, field: string): string {
+  const value = body[field];
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new HttpError(400, 'validation_failed', `${field} is required`);
+  }
+  return value;
+}
+
+function optionalString(body: Record<string, unknown>, field: string): string | undefined {
+  const value = body[field];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new HttpError(400, 'validation_failed', `${field} must be a string`);
+  }
+  return value;
+}
+
+function requireInteger(body: Record<string, unknown>, field: string): number {
+  const value = body[field];
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    throw new HttpError(400, 'validation_failed', `${field} must be an integer`);
+  }
+  return value;
+}
+
+function optionalInteger(body: Record<string, unknown>, field: string): number | undefined {
+  if (body[field] === undefined) return undefined;
+  return requireInteger(body, field);
+}
+
+function requireDate(body: Record<string, unknown>, field: string): Date {
+  const value = requireString(body, field);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new HttpError(400, 'validation_failed', `${field} must be a valid date`);
+  }
+  return date;
+}
+
+function requireMoney(body: Record<string, unknown>): {
+  amountMinor: number;
+  currency: 'EUR' | 'TND';
+} {
+  const currency = requireString(body, 'currency');
+  if (currency !== 'EUR' && currency !== 'TND') {
+    throw new HttpError(400, 'validation_failed', 'currency must be EUR or TND');
+  }
+  return { amountMinor: requireInteger(body, 'amountMinor'), currency };
+}
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > 1_048_576) {
+      throw new HttpError(413, 'payload_too_large', 'The request body is too large.');
+    }
+    chunks.push(buffer);
+  }
+  if (chunks.length === 0) return {};
+  try {
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('body must be an object');
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    throw new HttpError(400, 'invalid_json', 'The request body must be a JSON object.');
+  }
+}
+
+async function resolveActor(
+  request: IncomingMessage,
+  options: ApiRuntimeOptions,
+): Promise<string | undefined> {
+  const header = request.headers.authorization;
+  if (typeof header !== 'string' || !header.startsWith('Bearer ')) return undefined;
+  if (options.auth === undefined) return undefined;
+  const claims = await options.auth.sessions.verifyAccessToken(header.slice('Bearer '.length));
+  return claims.userId;
+}
+
+function matchRoute(
+  request: IncomingMessage,
+  options: ApiRuntimeOptions,
+  url: URL,
+): RouteMatch | undefined {
+  const method = request.method ?? 'GET';
+  const path = url.pathname;
+
+  if (method === 'GET' && path === '/v1/meta/health') {
+    return route('meta.health', () => ({
+      status: 200,
+      body: { status: 'ok', version: options.version },
+    }));
   }
 
-  if (path === '/v1/meta/environment') {
-    return {
-      name: 'meta.environment',
-      access: API_ROUTE_ACCESS['meta.environment'],
-      handle: () => ({
-        status: 200,
-        body: {
-          environment: options.environment,
-          simulation: options.simulation,
-          clock_mode: options.clockMode,
-          api_version: options.version,
-        },
-      }),
-    };
-  }
-
-  if (options.enableTestRoutes && path === '/v1/__telemetry/error') {
-    return {
-      name: 'telemetry.error',
-      access: API_ROUTE_ACCESS['telemetry.error'],
-      handle: () => {
-        throw new Error('telemetry probe for +21620000000 and document 12345678');
+  if (method === 'GET' && path === '/v1/meta/environment') {
+    return route('meta.environment', () => ({
+      status: 200,
+      body: {
+        environment: options.environment,
+        simulation: options.simulation,
+        clock_mode: options.clockMode,
+        api_version: options.version,
       },
-    };
+    }));
+  }
+
+  if (options.enableTestRoutes && method === 'GET' && path === '/v1/__telemetry/error') {
+    return route('telemetry.error', () => {
+      throw new Error('telemetry probe for +21620000000 and document 12345678');
+    });
+  }
+
+  const money = options.money;
+  if (money === undefined) return undefined;
+
+  if (method === 'GET' && path === '/v1/orders') {
+    return route('orders.list', async ({ actorId }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      return {
+        status: 200,
+        body: { items: (await money.orders.listOrders(actorId)).map(orderView) },
+      };
+    });
+  }
+
+  if (method === 'POST' && path === '/v1/orders') {
+    return route('orders.create', async ({ actorId, body }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      const order = await money.orders.createOrder({
+        sellerId: actorId,
+        itemTitle: requireString(body, 'itemTitle'),
+        unitPriceMinor: requireInteger(body, 'unitPriceMinor'),
+        quantity: requireInteger(body, 'quantity'),
+        shippingMinor: optionalInteger(body, 'shippingMinor') ?? 0,
+        ...(optionalString(body, 'linkId') === undefined
+          ? {}
+          : { linkId: requireString(body, 'linkId') }),
+      });
+      return { status: 201, body: orderView(order) };
+    });
+  }
+
+  const orderAction = path.match(
+    /^\/v1\/orders\/([^/]+)\/(pay|ship|deliver|confirm|release|refund|cancel|capture)$/,
+  );
+  if (method === 'POST' && orderAction?.[1] !== undefined && orderAction[2] !== undefined) {
+    const orderId = decodeURIComponent(orderAction[1]);
+    const action = orderAction[2];
+    if (action === 'capture') {
+      return route('orders.capture', async ({ body }) => {
+        const moneyInput = requireMoney(body);
+        const order = await money.orders.capture(orderId, {
+          chargeRef: requireString(body, 'chargeRef'),
+          signature: requireString(body, 'signature'),
+          amountMinor: moneyInput.amountMinor,
+          currency: moneyInput.currency,
+        });
+        return { status: 200, body: orderView(order) };
+      });
+    }
+    return route(`orders.${action}` as ApiRouteName, async ({ actorId, body }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      await ensureOrderOwner(money.orders, orderId, actorId);
+      switch (action) {
+        case 'pay': {
+          const result = await money.orders.startPayment(orderId);
+          return {
+            status: 200,
+            body: {
+              order: orderView(result.order),
+              payment: {
+                charge_ref: result.payment.chargeRef,
+                redirect_url: result.payment.redirectUrl,
+                signature: result.payment.signature,
+                amount_minor: result.payment.amountMinor,
+                currency: result.payment.currency,
+              },
+            },
+          };
+        }
+        case 'ship':
+          return {
+            status: 200,
+            body: orderView(
+              await money.orders.ship(orderId, {
+                carrier: requireString(body, 'carrier'),
+                trackingNumber: requireString(body, 'trackingNumber'),
+                parcelPhotoId: requireString(body, 'parcelPhotoId'),
+                receiptPhotoId: requireString(body, 'receiptPhotoId'),
+              }),
+            ),
+          };
+        case 'deliver': {
+          const source = requireString(body, 'source');
+          if (source !== 'CARRIER' && source !== 'SELLER' && source !== 'OPS') {
+            throw new HttpError(400, 'validation_failed', 'source must be CARRIER, SELLER or OPS');
+          }
+          return {
+            status: 200,
+            body: orderView(await money.orders.signalDelivery(orderId, source)),
+          };
+        }
+        case 'confirm':
+          return {
+            status: 200,
+            body: orderView(
+              await money.orders.confirm(orderId, 'BUYER', body['autoRelease'] !== false),
+            ),
+          };
+        case 'release':
+          return { status: 200, body: orderView(await money.orders.release(orderId)) };
+        case 'refund':
+          return {
+            status: 200,
+            body: orderView(
+              await money.orders.refund(orderId, requireInteger(body, 'amountMinor')),
+            ),
+          };
+        case 'cancel': {
+          const by = optionalString(body, 'by') ?? 'SELLER';
+          if (by !== 'SELLER' && by !== 'BUYER' && by !== 'SYSTEM' && by !== 'OPS') {
+            throw new HttpError(
+              400,
+              'validation_failed',
+              'by must be SELLER, BUYER, SYSTEM or OPS',
+            );
+          }
+          return { status: 200, body: orderView(await money.orders.cancel(orderId, by)) };
+        }
+        default:
+          throw new HttpError(404, 'not_found', 'The requested resource was not found.');
+      }
+    });
+  }
+
+  const orderPath = path.match(/^\/v1\/orders\/([^/]+)$/);
+  if (method === 'GET' && orderPath?.[1] !== undefined) {
+    const orderId = decodeURIComponent(orderPath[1]);
+    return route('orders.get', async ({ actorId }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      return {
+        status: 200,
+        body: orderView(await ensureOrderOwner(money.orders, orderId, actorId)),
+      };
+    });
+  }
+
+  const eventsPath = path.match(/^\/v1\/orders\/([^/]+)\/events$/);
+  if (method === 'GET' && eventsPath?.[1] !== undefined) {
+    const orderId = decodeURIComponent(eventsPath[1]);
+    return route('orders.events', async ({ actorId }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      await ensureOrderOwner(money.orders, orderId, actorId);
+      return { status: 200, body: { items: await money.orders.getEvents(orderId) } };
+    });
+  }
+
+  if (method === 'GET' && path === '/v1/crowdfunding/campaigns') {
+    return route('crowdfunding.list', async ({ actorId }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      const campaigns = await money.crowdfunding.listCampaigns(actorId);
+      return { status: 200, body: { items: campaigns.map(campaignView) } };
+    });
+  }
+
+  if (method === 'POST' && path === '/v1/crowdfunding/campaigns') {
+    return route('crowdfunding.create', async ({ actorId, body }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      const result = await money.crowdfunding.createCampaign({
+        creatorId: actorId,
+        title: requireString(body, 'title'),
+        description: optionalString(body, 'description') ?? '',
+        rewardDescription: requireString(body, 'rewardDescription'),
+        goalMinor: requireInteger(body, 'goalMinor'),
+        deadline: requireDate(body, 'deadline'),
+      });
+      return { status: 201, body: campaignView(result.campaign) };
+    });
+  }
+
+  const campaignAction = path.match(
+    /^\/v1\/crowdfunding\/campaigns\/([^/]+)\/(activate|close|cancel|delivery|release|refund|pledges)$/,
+  );
+  if (method === 'POST' && campaignAction?.[1] !== undefined && campaignAction[2] !== undefined) {
+    const campaignId = decodeURIComponent(campaignAction[1]);
+    const action = campaignAction[2];
+    if (action === 'pledges') {
+      return route('crowdfunding.pledge', async ({ actorId, body }) => {
+        if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+        const pledge = await money.crowdfunding.pledge(campaignId, {
+          backerId: actorId,
+          amountMinor: requireInteger(body, 'amountMinor'),
+          rewardUnits: optionalInteger(body, 'rewardUnits') ?? 1,
+          ...(optionalString(body, 'requestKey') === undefined
+            ? {}
+            : { requestKey: requireString(body, 'requestKey') }),
+        });
+        return {
+          status: 201,
+          body: {
+            id: pledge.id,
+            campaign_id: pledge.campaignId,
+            backer_id: pledge.backerId,
+            amount_minor: pledge.amountMinor,
+            reward_units: pledge.rewardUnits,
+            state: pledge.state,
+            created_at: pledge.createdAt.toISOString(),
+          },
+        };
+      });
+    }
+    return route(`crowdfunding.${action}` as ApiRouteName, async ({ actorId, body }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      const campaign = await money.crowdfunding.getCampaign(campaignId);
+      if (campaign.creatorId !== actorId) {
+        throw new HttpError(404, 'not_found', 'The requested resource was not found.');
+      }
+      switch (action) {
+        case 'activate':
+          return {
+            status: 200,
+            body: campaignView(await money.crowdfunding.activateCampaign(campaignId)),
+          };
+        case 'close':
+          return {
+            status: 200,
+            body: campaignView(await money.crowdfunding.closeCampaign(campaignId)),
+          };
+        case 'cancel':
+          return {
+            status: 200,
+            body: campaignView(await money.crowdfunding.cancelCampaign(campaignId)),
+          };
+        case 'delivery': {
+          await money.crowdfunding.confirmDelivery(campaignId, {
+            actorId,
+            evidence:
+              body['evidence'] !== null && typeof body['evidence'] === 'object'
+                ? (body['evidence'] as Record<string, unknown>)
+                : {},
+          });
+          return {
+            status: 200,
+            body: campaignView(await money.crowdfunding.getCampaign(campaignId)),
+          };
+        }
+        case 'release':
+          return {
+            status: 200,
+            body: campaignView(await money.crowdfunding.releaseCampaign(campaignId)),
+          };
+        case 'refund':
+          return {
+            status: 200,
+            body: campaignView(await money.crowdfunding.refundCampaign(campaignId)),
+          };
+        default:
+          throw new HttpError(404, 'not_found', 'The requested resource was not found.');
+      }
+    });
+  }
+
+  const campaignPath = path.match(/^\/v1\/crowdfunding\/campaigns\/([^/]+)$/);
+  if (method === 'GET' && campaignPath?.[1] !== undefined) {
+    const campaignId = decodeURIComponent(campaignPath[1]);
+    return route('crowdfunding.get', async ({ actorId }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      const campaign = await money.crowdfunding.getCampaign(campaignId);
+      if (campaign.creatorId !== actorId) {
+        throw new HttpError(404, 'not_found', 'The requested resource was not found.');
+      }
+      return { status: 200, body: campaignView(campaign) };
+    });
+  }
+
+  const contractPath = path.match(/^\/v1\/crowdfunding\/campaigns\/([^/]+)\/contract$/);
+  if (method === 'GET' && contractPath?.[1] !== undefined) {
+    const campaignId = decodeURIComponent(contractPath[1]);
+    return route('crowdfunding.contract', async ({ actorId }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      const campaign = await money.crowdfunding.getCampaign(campaignId);
+      if (campaign.creatorId !== actorId) {
+        throw new HttpError(404, 'not_found', 'The requested resource was not found.');
+      }
+      return { status: 200, body: contractView(await money.crowdfunding.getContract(campaignId)) };
+    });
   }
 
   return undefined;
+}
+
+async function ensureOrderOwner(
+  orders: OrderService,
+  orderId: string,
+  actorId: string,
+): Promise<Order> {
+  const order = await orders.getOrder(orderId);
+  if (order.sellerId !== actorId) {
+    throw new HttpError(404, 'not_found', 'The requested resource was not found.');
+  }
+  return order;
+}
+
+function errorResponse(error: unknown): {
+  status: number;
+  code: string;
+  detail: string;
+  key?: string;
+} {
+  if (error instanceof HttpError) {
+    return { status: error.status, code: error.code, detail: error.message };
+  }
+  if (error instanceof DomainError) {
+    return {
+      status: error.httpStatus,
+      code: error.code.toLowerCase(),
+      detail: error.message,
+      key: error.messageKey,
+    };
+  }
+  if (error instanceof SessionError) {
+    return { status: error.status, code: error.code, detail: error.message };
+  }
+  return {
+    status: 500,
+    code: 'internal_error',
+    detail: 'Something went wrong. Quote the trace identifier.',
+  };
 }
 
 /**
@@ -107,7 +633,7 @@ export function createRequestHandler(
   return (request, response) => {
     const startedAt = performance.now();
     const method = request.method ?? 'GET';
-    const path = (request.url ?? '/').split('?')[0] ?? '/';
+    const url = new URL(request.url ?? '/', 'http://localhost');
 
     void options.tracing
       .startActiveSpan(
@@ -117,9 +643,9 @@ export function createRequestHandler(
           response.setHeader('x-trace-id', traceId);
           response.setHeader('x-environment', options.environment);
           span.setAttribute('http.request.method', method);
-          span.setAttribute('url.path', path);
+          span.setAttribute('url.path', url.pathname);
 
-          const route = matchRoute(request, options);
+          const route = matchRoute(request, options, url);
 
           try {
             if (!route) {
@@ -132,14 +658,26 @@ export function createRequestHandler(
               );
               options.logger.info('http.request.completed', {
                 method,
-                route: path,
+                route: url.pathname,
                 status: 404,
                 duration_ms: Math.round(performance.now() - startedAt),
               });
               return;
             }
 
-            const result = route.handle();
+            const body =
+              method === 'POST' || method === 'PUT' || method === 'PATCH'
+                ? await readJson(request)
+                : {};
+            let actorId: string | undefined;
+            if (route.access.kind === 'seller') {
+              actorId = await resolveActor(request, options);
+              if (actorId === undefined) {
+                throw new HttpError(401, 'unauthorized', 'Sign in again.');
+              }
+            }
+
+            const result = await route.handle({ request, body, url, actorId });
             sendJson(response, result.status, result.body);
             options.logger.info('http.request.completed', {
               method,
@@ -148,30 +686,33 @@ export function createRequestHandler(
               duration_ms: Math.round(performance.now() - startedAt),
             });
           } catch (error) {
-            options.errorTracker.captureError(error, {
-              traceId,
-              method,
-              route: route?.name ?? path,
-              status: 500,
-              environment: options.environment,
-            });
-
-            options.logger.error('http.request.failed', {
-              method,
-              route: route?.name ?? path,
-              status: 500,
-              error_code: 'internal_error',
-              error_message: error instanceof Error ? error.message : String(error),
-              duration_ms: Math.round(performance.now() - startedAt),
-            });
-
-            sendProblem(
-              response,
-              500,
-              traceId,
-              'internal_error',
-              'Something went wrong. Quote the trace identifier.',
-            );
+            const mapped = errorResponse(error);
+            if (mapped.status >= 500) {
+              options.errorTracker.captureError(error, {
+                traceId,
+                method,
+                route: route?.name ?? url.pathname,
+                status: mapped.status,
+                environment: options.environment,
+              });
+              options.logger.error('http.request.failed', {
+                method,
+                route: route?.name ?? url.pathname,
+                status: mapped.status,
+                error_code: mapped.code,
+                error_message: error instanceof Error ? error.message : String(error),
+                duration_ms: Math.round(performance.now() - startedAt),
+              });
+            } else {
+              options.logger.info('http.request.completed', {
+                method,
+                route: route?.name ?? url.pathname,
+                status: mapped.status,
+                error_code: mapped.code,
+                duration_ms: Math.round(performance.now() - startedAt),
+              });
+            }
+            sendProblem(response, mapped.status, traceId, mapped.code, mapped.detail, mapped.key);
           }
         },
         { 'service.version': options.version },

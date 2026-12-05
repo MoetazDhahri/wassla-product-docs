@@ -1,6 +1,15 @@
 import { loadEnv } from '@wassla/config';
+import { PgAuthDatabase, SessionsService } from '@wassla/auth';
 import { createErrorTracker, createLogger, createTracing } from '@wassla/observability';
+import { createDatabasePool } from './db/client.js';
 import { createApiServer } from './http/server.js';
+import { CrowdfundingService } from './money/crowdfunding/crowdfunding-service.js';
+import { LedgerRepository } from './money/ledger/ledger-repository.js';
+import { OrderService } from './money/orders/order-service.js';
+import { TimerService, TimerStore } from './money/orders/timers.js';
+import { Clock } from './money/platform/clock.js';
+import { SandboxPartnerAdapter } from './money/platform/partner-adapter.js';
+import { SandboxRiskAssessor } from './money/platform/risk.js';
 
 const env = loadEnv();
 const logger = createLogger({
@@ -18,6 +27,27 @@ const errorTracker = createErrorTracker({
   ...(env.SENTRY_DSN ? { dsn: env.SENTRY_DSN } : {}),
 });
 
+const pool = createDatabasePool(env.DATABASE_URL, {
+  applicationName: 'wassla-api',
+});
+const clock = new Clock(env.SIMULATION_MODE ? 'ACCELERATED' : 'REAL');
+const ledger = new LedgerRepository(pool);
+const adapter = new SandboxPartnerAdapter();
+const timerStore = new TimerStore(pool);
+const orders = new OrderService(
+  pool,
+  ledger,
+  clock,
+  adapter,
+  timerStore,
+  new SandboxRiskAssessor(),
+);
+const timers = new TimerService(pool, clock, timerStore, orders);
+const crowdfunding = new CrowdfundingService(pool, ledger, clock);
+const sessions = new SessionsService(new PgAuthDatabase(pool), {
+  jwtSecret: env.JWT_SIGNING_KEY,
+});
+
 const server = createApiServer({
   environment: env.ENVIRONMENT,
   simulation: env.SIMULATION_MODE,
@@ -26,6 +56,8 @@ const server = createApiServer({
   logger,
   tracing,
   errorTracker,
+  auth: { sessions },
+  money: { orders, crowdfunding, timers },
 });
 
 server.listen(env.API_PORT, '0.0.0.0', () => {
@@ -38,6 +70,7 @@ server.listen(env.API_PORT, '0.0.0.0', () => {
 async function shutdown(signal: string): Promise<void> {
   logger.info('api.stopping', { signal });
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  await pool.end();
   await errorTracker.flush?.();
   await tracing.shutdown();
   logger.info('api.stopped');
