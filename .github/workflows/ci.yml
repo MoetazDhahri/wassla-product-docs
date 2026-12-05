@@ -150,6 +150,9 @@ jobs:
       - name: Integration tests (roles, migrations, audit, BullMQ)
         run: pnpm --filter @wassla/api test:integration
 
+      - name: Audit integration (agent fields, redaction, 100k query)
+        run: pnpm --filter @wassla/audit test:integration
+
   # GitHub Advanced Security is required for dependency review. The repository
   # is private and GHAS is not enabled yet, so this job is opt-in through the
   # repository variable ENABLE_DEPENDENCY_REVIEW=true. P2-051 owns enabling it.
