@@ -4,6 +4,7 @@ import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { Identifier } from '../../components/Identifier';
+import { displayGlyph } from '../../components/glyphs';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime, formatEuro } from '../../lib/money-input';
@@ -104,7 +105,7 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
       <StatusChip
         label={t(look.labelKey)}
         tone={look.tone}
-        glyph={look.glyph}
+        glyph={displayGlyph(look.glyph, lang)}
         testID="order-state"
       />
 

@@ -245,6 +245,17 @@ describe('OrdersScreen', () => {
     expect(ref.style.direction).toBe('ltr');
     expect(ref.style.unicodeBidi).toBe('isolate');
   });
+
+  it('points the "on its way" arrow along the Arabic reading direction', async () => {
+    const fetchMock = vi.fn(async () =>
+      json({ items: [order(1, { state: 'SHIPPED' })], next_cursor: null }),
+    );
+    mount(fetchMock, <OrdersScreen onOpen={vi.fn()} />, 'ar-TN');
+
+    await waitFor(() => expect(screen.getByTestId(`state-${order(1).id}`)).toBeTruthy());
+    // LTR shows ▸; in Arabic the same state must point the other way.
+    expect(screen.getByTestId(`state-${order(1).id}`).textContent).toContain('◂');
+  });
 });
 
 describe('OrderDetailScreen', () => {

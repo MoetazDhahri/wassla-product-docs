@@ -4,6 +4,7 @@ import { Button, ChipTabs, Screen, StatusChip, Text, color, radius, space } from
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { Identifier } from '../../components/Identifier';
+import { displayGlyph } from '../../components/glyphs';
 import { SectionNav, type Section } from '../../components/SectionNav';
 import { SimulationNotice } from '../../components/SimulationBanner';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -203,7 +204,7 @@ function OrderRow({ order, onOpen }: { order: Order; onOpen: () => void }) {
       <StatusChip
         label={t(look.labelKey)}
         tone={look.tone}
-        glyph={look.glyph}
+        glyph={displayGlyph(look.glyph, lang)}
         testID={`state-${order.id}`}
       />
     </Pressable>
