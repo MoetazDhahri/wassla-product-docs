@@ -1,0 +1,270 @@
+{
+  "generatedFrom": "0.1.0",
+  "rows": [
+    {
+      "role": "text-primary",
+      "foreground": "#1B2A2F",
+      "background": "#FBF8F2",
+      "min": 4.5,
+      "actual": 13.96,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "text-primary-on-surface",
+      "foreground": "#1B2A2F",
+      "background": "#F4EEE3",
+      "min": 4.5,
+      "actual": 12.82,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "text-primary-on-sunken",
+      "foreground": "#1B2A2F",
+      "background": "#E8DFCF",
+      "min": 4.5,
+      "actual": 11.2,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "text-secondary",
+      "foreground": "#4A5A61",
+      "background": "#FBF8F2",
+      "min": 4.5,
+      "actual": 6.77,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "text-secondary-on-surface",
+      "foreground": "#4A5A61",
+      "background": "#F4EEE3",
+      "min": 4.5,
+      "actual": 6.21,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "text-muted",
+      "foreground": "#5F6E74",
+      "background": "#FBF8F2",
+      "min": 4.5,
+      "actual": 4.99,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "text-muted-on-surface",
+      "foreground": "#5F6E74",
+      "background": "#F4EEE3",
+      "min": 4.5,
+      "actual": 4.58,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "placeholder",
+      "foreground": "#6A6A62",
+      "background": "#FFFFFF",
+      "min": 4.5,
+      "actual": 5.45,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "action-primary-label",
+      "foreground": "#FFFFFF",
+      "background": "#0B5563",
+      "min": 4.5,
+      "actual": 8.42,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "action-primary-pressed-label",
+      "foreground": "#FFFFFF",
+      "background": "#08424D",
+      "min": 4.5,
+      "actual": 11.07,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "link-on-canvas",
+      "foreground": "#0B5563",
+      "background": "#FBF8F2",
+      "min": 4.5,
+      "actual": 7.94,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "selected-text",
+      "foreground": "#0B5563",
+      "background": "#E3F1F3",
+      "min": 4.5,
+      "actual": 7.28,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "border-control-on-white",
+      "foreground": "#7C7466",
+      "background": "#FFFFFF",
+      "min": 3,
+      "actual": 4.62,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "border-control-on-canvas",
+      "foreground": "#7C7466",
+      "background": "#FBF8F2",
+      "min": 3,
+      "actual": 4.36,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "focus-ring",
+      "foreground": "#1B2A2F",
+      "background": "#FBF8F2",
+      "min": 3,
+      "actual": 13.96,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "held-text",
+      "foreground": "#6B4200",
+      "background": "#FFF0CC",
+      "min": 4.5,
+      "actual": 7.73,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "held-line",
+      "foreground": "#B07800",
+      "background": "#FBF8F2",
+      "min": 3,
+      "actual": 3.58,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "released-text",
+      "foreground": "#1B5E2B",
+      "background": "#E3F3E5",
+      "min": 4.5,
+      "actual": 6.79,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "released-line",
+      "foreground": "#3F8A46",
+      "background": "#FBF8F2",
+      "min": 3,
+      "actual": 4.01,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "refunded-text",
+      "foreground": "#3A4850",
+      "background": "#E9E9E4",
+      "min": 4.5,
+      "actual": 7.76,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "refunded-line",
+      "foreground": "#5F6E74",
+      "background": "#FBF8F2",
+      "min": 3,
+      "actual": 4.99,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "disputed-text",
+      "foreground": "#8A1C1C",
+      "background": "#FCE4E1",
+      "min": 4.5,
+      "actual": 7.65,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "error-text-on-canvas",
+      "foreground": "#B3261E",
+      "background": "#FBF8F2",
+      "min": 4.5,
+      "actual": 6.17,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "error-text-on-white",
+      "foreground": "#B3261E",
+      "background": "#FFFFFF",
+      "min": 4.5,
+      "actual": 6.54,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "disputed-line",
+      "foreground": "#B3261E",
+      "background": "#FBF8F2",
+      "min": 3,
+      "actual": 6.17,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "danger-button-label",
+      "foreground": "#FFFFFF",
+      "background": "#9F1F18",
+      "min": 4.5,
+      "actual": 7.83,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "simulation-banner-text",
+      "foreground": "#FFFFFF",
+      "background": "#4A2C7A",
+      "min": 4.5,
+      "actual": 10.87,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "toast-text",
+      "foreground": "#FFFFFF",
+      "background": "#1B2A2F",
+      "min": 4.5,
+      "actual": 14.8,
+      "pass": true,
+      "note": "Pass"
+    },
+    {
+      "role": "disabled-text",
+      "foreground": "#8B8B84",
+      "background": "#E8E6E0",
+      "min": null,
+      "exempt": true,
+      "reason": "Disabled controls are exempt, but a visible reason is always written beside the control.",
+      "actual": null,
+      "pass": true,
+      "note": "Exempt"
+    }
+  ],
+  "failures": [],
+  "warnings": []
+}
