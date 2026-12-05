@@ -613,6 +613,18 @@ export class KycService {
     return level;
   }
 
+  /** P2-025: suspension blocks new links but not open orders. */
+  async getSellerStatus(sellerId: string): Promise<'active' | 'suspended' | 'closed'> {
+    const result = await this.database.query(`SELECT status FROM auth.users WHERE id = $1`, [
+      sellerId,
+    ]);
+    const status = (result.rows[0] as { status: string } | undefined)?.status;
+    if (status !== 'active' && status !== 'suspended' && status !== 'closed') {
+      throw new KycError('not_found', 'Seller not found.', 404);
+    }
+    return status;
+  }
+
   /** Safe to call after every release; it upgrades only when all L2 rules hold. */
   async evaluateL2Upgrade(input: EvaluateL2UpgradeInput): Promise<L2UpgradeResult> {
     return this.database.transaction((tx) => this.evaluateL2UpgradeInTransaction(tx, input));
