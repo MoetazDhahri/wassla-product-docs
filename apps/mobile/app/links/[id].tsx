@@ -7,7 +7,7 @@ export default function LinkDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <AuthGate>
-      <LinkDetailScreen linkId={id} onBack={() => router.replace('/')} />
+      <LinkDetailScreen linkId={id} onBack={() => router.replace('/links')} />
     </AuthGate>
   );
 }
