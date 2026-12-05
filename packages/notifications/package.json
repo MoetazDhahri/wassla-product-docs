@@ -20,6 +20,7 @@
   "scripts": {
     "build": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
+    "catalog:report": "node scripts/catalog-report.mjs",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
