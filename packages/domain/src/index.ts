@@ -1,8 +1,18 @@
-/**
- * Domain package placeholder.
- *
- * Ownership: P1 Money (`packages/domain`). P2-001 only creates the buildable
- * workspace slot so the API, mobile app and checkout can share one package.
- * Money, fee, FX, order-state and ledger rules arrive with P1-001 and P1-002.
- */
-export const DOMAIN_PACKAGE = '@wassla/domain' as const;
+export {
+  MoneyError,
+  assertMinor,
+  assertNonNegativeMinor,
+  roundHalfUpDiv,
+  toMinor
+} from "./money.ts";
+
+export {
+  FEE_RATE_PERCENT,
+  MIN_FEE_MINOR,
+  MIN_ORDER_TOTAL_MINOR,
+  computeFee,
+  computeFeeBreakdown,
+  computeFeeAfterRefund
+} from "./fee.ts";
+
+export type { FeeBreakdown } from "./fee.ts";

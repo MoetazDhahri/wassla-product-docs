@@ -1,9 +1,9 @@
 {
   "name": "@wassla/domain",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Pure Wassla domain types and rules. Placeholder until P1 lands the money and order modules.",
+  "description": "Wassla money domain: integer minor units and the 4% fee engine.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -18,6 +18,10 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "test": "node --test test",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "engines": {
+    "node": ">=24.3"
   }
 }
