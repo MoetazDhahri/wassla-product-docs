@@ -283,7 +283,7 @@ export class KycService {
        WHERE seller_id = $1
          AND created_at >= $2
          AND created_at < $3
-         AND state NOT IN ('CANCELLED', 'EXPIRED')`,
+         AND state NOT IN ('CREATED', 'AWAITING_PAYMENT', 'CANCELLED', 'EXPIRED')`,
       [userId, window.start.toISOString(), window.resetsAt.toISOString()],
     );
     const usedThisMonthMinor = minorFromPg(

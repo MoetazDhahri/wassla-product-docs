@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { InvalidTransitionError } from '@wassla/domain';
+import { InvalidTransitionError, LimitExceededError } from '@wassla/domain';
 import { createDatabasePool } from '../../src/db/client.js';
 import { seedDemoData } from '../../src/db/seed.js';
 import { appDatabaseUrl, migrationDatabaseUrl } from '../../src/db/urls.js';
@@ -78,6 +78,26 @@ describe.skipIf(!hasDatabase)('Postgres order lifecycle', () => {
       currency: 'EUR',
     });
   }
+
+  it('refuses an order above the seller limit before writing anything', async () => {
+    orders = new OrderService(
+      appPool,
+      ledger,
+      clock,
+      adapter,
+      new TimerStore(appPool),
+      new SandboxRiskAssessor(),
+      {
+        check: async () => ({ allowed: false, reasonCode: 'monthly_limit_exceeded' }),
+      },
+    );
+
+    await expect(createOrder()).rejects.toBeInstanceOf(LimitExceededError);
+    const rows = await adminPool.query<{ count: number }>(
+      'SELECT COUNT(*)::int AS count FROM money.orders',
+    );
+    expect(rows.rows[0]?.count).toBe(0);
+  });
 
   it('runs the full happy path and posts the documented balances', async () => {
     const order = await createOrder();
