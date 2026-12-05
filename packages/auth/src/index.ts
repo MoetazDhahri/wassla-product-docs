@@ -26,3 +26,19 @@ export {
   type SessionsServiceOptions,
   type TokenErrorCode,
 } from './sessions.js';
+export {
+  AccessError,
+  PERMISSIONS,
+  ROLE_PERMISSIONS,
+  STAFF_ROLES,
+  assertDifferentReviewer,
+  assertOwnership,
+  assertPermission,
+  can,
+  isStaffRole,
+  recordRoleChange,
+  type AccessErrorCode,
+  type Permission,
+  type RoleChangeInput,
+  type StaffRole,
+} from './access.js';

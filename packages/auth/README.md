@@ -67,6 +67,30 @@ const rotated = await sessions.refresh(tokens.refreshToken);
 await sessions.logoutAll(user.id);
 ```
 
+## Access control
+
+`P2-011` adds the least-privilege matrix and ownership helpers:
+
+| Role | Can do |
+|---|---|---|
+| `support` | Read orders, disputes and seller summaries |
+| `ops_agent` | Read orders/disputes/KYC/risk/seller summaries |
+| `ops_reviewer` | Decide orders/disputes, review appeals, suspend sellers |
+| `compliance` | Decide KYC, read/export audit, read risk |
+| `admin` | Every named permission, including config |
+| `sandbox_operator` | Sandbox controls only |
+
+- `assertPermission(role, permission)` throws a safe 403.
+- `assertOwnership(actorId, ownerId)` throws a 404 for a mismatch so another
+  user's row never leaks.
+- `assertDifferentReviewer(first, appeal)` enforces AT22.
+- `recordRoleChange(audit, input)` writes `ops.staff.role.changed` to the audit
+  log with actor, subject, from/to, reason and trace id.
+
+The API keeps `API_ROUTE_ACCESS` in `apps/api/src/http/access.ts`; the server's
+route-name type is derived from it, so a new route cannot ship without an access
+rule.
+
 ## Errors
 
 | Code | Status | Meaning |
