@@ -23,6 +23,7 @@ export default tseslint.config(
       'packages/design-tokens/**',
       'packages/voice/**',
       'packages/api-client/src/schema.d.ts',
+      'packages/api-client/src/schema-all.d.ts',
     ],
   },
   js.configs.recommended,

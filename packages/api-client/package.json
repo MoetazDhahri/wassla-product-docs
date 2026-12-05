@@ -21,8 +21,8 @@
     "README.md"
   ],
   "scripts": {
-    "generate": "openapi-typescript ../../openapi/wassla-v1.yaml -o src/schema.d.ts",
-    "build": "pnpm generate && tsc -p tsconfig.json",
+    "generate": "node ../../scripts/join-openapi.mjs ../../openapi/.generated/wassla-all.yaml && openapi-typescript ../../openapi/wassla-v1.yaml -o src/schema.d.ts && openapi-typescript ../../openapi/.generated/wassla-all.yaml -o src/schema-all.d.ts",
+    "build": "pnpm generate && tsc -p tsconfig.json && node scripts/copy-types.mjs",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run"
   },

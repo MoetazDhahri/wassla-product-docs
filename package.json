@@ -28,6 +28,8 @@
     "openapi:generate": "pnpm --filter @wassla/api-client generate",
     "openapi:check-generated": "pnpm openapi:generate && git diff --exit-code -- packages/api-client/src/schema.d.ts",
     "mock": "prism mock openapi/wassla-v1.yaml --port 4010",
+    "openapi:join": "node scripts/join-openapi.mjs openapi/.generated/wassla-all.yaml",
+    "mock:all": "pnpm openapi:join && prism mock openapi/.generated/wassla-all.yaml --port 4010",
     "db:bootstrap": "pnpm --filter @wassla/api db:bootstrap",
     "db:migrate": "pnpm --filter @wassla/api db:migrate",
     "db:seed": "pnpm --filter @wassla/api db:seed",

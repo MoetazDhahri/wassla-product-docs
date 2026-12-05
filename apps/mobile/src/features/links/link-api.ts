@@ -1,5 +1,4 @@
 import { isProblem, type ApiClient, type components } from '@wassla/api-client';
-import type { Lang } from '@wassla/ui';
 import type { MessageKey } from '../../i18n/messages';
 import type { Link } from './fetch-links';
 
@@ -39,10 +38,10 @@ function offline(messageKey: MessageKey): LinkFailure {
 }
 
 /** GET /v1/links/{id}. */
-export async function fetchLink(client: ApiClient, id: string, lang: Lang): Promise<LinkResult> {
+export async function fetchLink(client: ApiClient, id: string): Promise<LinkResult> {
   try {
     const { data, error, response } = await client.GET('/v1/links/{id}', {
-      params: { path: { id }, header: { 'Accept-Language': lang } },
+      params: { path: { id } },
     });
     if (data) return { ok: true, link: data };
     return describe(error, response.status, 'linkDetail.error.generic', 'linkDetail.error.generic');
