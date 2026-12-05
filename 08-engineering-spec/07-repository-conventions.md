@@ -212,6 +212,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-023` | Minimal dispute backend: buyer can open a dispute only on `SHIPPED`/`DELIVERED_PENDING`; the dispute row and the `DISPUTED` transition commit in one transaction; reason, text, time and buyer contact stored; `dispute.opened` audited; open queue query; integration tests |
 | `P2-024` | Ops dispute queue: oldest-first with the five-working-day deadline and overdue marker, audited case view, reviewer-only decisions with a reason code, release/full/partial refund through the P1 action in the same transaction, and `dispute.decided` audit; unit and integration tests |
 | `P2-025` | Ops seller management: lookup with masked phone, internal notes, suspend/restore with a reason, every action audited, suspended sellers blocked from links while open orders continue, and a sandbox panel visible only when simulation is on and the role allows it; unit and integration tests |
+| `P2-035` | Dispute evidence and seller response: 72-hour seller window, buyer/seller/Ops notes and file ids until decision, seller response stamping, no-response marking and audit, and a notifier port; integration tests |
 
 ## 8. Deliberate limits of this slice
 

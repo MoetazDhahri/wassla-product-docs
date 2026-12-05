@@ -1,0 +1,28 @@
+# Disputes
+
+**Owner:** P2 Trust & Platform. **Tickets:** `P2-023`, `P2-035`.
+
+## Open a dispute (`P2-023`)
+
+`DisputeService.open()` accepts only an order in `SHIPPED` or
+`DELIVERED_PENDING`, inserts the dispute and moves the order to `DISPUTED` in
+one transaction (`OrderService.markDisputed`, T-22). Reason, free text, time and
+buyer contact are stored; `dispute.opened` is audited without the text.
+
+## Evidence and the seller window (`P2-035`)
+
+- Opening sets `response_due_at = opened_at + 72 hours`. With the accelerated
+  clock, 72 simulated hours are 72 real hours of the injected clock.
+- `addEvidence()` lets both sides add a note and up to 10 file ids until the
+  dispute is decided. A seller entry stamps `seller_responded_at`.
+- `markNoResponse()` sets `seller_no_response_at` for sellers past the deadline
+  with no response, is safe to run repeatedly, and audits
+  `dispute.seller.no_response`.
+- `DisputeNotifier.disputeOpened()` carries the seller, order and due date; the
+  notifications module owns delivery.
+
+## Tests
+
+```bash
+pnpm --filter @wassla/api exec vitest run test/integration/disputes.test.ts
+```
