@@ -1454,7 +1454,21 @@ export class OrderService {
     const available = this.ledger.getBalance('LA-202', sellerId, 'EUR');
     if (amount.compare(available) > 0) {
       const held = this.ledger.getBalance('LA-201', sellerId, 'EUR');
-      if (held.isPositive()) throw new HeldFundsNotWithdrawableError();
+      if (held.isPositive()) {
+        emitOutbox(this.db, {
+          eventType: 'wallet.payout.refused',
+          aggregateType: 'WALLET',
+          aggregateId: sellerId,
+          aggregateVersion: 0,
+          payload: {
+            sellerId,
+            code: 'HELD_FUNDS_NOT_WITHDRAWABLE',
+            messageKey: 'errors.held_funds_not_withdrawable',
+          },
+          occurredAt: this.clock.now(),
+        });
+        throw new HeldFundsNotWithdrawableError();
+      }
       throw new InsufficientFundsError('LA-202');
     }
     return withTransaction(this.db, () => {

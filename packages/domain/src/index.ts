@@ -1,5 +1,6 @@
 export * from './currency.js';
 export * from './error-catalog.js';
+export * from './error-translations.js';
 export * from './errors.js';
 export * from './fees.js';
 export * from './fx.js';

@@ -1036,6 +1036,31 @@ test('HTTP: error catalog and no free-text error messages', async () => {
     assert.equal(error['code'], 'VALIDATION_FAILED');
     assert.equal(error['messageKey'], 'errors.validation_failed');
     assert.equal('message' in error, false);
+
+    const arabic = await api.call(
+      'GET',
+      '/v1/errors/HELD_FUNDS_NOT_WITHDRAWABLE?locale=ar-TN',
+    );
+    assert.equal(arabic.status, 200);
+    assert.match(
+      (arabic.body['data'] as Record<string, unknown>)['message'] as string,
+      /[\u0600-\u06FF]/,
+    );
+
+    const french = await api.call(
+      'GET',
+      '/v1/errors/HELD_FUNDS_NOT_WITHDRAWABLE?locale=fr',
+    );
+    assert.match(
+      (french.body['data'] as Record<string, unknown>)['message'] as string,
+      /séquestre|retenu/i,
+    );
+
+    const invalidLocale = await api.call(
+      'GET',
+      '/v1/errors/HELD_FUNDS_NOT_WITHDRAWABLE?locale=xx',
+    );
+    assert.equal(invalidLocale.status, 400);
   } finally {
     await api.close();
   }

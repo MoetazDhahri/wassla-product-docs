@@ -99,6 +99,32 @@
         }
       }
     },
+    "/v1/errors/{code}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": { "$ref": "#/components/schemas/ErrorCode" }
+        }
+      ],
+      "get": {
+        "operationId": "getErrorTranslation",
+        "tags": ["Ops"],
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["en", "fr", "ar-TN"] }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Catalog entry plus the localized message" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/orders": {
       "get": {
         "operationId": "listOrders",

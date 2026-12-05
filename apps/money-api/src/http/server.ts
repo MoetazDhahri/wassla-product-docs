@@ -4,7 +4,16 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import { DomainError, ERROR_CATALOG, ValidationError } from '@wassla/domain';
+import {
+  DomainError,
+  ERROR_CATALOG,
+  ERROR_LOCALES,
+  NotFoundError,
+  ValidationError,
+  errorEntry,
+  translateError,
+  type ErrorLocale,
+} from '@wassla/domain';
 import type { CardService } from '../cards/card-service.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import type { LinkedAccountService } from '../linked-accounts/linked-account-service.js';
@@ -98,6 +107,24 @@ async function handle(
 
   if (method === 'GET' && path === '/v1/errors') {
     sendJson(response, 200, { data: ERROR_CATALOG });
+    return;
+  }
+
+  const errorDetail = path.match(/^\/v1\/errors\/([^/]+)$/);
+  if (method === 'GET' && errorDetail?.[1] !== undefined) {
+    const entry = errorEntry(decodeURIComponent(errorDetail[1]));
+    if (entry === undefined) throw new NotFoundError('error code');
+    const locale = url.searchParams.get('locale') ?? 'en';
+    if (!ERROR_LOCALES.includes(locale as ErrorLocale)) {
+      throw new ValidationError('locale must be en, fr or ar-TN');
+    }
+    sendJson(response, 200, {
+      data: {
+        ...entry,
+        locale,
+        message: translateError(entry.messageKey, locale as ErrorLocale),
+      },
+    });
     return;
   }
 

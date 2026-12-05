@@ -24,6 +24,7 @@ function setup(): {
   timers: TimerService;
   store: TimerStore;
   idempotency: IdempotencyStore;
+  db: ReturnType<typeof openDatabase>;
 } {
   const db = openDatabase(':memory:');
   const clock = new Clock(
@@ -36,7 +37,7 @@ function setup(): {
   const orders = new OrderService(db, ledger, clock, adapter, store);
   const timers = new TimerService(db, clock, store, orders);
   const idempotency = new IdempotencyStore(db);
-  return { orders, ledger, clock, timers, store, idempotency };
+  return { orders, ledger, clock, timers, store, idempotency, db };
 }
 
 function createOrder(orders: OrderService) {
@@ -357,9 +358,10 @@ test('a partial refund must stay below the total and can be decided once', () =>
 });
 
 test('money still held cannot be paid out and uses the P1-029 code', () => {
-  const { orders } = setup();
+  const { orders, ledger, db } = setup();
   const order = payAndHold(orders);
   assert.equal(order.state, 'PAID_HELD');
+  const postingsBefore = ledger.countPostings();
   assert.throws(
     () => orders.requestPayout(SELLER, 500),
     (error: unknown) =>
@@ -367,6 +369,20 @@ test('money still held cannot be paid out and uses the P1-029 code', () => {
       'code' in error &&
       error.code === 'HELD_FUNDS_NOT_WITHDRAWABLE',
   );
+  assert.equal(ledger.countPostings(), postingsBefore);
+  const events = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'wallet.payout.refused'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(events.length, 1);
+  const payload = JSON.parse(events[0]!.payload_json) as Record<
+    string,
+    unknown
+  >;
+  assert.equal(payload['code'], 'HELD_FUNDS_NOT_WITHDRAWABLE');
+  assert.equal(payload['messageKey'], 'errors.held_funds_not_withdrawable');
+  assert.equal('amountMinor' in payload, false);
 });
 
 test('fee sweep moves earned fees to own cash exactly once', () => {

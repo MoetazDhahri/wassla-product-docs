@@ -28,7 +28,6 @@ Status is about this repository, not about merging to `main`.
 |---|---|
 | `P1-011` | Hosted card page / 3-D Secure UI |
 | `P1-018` | 5-minute webhook timestamp window |
-| `P1-029` | ar/fr/en translation files |
 | `P1-037` | Seed covers one order; demo reset covers three states |
 | `P1-040` | Non-own-name top-up is refused, not sent to suspense |
 | `P1-041` | Release is not held at the cap |
@@ -69,3 +68,4 @@ The work is a stack of feature branches (no merge to `main`):
 16. `feat/p1-059-metrics`
 17. `feat/p1-remaining-delivery`
 18. `feat/p1-035-error-catalog`
+19. `feat/p1-029-error-translations`

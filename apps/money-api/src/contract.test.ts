@@ -34,6 +34,7 @@ const EXPECTED_PATHS = [
   '/health',
   '/v1/config',
   '/v1/errors',
+  '/v1/errors/{code}',
   '/v1/orders',
   '/v1/orders/{orderId}',
   '/v1/orders/{orderId}/events',
