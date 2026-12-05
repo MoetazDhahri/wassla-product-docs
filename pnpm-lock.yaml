@@ -427,6 +427,8 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  packages/backups: {}
+
   packages/bill-payments-sim: {}
 
   packages/config:
@@ -490,6 +492,8 @@ importers:
 
   packages/links: {}
 
+  packages/monitoring: {}
+
   packages/notifications:
     dependencies:
       '@wassla/domain':
@@ -525,6 +529,16 @@ importers:
       '@wassla/audit':
         specifier: workspace:*
         version: link:../audit
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
+  packages/public-api:
+    dependencies:
       pg:
         specifier: 8.23.1
         version: 8.23.1
