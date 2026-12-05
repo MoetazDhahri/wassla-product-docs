@@ -19,6 +19,12 @@ function order(n: number, overrides: Record<string, unknown> = {}) {
     state: 'PAID_HELD',
     total_minor: 8000,
     currency: 'EUR',
+    item_title: "Huile d'olive 5L",
+    unit_price_minor: 7000,
+    quantity: 1,
+    shipping_minor: 1000,
+    fee_minor: null,
+    net_minor: null,
     created_at: '2026-12-05T18:10:00Z',
     updated_at: '2026-12-05T18:12:00Z',
     version: 3,
@@ -273,6 +279,82 @@ describe('OrderDetailScreen', () => {
       (call) => new URL((call[0] as Request).url).pathname,
     );
     expect(paths.sort()).toEqual([`/v1/orders/${ORDER.id}`, `/v1/orders/${ORDER.id}/events`]);
+  });
+
+  it('shows the fee and net on a released order, and says the fee is pending before', async () => {
+    const heldFetch = detailFetch();
+    mount(heldFetch, <OrderDetailScreen orderId={ORDER.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('order-summary')).toBeTruthy());
+    const summary = screen.getByTestId('order-summary').textContent ?? '';
+    expect(summary).toContain("Huile d'olive 5L × 1");
+    expect(summary).toContain('€80.00');
+
+    // Before release the fee is unknown, so the receipt explains instead of
+    // showing a zero that would be wrong.
+    const heldReceipt = screen.getByTestId('order-receipt').textContent ?? '';
+    expect(heldReceipt).toContain('taken when the money is released');
+    expect(heldReceipt).not.toContain('3.20');
+  });
+
+  it('shows the fee and the net once the order is released', async () => {
+    const released = order(1, { state: 'RELEASED', fee_minor: 320, net_minor: 7680 });
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path.endsWith('/events')) return json({ items: EVENTS, next_cursor: null });
+      return json(released);
+    });
+    mount(fetchMock, <OrderDetailScreen orderId={released.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('order-receipt')).toBeTruthy());
+    const receipt = screen.getByTestId('order-receipt').textContent ?? '';
+    expect(receipt).toContain('Fee');
+    expect(receipt).toContain('€3.20');
+    expect(receipt).toContain('You receive');
+    expect(receipt).toContain('€76.80');
+    expect(screen.queryByTestId('receipt-fee-pending')).toBeNull();
+  });
+
+  it('shows the refund lines and no fee on a fully refunded order', async () => {
+    const refunded = order(1, {
+      state: 'REFUNDED',
+      refunded_minor: 8000,
+      fee_minor: 0,
+      net_minor: 0,
+    });
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path.endsWith('/events')) return json({ items: EVENTS, next_cursor: null });
+      return json(refunded);
+    });
+    mount(fetchMock, <OrderDetailScreen orderId={refunded.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('receipt-refunded')).toBeTruthy());
+    expect(screen.getByTestId('receipt-refunded').textContent).toContain('€80.00');
+    expect(screen.getByTestId('receipt-no-fee').textContent).toContain('No fee was charged');
+    expect(screen.queryByTestId('receipt-fee-pending')).toBeNull();
+  });
+
+  it('shows the refund, the fee on the released part and the net after a partial refund', async () => {
+    const partial = order(1, {
+      state: 'PARTIALLY_REFUNDED',
+      refunded_minor: 2000,
+      fee_minor: 240,
+      net_minor: 5760,
+    });
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path.endsWith('/events')) return json({ items: EVENTS, next_cursor: null });
+      return json(partial);
+    });
+    mount(fetchMock, <OrderDetailScreen orderId={partial.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('receipt-refunded')).toBeTruthy());
+    const receipt = screen.getByTestId('order-receipt').textContent ?? '';
+    expect(receipt).toContain('€20.00');
+    expect(receipt).toContain('€2.40');
+    expect(receipt).toContain('€57.60');
+    expect(screen.queryByTestId('receipt-no-fee')).toBeNull();
   });
 
   it('shows an event type the app does not know yet as a generic update', async () => {

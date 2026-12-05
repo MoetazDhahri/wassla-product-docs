@@ -116,6 +116,28 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
           backgroundColor: color.surface,
         }}
       >
+        {order.item_title === undefined ? null : (
+          <SummaryRow
+            label={t('orders.detail.item')}
+            value={
+              order.quantity === undefined
+                ? order.item_title
+                : `${order.item_title} × ${order.quantity}`
+            }
+          />
+        )}
+        {order.unit_price_minor === undefined ? null : (
+          <SummaryRow
+            label={t('orders.detail.unitPrice')}
+            value={formatEuro(order.unit_price_minor, lang)}
+          />
+        )}
+        {order.shipping_minor === undefined ? null : (
+          <SummaryRow
+            label={t('orders.detail.shipping')}
+            value={formatEuro(order.shipping_minor, lang)}
+          />
+        )}
         <SummaryRow label={t('orders.detail.total')} value={formatEuro(order.total_minor, lang)} />
         <SummaryRow
           label={t('orders.detail.placed')}
@@ -125,6 +147,47 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
           label={t('orders.detail.updated')}
           value={formatDateTime(order.updated_at, lang)}
         />
+      </View>
+
+      <Text variant="heading">{t('orders.detail.receipt')}</Text>
+      <View
+        testID="order-receipt"
+        style={{
+          gap: space.s2,
+          padding: space.s4,
+          borderRadius: radius.lg,
+          backgroundColor: color.surface,
+        }}
+      >
+        {order.refunded_minor !== undefined && order.refunded_minor > 0 ? (
+          <SummaryRow
+            label={t('orders.detail.refunded')}
+            value={formatEuro(order.refunded_minor, lang)}
+            testID="receipt-refunded"
+          />
+        ) : null}
+        {order.refunded_minor !== undefined && order.refunded_minor >= order.total_minor ? (
+          // A fully refunded order charges no fee (BR-FEE-06).
+          <Text tone="secondary" testID="receipt-no-fee">
+            {t('orders.detail.noFee')}
+          </Text>
+        ) : order.fee_minor === null || order.fee_minor === undefined ? (
+          // The fee is not known until release (BR-FEE-01); say so rather than
+          // showing a zero that would be wrong.
+          <Text tone="secondary" testID="receipt-fee-pending">
+            {t('orders.detail.feePending')}
+          </Text>
+        ) : (
+          <>
+            <SummaryRow label={t('orders.detail.fee')} value={formatEuro(order.fee_minor, lang)} />
+            {order.net_minor === null || order.net_minor === undefined ? null : (
+              <SummaryRow
+                label={t('orders.detail.net')}
+                value={formatEuro(order.net_minor, lang)}
+              />
+            )}
+          </>
+        )}
       </View>
 
       <Text variant="heading">{t('orders.detail.timeline')}</Text>
@@ -151,9 +214,12 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({ label, value, testID }: { label: string; value: string; testID?: string }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}>
+    <View
+      {...(testID === undefined ? {} : { testID })}
+      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}
+    >
       <Text tone="secondary">{label}</Text>
       <Text>{value}</Text>
     </View>
