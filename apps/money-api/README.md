@@ -57,6 +57,7 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | GET | `/v1/orders` · `/v1/orders/:id` · `/v1/orders/:id/events` | P1-017 |
 | POST | `/v1/orders` | P1-009 |
 | POST | `/v1/orders/:id/pay` | P1-010 |
+| GET/POST | `/sandbox/pay/:chargeRef` · `/complete` | P1-011 |
 | POST | `/v1/orders/:id/capture` | P1-012 |
 | POST | `/v1/orders/:id/ship` | P1-014 |
 | POST | `/v1/orders/:id/deliver` | P1-015 |
