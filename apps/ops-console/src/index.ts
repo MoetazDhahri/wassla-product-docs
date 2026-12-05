@@ -123,3 +123,33 @@ export {
   renderKycCasePage,
   renderKycQueuePage,
 } from './kyc/render.js';
+export {
+  DECISION_WORKING_DAYS,
+  addWorkingDays,
+  decisionDeadline,
+  isDecisionOverdue,
+} from './disputes/deadline.js';
+export {
+  PgOpsDisputeDatabase,
+  type OpsDisputeDatabase,
+  type OpsDisputeQueryable,
+  type OpsDisputeTransaction,
+} from './disputes/postgres.js';
+export { OpsDisputeService, type DisputeOrderActions } from './disputes/service.js';
+export {
+  handleDisputeDecision,
+  renderDisputeDetailPage,
+  renderDisputeQueuePage,
+} from './disputes/render.js';
+export {
+  DISPUTE_DECISIONS,
+  DISPUTE_DECISION_LABELS,
+  DISPUTE_DECISION_REASONS,
+  DisputeOpsError,
+  type DisputeDecision,
+  type DisputeDecisionReason,
+  type DisputeReason,
+  type OpsDisputeDetail,
+  type OpsDisputeEvent,
+  type OpsDisputeItem,
+} from './disputes/types.js';
