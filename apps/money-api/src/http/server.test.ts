@@ -26,7 +26,7 @@ interface JsonResponse {
 }
 
 async function startApi(
-  options: { stepUp?: boolean } = {},
+  options: { stepUp?: boolean; simulation?: boolean } = {},
 ): Promise<{
   call: (
     method: string,
@@ -78,7 +78,7 @@ async function startApi(
     idempotency: new IdempotencyStore(db),
     clock,
     environment: 'local',
-    simulation: true,
+    simulation: options.simulation ?? true,
   });
 
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -791,6 +791,42 @@ test('HTTP: sandbox clock mode switch and state panel', async () => {
       (data['integrity'] as Record<string, unknown>)['ok'],
       true,
     );
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: sandbox controls are refused when simulation is off', async () => {
+  const api = await startApi({ simulation: false });
+  try {
+    const config = await api.call('GET', '/v1/config');
+    assert.equal(
+      (config.body['data'] as Record<string, unknown>)['simulation'],
+      false,
+    );
+
+    const advance = await api.call(
+      'POST',
+      '/v1/sandbox/advance',
+      { minutes: 1 },
+      nextKey('sandbox-off-advance'),
+    );
+    assert.equal(advance.status, 400);
+    assert.equal(
+      (advance.body['error'] as Record<string, unknown>)['code'],
+      'VALIDATION_FAILED',
+    );
+
+    const clock = await api.call(
+      'POST',
+      '/v1/sandbox/clock',
+      { mode: 'REAL' },
+      nextKey('sandbox-off-clock'),
+    );
+    assert.equal(clock.status, 400);
+
+    const state = await api.call('GET', '/v1/sandbox/state');
+    assert.equal(state.status, 400);
   } finally {
     await api.close();
   }

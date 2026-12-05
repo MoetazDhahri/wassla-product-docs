@@ -46,6 +46,7 @@ Status is about this repository, not about merging to `main`.
 | `P1-059` webhooks | `/v1/metrics` now reports rejected partner webhooks alongside stuck orders, timer/outbox lag and reconciliation difference. |
 | `P1-058` review | `SECURITY-REVIEW.md` refreshed for the step-up, timestamp and Ops-token changes; the stale timestamp item is closed. |
 | `P1-060` staged | A test proves the seeded `DELIVERED_PENDING` order auto-releases after 5 accelerated minutes (5 real minutes in `ACCELERATED` mode) and the ledger stays intact. |
+| `P1-036` gate | Every `/v1/sandbox/*` control is refused when `simulation` is false; the HTML hosted-payment page under `/sandbox/pay` is unaffected. |
 
 ## Partial
 
@@ -140,3 +141,4 @@ The work is a stack of feature branches (no merge to `main`):
 35. `feat/p1-migration-gate`
 36. `feat/p1-metrics-webhooks`
 37. `feat/p1-staged-release`
+38. `feat/p1-sandbox-simulation-gate`

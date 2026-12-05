@@ -90,6 +90,9 @@ async function handle(
       throw new OpsTokenInvalidError();
     }
   }
+  if (path.startsWith('/v1/sandbox/') && !context.simulation) {
+    throw new ValidationError('sandbox controls are disabled');
+  }
   const body = method === 'POST' ? asRecord(await readJson(request)) : {};
 
   if (method === 'GET' && path === '/health') {
