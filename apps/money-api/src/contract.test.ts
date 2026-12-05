@@ -86,6 +86,12 @@ const EXPECTED_PATHS = [
   '/v1/cards/{cardId}/authorizations',
   '/v1/cards/authorizations/{authorizationId}/settle',
   '/v1/cards/authorizations/{authorizationId}/expire',
+  '/v1/sellers/{sellerId}/passports',
+  '/v1/passports/{passportId}',
+  '/v1/passports/{passportId}/document',
+  '/v1/passports/{passportId}/withdraw',
+  '/v1/passports/verify/{code}',
+  '/v1/sandbox/sellers/{sellerId}/passports',
 ];
 
 test('the contract is OpenAPI 3.1 and covers every implemented route', () => {
@@ -133,6 +139,9 @@ test('every state-changing order command declares Idempotency-Key', () => {
     '/v1/cards/{cardId}/secret-session',
     '/v1/cards/authorizations/{authorizationId}/settle',
     '/v1/cards/authorizations/{authorizationId}/expire',
+    '/v1/sellers/{sellerId}/passports',
+    '/v1/passports/{passportId}/withdraw',
+    '/v1/sandbox/sellers/{sellerId}/passports',
     '/v1/sellers/{sellerId}/payouts',
     '/v1/payouts/{payoutId}/settle',
     '/v1/payouts/{payoutId}/fail',

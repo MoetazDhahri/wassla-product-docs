@@ -10,6 +10,7 @@ import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import type { ReconciliationService } from '../ledger/reconciliation-service.js';
 import type { OrderService } from '../orders/order-service.js';
 import type { TimerService } from '../orders/timers.js';
+import type { PassportService } from '../passport/passport-service.js';
 import type { Clock } from '../platform/clock.js';
 import {
   IdempotencyStore,
@@ -26,6 +27,7 @@ export interface AppContext {
   readonly timers: TimerService;
   readonly wallet: WalletService;
   readonly cards: CardService;
+  readonly passports: PassportService;
   readonly adapter: SandboxPartnerAdapter;
   readonly stepUp: StepUpService;
   readonly idempotency: IdempotencyStore;
@@ -338,10 +340,89 @@ async function handle(
     return;
   }
 
+  const passportVerify = path.match(/^\/v1\/passports\/verify\/([^/]+)$/);
+  if (method === 'GET' && passportVerify?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.passports.verify(decodeURIComponent(passportVerify[1])),
+    });
+    return;
+  }
+
+  const passportDocument = path.match(
+    /^\/v1\/passports\/([^/]+)\/document$/,
+  );
+  if (method === 'GET' && passportDocument?.[1] !== undefined) {
+    sendHtml(
+      response,
+      context.passports.documentHtml(
+        decodeURIComponent(passportDocument[1]),
+      ),
+    );
+    return;
+  }
+
+  const passportWithdraw = path.match(
+    /^\/v1\/passports\/([^/]+)\/withdraw$/,
+  );
+  if (method === 'POST' && passportWithdraw?.[1] !== undefined) {
+    const passportId = decodeURIComponent(passportWithdraw[1]);
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'PASSPORT',
+      passportId,
+      () => context.passports.withdraw(passportId),
+    );
+    return;
+  }
+
+  const passportGet = path.match(/^\/v1\/passports\/([^/]+)$/);
+  if (method === 'GET' && passportGet?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.passports.get(decodeURIComponent(passportGet[1])),
+    });
+    return;
+  }
+
+  const sellerPassports = path.match(
+    /^\/v1\/sellers\/([^/]+)\/passports$/,
+  );
+  if (method === 'GET' && sellerPassports?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.passports.listForSeller(
+        decodeURIComponent(sellerPassports[1]),
+      ),
+    });
+    return;
+  }
+  if (method === 'POST' && sellerPassports?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(sellerPassports[1]);
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.passports.generate(sellerId, passportOptions(body)),
+    );
+    return;
+  }
+
+  const sandboxPassport = path.match(
+    /^\/v1\/sandbox\/sellers\/([^/]+)\/passports$/,
+  );
+  if (method === 'POST' && sandboxPassport?.[1] !== undefined) {
+    if (!context.simulation) {
+      throw new ValidationError('sandbox controls are disabled');
+    }
+    const sellerId = decodeURIComponent(sandboxPassport[1]);
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.passports.generate(sellerId, passportOptions(body, true)),
+    );
+    return;
+  }
+
   const authAction = path.match(
     /^\/v1\/cards\/authorizations\/([^/]+)\/(settle|expire)$/,
-  );
-  if (
+  );  if (
     method === 'POST' &&
     authAction?.[1] !== undefined &&
     authAction[2] !== undefined
@@ -914,6 +995,43 @@ function optionalInteger(
   return value as number;
 }
 
+function passportOptions(
+  body: Record<string, unknown>,
+  force = false,
+): {
+  displayName?: string;
+  activityType?: string;
+  governorate?: string;
+  includeScores?: boolean;
+  language?: 'ar-TN' | 'fr' | 'en';
+  force?: boolean;
+} {
+  const language = optionalString(body, 'language');
+  if (
+    language !== undefined &&
+    language !== 'ar-TN' &&
+    language !== 'fr' &&
+    language !== 'en'
+  ) {
+    throw new ValidationError('language must be ar-TN, fr or en');
+  }
+  const displayName = optionalString(body, 'displayName');
+  const activityType = optionalString(body, 'activityType');
+  const governorate = optionalString(body, 'governorate');
+  return {
+    ...(displayName === undefined ? {} : { displayName }),
+    ...(activityType === undefined ? {} : { activityType }),
+    ...(governorate === undefined ? {} : { governorate }),
+    ...(body['includeScores'] === undefined
+      ? {}
+      : { includeScores: body['includeScores'] === true }),
+    ...(language === undefined
+      ? {}
+      : { language: language as 'ar-TN' | 'fr' | 'en' }),
+    ...(force ? { force: true } : {}),
+  };
+}
+
 function sendJson(
   response: ServerResponse,
   status: number,
@@ -926,6 +1044,15 @@ function sendJson(
     'Content-Length': Buffer.byteLength(payload),
   });
   response.end(payload);
+}
+
+function sendHtml(response: ServerResponse, html: string): void {
+  if (response.writableEnded) return;
+  response.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': Buffer.byteLength(html),
+  });
+  response.end(html);
 }
 
 function sendError(response: ServerResponse, error: unknown): void {

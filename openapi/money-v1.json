@@ -923,6 +923,85 @@
         "responses": { "200": { "description": "EXPIRED; hold returned" } }
       }
     },
+    "/v1/sellers/{sellerId}/passports": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "get": {
+        "operationId": "listPassports",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "Passport versions, newest first" } }
+      },
+      "post": {
+        "operationId": "generatePassport",
+        "tags": ["Wallet"],
+        "summary": "S-13 generate a Passport snapshot (8 weeks / 30 transactions)",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": { "type": "string" },
+                  "activityType": { "type": "string" },
+                  "governorate": { "type": "string" },
+                  "includeScores": { "type": "boolean" },
+                  "language": { "type": "string", "enum": ["ar-TN", "fr", "en"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Passport VERSION created" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/passports/{passportId}": {
+      "parameters": [{ "$ref": "#/components/parameters/PassportId" }],
+      "get": {
+        "operationId": "getPassport",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "Passport snapshot and hash" } }
+      }
+    },
+    "/v1/passports/{passportId}/document": {
+      "parameters": [{ "$ref": "#/components/parameters/PassportId" }],
+      "get": {
+        "operationId": "getPassportDocument",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "HTML rendering of the snapshot" } }
+      }
+    },
+    "/v1/passports/{passportId}/withdraw": {
+      "parameters": [{ "$ref": "#/components/parameters/PassportId" }],
+      "post": {
+        "operationId": "withdrawPassport",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Passport WITHDRAWN" } }
+      }
+    },
+    "/v1/passports/verify/{code}": {
+      "parameters": [{ "$ref": "#/components/parameters/VerificationCode" }],
+      "get": {
+        "operationId": "verifyPassport",
+        "tags": ["Wallet"],
+        "summary": "Public verification: number, date, status and initials only",
+        "responses": { "200": { "description": "Public verification view" } }
+      }
+    },
+    "/v1/sandbox/sellers/{sellerId}/passports": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "post": {
+        "operationId": "forcePassport",
+        "tags": ["Sandbox"],
+        "summary": "Generate a Passport without the 8-week/30-transaction gate",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Passport created" } }
+      }
+    },
     "/v1/sandbox/clock": {
       "post": {
         "operationId": "setSandboxClockMode",
@@ -1182,6 +1261,18 @@
       },
       "AuthorizationId": {
         "name": "authorizationId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "PassportId": {
+        "name": "passportId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "VerificationCode": {
+        "name": "code",
         "in": "path",
         "required": true,
         "schema": { "type": "string" }

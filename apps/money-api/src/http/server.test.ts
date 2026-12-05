@@ -7,6 +7,7 @@ import { LedgerRepository } from '../ledger/ledger-repository.js';
 import { ReconciliationService } from '../ledger/reconciliation-service.js';
 import { OrderService } from '../orders/order-service.js';
 import { TimerService, TimerStore } from '../orders/timers.js';
+import { PassportService } from '../passport/passport-service.js';
 import { Clock } from '../platform/clock.js';
 import { IdempotencyStore } from '../platform/idempotency.js';
 import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
@@ -52,6 +53,7 @@ async function startApi(
   const timers = new TimerService(db, clock, store, orders);
   const wallet = new WalletService(db, ledger, clock, orders);
   const cards = new CardService(db, ledger, clock);
+  const passports = new PassportService(db, clock);
   const server = createAppServer({
     orders,
     ledger,
@@ -59,6 +61,7 @@ async function startApi(
     timers,
     wallet,
     cards,
+    passports,
     adapter,
     stepUp,
     idempotency: new IdempotencyStore(db),
@@ -945,6 +948,62 @@ test('HTTP: review verdict holds the release until Ops clears the risk', async (
     assert.equal(
       (released.body['data'] as Record<string, unknown>)['state'],
       'RELEASED',
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: Passport generation, public verification and withdrawal', async () => {
+  const api = await startApi();
+  try {
+    const generated = await api.call(
+      'POST',
+      '/v1/sandbox/sellers/seller-hamdi/passports',
+      {
+        displayName: 'Hamdi Ben Ali',
+        activityType: 'olive_oil',
+        governorate: 'Kef',
+      },
+      nextKey('passport'),
+    );
+    assert.equal(generated.status, 200);
+    const passport = generated.body['data'] as Record<string, unknown>;
+    assert.equal(passport['status'], 'VALID');
+    assert.equal(
+      (passport['snapshot'] as Record<string, unknown>)['transactions'],
+      0,
+    );
+
+    const verified = await api.call(
+      'GET',
+      `/v1/passports/verify/${String(passport['verificationCode'])}`,
+    );
+    assert.equal(verified.status, 200);
+    const publicView = verified.body['data'] as Record<string, unknown>;
+    assert.equal(publicView['status'], 'VALID');
+    assert.equal(publicView['sellerInitials'], 'HB');
+    assert.equal('snapshot' in publicView, false);
+
+    const withdrawn = await api.call(
+      'POST',
+      `/v1/passports/${String(passport['id'])}/withdraw`,
+      {},
+      nextKey('passport-withdraw'),
+    );
+    assert.equal(withdrawn.status, 200);
+    assert.equal(
+      (withdrawn.body['data'] as Record<string, unknown>)['status'],
+      'WITHDRAWN',
+    );
+
+    const after = await api.call(
+      'GET',
+      `/v1/passports/verify/${String(passport['verificationCode'])}`,
+    );
+    assert.equal(
+      (after.body['data'] as Record<string, unknown>)['status'],
+      'WITHDRAWN',
     );
   } finally {
     await api.close();

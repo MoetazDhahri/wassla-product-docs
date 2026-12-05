@@ -457,5 +457,32 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE seller_settings ADD COLUMN dormant_reminded_at TEXT;
     `,
   },
+  {
+    version: 10,
+    name: 'passports',
+    sql: `
+      CREATE TABLE passports (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        version_no INTEGER NOT NULL CHECK (version_no > 0),
+        document_number TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'VALID' CHECK (status IN ('VALID','SUPERSEDED','WITHDRAWN')),
+        snapshot_json TEXT NOT NULL,
+        includes_scores INTEGER NOT NULL DEFAULT 0 CHECK (includes_scores IN (0,1)),
+        content_sha256 TEXT NOT NULL,
+        signature TEXT NOT NULL,
+        signing_key_id TEXT NOT NULL,
+        verification_code TEXT NOT NULL UNIQUE,
+        language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('ar-TN','fr','en')),
+        generated_at TEXT NOT NULL,
+        superseded_at TEXT,
+        withdrawn_at TEXT,
+        UNIQUE (seller_id, version_no)
+      );
+
+      CREATE INDEX idx_passports_seller
+        ON passports (seller_id, version_no DESC);
+    `,
+  },
 ];
 

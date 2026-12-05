@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 114 tests across the domain and the service
+npm test          # 120 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -87,6 +87,10 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/cards/:id/freeze` · `/unfreeze` · `/terminate` | P1-051 |
 | POST | `/v1/cards/:id/authorize` · `/cards/authorizations/:id/settle` · `/expire` | P1-053 |
 | POST | `/v1/cards/:id/secret-session` | P1-054 |
+| POST | `/v1/sellers/:id/passports` · GET | S-13 |
+| GET | `/v1/passports/:id` · `/document` · `/verify/:code` | S-13 |
+| POST | `/v1/passports/:id/withdraw` | S-13 |
+| POST | `/v1/sandbox/sellers/:id/passports` | S-13 demo control |
 | GET | `/v1/sellers/:id/payouts` | P1-028 / P1-039 |
 | GET | `/v1/ledger/integrity` · `/v1/ledger/coverage` | LI-01…LI-04 |
 | GET | `/v1/ops/orders` | P1-024 |
@@ -155,6 +159,11 @@ stable machine code from `packages/domain`.
     stored. The reveal endpoint returns a sandbox widget URL and never a PAN or
     CVV. C-13 tokenization needs partner sandbox support and is not built; C-04
     QR payments are not built either.
+12. **Passport is a snapshot + HTML backend.** Eligibility, the frozen snapshot,
+    SHA-256 hash, signature, versioning and public verification are implemented.
+    PDF/QR rendering and the BHS/FRS scores are separate: scores belong to P4,
+    and Chromium PDF rendering is not wired. The sandbox `force` route can
+    generate a sample before 8 weeks / 30 transactions.
 
 ## Contract
 
@@ -182,9 +191,9 @@ the staged order.
 ## Ticket coverage
 
 `P1-001`–`P1-010`, `P1-012`–`P1-019`, `P1-021`–`P1-033`, `P1-036`–`P1-049`,
-`P1-050`–`P1-055`, `P1-060`. Every P1 Must and Should ticket and the C-01 card
-core are represented. Not built: `P1-058`/`P1-059`, `P1-061`–`P1-064`,
-`S-13` (next), `S-21`, `C-04`, `C-13`, `C-15`.
+`P1-050`–`P1-055`, `P1-060`, `S-13`. Every P1 Must and Should ticket, the C-01
+card core and the Passport backend are represented. Not built: `P1-058` /
+`P1-059`, `P1-061`–`P1-064`, `S-21`, `C-04`, `C-13`, `C-15`.
 
 ## Suggested next branches
 

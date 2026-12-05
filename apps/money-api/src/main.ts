@@ -5,6 +5,7 @@ import { LedgerRepository } from './ledger/ledger-repository.js';
 import { ReconciliationService } from './ledger/reconciliation-service.js';
 import { OrderService } from './orders/order-service.js';
 import { TimerService, TimerStore } from './orders/timers.js';
+import { PassportService } from './passport/passport-service.js';
 import { seedDemo } from './seed.js';
 import { Clock, type ClockMode } from './platform/clock.js';
 import { IdempotencyStore } from './platform/idempotency.js';
@@ -42,6 +43,7 @@ const orders = new OrderService(
 const timers = new TimerService(db, clock, timerStore, orders);
 const wallet = new WalletService(db, ledger, clock, orders);
 const cards = new CardService(db, ledger, clock);
+const passports = new PassportService(db, clock);
 const idempotency = new IdempotencyStore(db);
 
 seedDemo(orders);
@@ -53,6 +55,7 @@ const server = createAppServer({
   timers,
   wallet,
   cards,
+  passports,
   adapter,
   stepUp,
   idempotency,

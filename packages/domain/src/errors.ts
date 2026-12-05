@@ -141,6 +141,17 @@ export class OtpExpiredError extends DomainError {
   }
 }
 
+/** BR-PAS-01: at least 8 weeks and 30 transactions before a Passport. */
+export class PassportNotEligibleError extends DomainError {
+  constructor(missingWeeks: number, missingTransactions: number) {
+    super(
+      'PASSPORT_NOT_ELIGIBLE',
+      `The Passport needs ${missingWeeks} more week(s) and ${missingTransactions} more transaction(s).`,
+      422,
+    );
+  }
+}
+
 /** A sandbox partner outcome refused a release, refund or payout. */
 export class PartnerOperationFailedError extends DomainError {
   constructor(operation: string, status: string) {
