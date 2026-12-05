@@ -16,6 +16,7 @@
   ],
   "scripts": {
     "test": "node --test test",
+    "freeze": "node scripts/freeze-prompts.mjs",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

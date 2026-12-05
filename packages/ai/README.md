@@ -22,7 +22,9 @@
 | Persona policy | `src/persona.ts` | Deterministic chill / focused / careful mode, humor boundaries and voice profile |
 | Run manager | `src/runManager.ts` | Creates a run record, enforces the 8-tool-call budget and stores usage |
 | Evaluation harness | `src/evaluation.ts` | Scores D2–D9 cases, counts safety violations, tracks the demo subset and gates a regression |
-| Tests | `test/ai.test.ts`, `test/evaluation.test.ts` | 31 invariant, persona, policy, gate and evaluation tests, run with `node:test` |
+| Prompt freeze | `prompt-freeze.json`, `scripts/freeze-prompts.mjs` | Frozen v2 prompt IDs and hashes for the demo |
+| Safety review | `AI_SAFETY_REVIEW.md` | Controls, red-team cases, risks and sign-off |
+| Tests | `test/ai.test.ts`, `test/evaluation.test.ts`, `test/prompt-freeze.test.ts` | 33 invariant, persona, policy, gate, evaluation and freeze tests, run with `node:test` |
 
 ## 2. Non-negotiable invariants
 

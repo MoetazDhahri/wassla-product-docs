@@ -1,0 +1,152 @@
+{
+  "frozenAt": "2026-12-05T17:31:04.595Z",
+  "styleVersion": "2",
+  "promptVersion": 2,
+  "count": 18,
+  "prompts": [
+    {
+      "id": "prompt.assistant.ar-TN.v2",
+      "agent": "assistant",
+      "locale": "ar-TN",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "61de860203c0b3799f93e49edfcd171df58bbed0403d842d3b8809738c71baa0"
+    },
+    {
+      "id": "prompt.assistant.fr.v2",
+      "agent": "assistant",
+      "locale": "fr",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "46e7d5b23383afb287e3e84aab6e0818a85c112f5c6a77ea81284adc021468f0"
+    },
+    {
+      "id": "prompt.assistant.en.v2",
+      "agent": "assistant",
+      "locale": "en",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "941c8acb362da062a9495cd7409b62b7719fd98b51e01330b3401d4ab084b1d9"
+    },
+    {
+      "id": "prompt.collections.ar-TN.v2",
+      "agent": "collections",
+      "locale": "ar-TN",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "ded25ec743e9402a34782762ea9e1adfe67f7cabce5c15ebb3fcb105534cbe08"
+    },
+    {
+      "id": "prompt.collections.fr.v2",
+      "agent": "collections",
+      "locale": "fr",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "14cb0a30f97e41d8c82fd26e78748ec671a96349db004295cac56e5a45a9a6c2"
+    },
+    {
+      "id": "prompt.collections.en.v2",
+      "agent": "collections",
+      "locale": "en",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "96f025e9b92cbad33183b6327fc0527a8e8e92ed5f0f19a0f27c8f9bf08d3261"
+    },
+    {
+      "id": "prompt.dispute.ar-TN.v2",
+      "agent": "dispute",
+      "locale": "ar-TN",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "cafd8a9449a5eddfb1d5412b06dd6fcb1c285fa7cf2aa6d4727a02092c0728de"
+    },
+    {
+      "id": "prompt.dispute.fr.v2",
+      "agent": "dispute",
+      "locale": "fr",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "953ccb64cef4229c6eb3ca5a305d5b2d76ff6f10e1e9c66b06e16f0859a74728"
+    },
+    {
+      "id": "prompt.dispute.en.v2",
+      "agent": "dispute",
+      "locale": "en",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "54b0c13bcb81bdbe1798774162d2170b9bc99f39101fb78d5eafc84c867b5b0f"
+    },
+    {
+      "id": "prompt.kyc.ar-TN.v2",
+      "agent": "kyc",
+      "locale": "ar-TN",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "cd89bdf9a96481bf23acf7238f339e43e66d918d728c6b754a450ba3ebcb6ce5"
+    },
+    {
+      "id": "prompt.kyc.fr.v2",
+      "agent": "kyc",
+      "locale": "fr",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "2c7185e97aba6f819ecab21d4b9d28f25879d88e20bbe3cc4d00bdbd40d784f5"
+    },
+    {
+      "id": "prompt.kyc.en.v2",
+      "agent": "kyc",
+      "locale": "en",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "fc98cc2756ea1f8281ae67230ba5e702c90702db99c57c9080cb1d01d53763cd"
+    },
+    {
+      "id": "prompt.forecaster.ar-TN.v2",
+      "agent": "forecaster",
+      "locale": "ar-TN",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "609b510458a10974dcdcd54faf4fab30449241683b9536fea609cb8afab32606"
+    },
+    {
+      "id": "prompt.forecaster.fr.v2",
+      "agent": "forecaster",
+      "locale": "fr",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "a139d6f56e7d81776ad0b8ada8a5fe45d71b5b133f39a43152cef18249659f5b"
+    },
+    {
+      "id": "prompt.forecaster.en.v2",
+      "agent": "forecaster",
+      "locale": "en",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "dfa4b17d6123b28d467fe315672fddf4c51924edb166b80e26e3418efac3766e"
+    },
+    {
+      "id": "prompt.coach.ar-TN.v2",
+      "agent": "coach",
+      "locale": "ar-TN",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "f5852607f2b00dc58ebd9b1009dc2cdb890d45264ceffb47a6547e6f3e12ba67"
+    },
+    {
+      "id": "prompt.coach.fr.v2",
+      "agent": "coach",
+      "locale": "fr",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "4df0a9893a7f49e26a9e7f77debef096f6dc9479f4e2be75670e39d12f676a2c"
+    },
+    {
+      "id": "prompt.coach.en.v2",
+      "agent": "coach",
+      "locale": "en",
+      "version": 2,
+      "styleVersion": "2",
+      "hash": "525705b5ce12b9abdd1622e77bbd608d6ae16b2a2bb20a98028ec6e5c5e52004"
+    }
+  ]
+}
