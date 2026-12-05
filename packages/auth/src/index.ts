@@ -30,6 +30,23 @@ export {
   type TokenErrorCode,
 } from './sessions.js';
 export {
+  STEP_UP_ACTIONS,
+  StepUpError,
+  StepUpService,
+  type CompleteStepUpInput,
+  type CompleteStepUpResult,
+  type ConsumeStepUpInput,
+  type ConsumeStepUpResult,
+  type RequestStepUpInput,
+  type RequestStepUpResult,
+  type StepUpAction,
+  type StepUpCurrency,
+  type StepUpErrorCode,
+  type StepUpOtpPort,
+  type StepUpServiceOptions,
+  type StepUpStatus,
+} from './step-up.js';
+export {
   AccessError,
   PERMISSIONS,
   ROLE_PERMISSIONS,
