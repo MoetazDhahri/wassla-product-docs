@@ -1,18 +1,29 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
 
-const specPath = resolve(process.cwd(), 'openapi/wassla-v1.yaml');
+// Optional first argument: another spec file (for example a proposal under
+// openapi/proposals/). Relative `$ref`s to other files are followed.
+const specPath = resolve(process.cwd(), process.argv[2] ?? 'openapi/wassla-v1.yaml');
 const spec = parse(readFileSync(specPath, 'utf8'));
+const externalSpecs = new Map();
+
+function loadExternal(file) {
+  const path = resolve(dirname(specPath), file);
+  if (!externalSpecs.has(path)) externalSpecs.set(path, parse(readFileSync(path, 'utf8')));
+  return externalSpecs.get(path);
+}
 const failures = [];
 const stateChangingMethods = new Set(['post', 'put', 'patch', 'delete']);
 
 function resolveRef(ref) {
-  if (!ref.startsWith('#/')) return undefined;
-  return ref
-    .slice(2)
+  const [file, pointer] = ref.split('#');
+  const root = file ? loadExternal(file) : spec;
+  if (!pointer?.startsWith('/')) return undefined;
+  return pointer
+    .slice(1)
     .split('/')
-    .reduce((node, key) => (node === undefined ? undefined : node[key]), spec);
+    .reduce((node, key) => (node === undefined ? undefined : node[key]), root);
 }
 
 function checkResponse(operationId, status, response) {
@@ -64,7 +75,7 @@ for (const [path, item] of Object.entries(spec.paths ?? {})) {
       const params = operation.parameters ?? [];
       const hasIdempotency = params.some(
         (parameter) =>
-          parameter.$ref === '#/components/parameters/IdempotencyKey' ||
+          parameter.$ref?.endsWith('#/components/parameters/IdempotencyKey') ||
           (parameter.in === 'header' && parameter.name === 'Idempotency-Key'),
       );
       if (!hasIdempotency) {
