@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 178 tests across the domain and the service
+npm test          # 179 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -23,6 +23,9 @@ Environment variables:
 | `DATABASE_PATH` | `wassla-money.db` | SQLite file (use `:memory:` for throwaway) |
 | `ENVIRONMENT` | `local` | Returned by `GET /v1/config` and the banner headers |
 | `CLOCK_MODE` | `ACCELERATED` | `ACCELERATED`: 1 real minute = 1 simulated day |
+| `CARD_LIMIT_L2_TXN_MINOR` / `CARD_LIMIT_L2_MONTH_MINOR` | `30000` / `100000` | P1-052 L2 card limits |
+| `CARD_LIMIT_L3_TXN_MINOR` / `CARD_LIMIT_L3_MONTH_MINOR` | `100000` / `500000` | P1-052 L3 card limits |
+| `CARD_BLOCKED_CATEGORIES` | `GAMBLING,CRYPTO,ADULT` | Comma-separated blocked merchant categories |
 
 Delete `wassla-money.db` to reset the demo (the ledger is append-only by design).
 
@@ -88,6 +91,7 @@ with `meta.replayed = true`; a different body on the same key returns 409.
 | POST | `/v1/ops/orders/:id/clear-risk` | P1-031 |
 | GET | `/v1/sellers/:id/cards` · POST | C-01 |
 | POST | `/v1/cards/:id/freeze` · `/unfreeze` · `/terminate` · `/replace` | P1-051 |
+| POST | `/v1/cards/:id/limits` | P1-052 |
 | POST | `/v1/cards/:id/authorize` · `/cards/authorizations/:id/settle` · `/expire` | P1-053 |
 | POST | `/v1/cards/:id/secret-session` | P1-054 |
 | POST | `/v1/sellers/:id/passports` · GET | S-13 |

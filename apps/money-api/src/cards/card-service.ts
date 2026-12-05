@@ -104,11 +104,17 @@ interface AuthorizationRow {
 const CARD_LIMITS: Partial<
   Record<KycLevel, { txnMinor: number; monthMinor: number }>
 > = {
-  L2: { txnMinor: 30_000, monthMinor: 100_000 },
-  L3: { txnMinor: 100_000, monthMinor: 500_000 },
+  L2: {
+    txnMinor: APP_CONFIG.cardLimitL2TxnMinor,
+    monthMinor: APP_CONFIG.cardLimitL2MonthMinor,
+  },
+  L3: {
+    txnMinor: APP_CONFIG.cardLimitL3TxnMinor,
+    monthMinor: APP_CONFIG.cardLimitL3MonthMinor,
+  },
 };
 
-const BLOCKED_CATEGORIES = new Set(['GAMBLING', 'CRYPTO', 'ADULT']);
+const BLOCKED_CATEGORIES = APP_CONFIG.cardBlockedCategories;
 
 function mapCard(row: CardRow): CardRecord {
   return {
@@ -272,6 +278,62 @@ export class CardService {
 
   unfreeze(cardId: string): CardRecord {
     return this.changeStatus(cardId, 'ACTIVE');
+  }
+
+  updateLimits(
+    cardId: string,
+    input: {
+      readonly limitTxnMinor?: number;
+      readonly limitMonthMinor?: number;
+    },
+  ): CardRecord {
+    return withTransaction(this.db, () => {
+      const card = this.requireCard(cardId);
+      if (card.status === 'TERMINATED') {
+        throw new ValidationError('a terminated card cannot change limits');
+      }
+      const limits = CARD_LIMITS[this.level(card.seller_id)];
+      if (limits === undefined) {
+        throw new LimitExceededError(
+          'level',
+          'Virtual cards require KYC level L2 or higher.',
+        );
+      }
+      const txnMinor = input.limitTxnMinor ?? card.limit_txn_minor;
+      const monthMinor = input.limitMonthMinor ?? card.limit_month_minor;
+      if (
+        !Number.isSafeInteger(txnMinor) ||
+        txnMinor <= 0 ||
+        !Number.isSafeInteger(monthMinor) ||
+        monthMinor <= 0
+      ) {
+        throw new ValidationError(
+          'card limits must be positive integers in minor units',
+        );
+      }
+      if (txnMinor > limits.txnMinor || monthMinor > limits.monthMinor) {
+        throw new ValidationError(
+          'a card limit cannot exceed the level limit',
+        );
+      }
+      const now = this.clock.now();
+      this.db
+        .prepare(
+          `UPDATE cards
+              SET limit_txn_minor = ?, limit_month_minor = ?, updated_at = ?
+            WHERE id = ?`,
+        )
+        .run(txnMinor, monthMinor, now.toISOString(), cardId);
+      emitOutbox(this.db, {
+        eventType: 'card.limits.changed',
+        aggregateType: 'CARD',
+        aggregateId: cardId,
+        aggregateVersion: 0,
+        payload: { limitTxnMinor: txnMinor, limitMonthMinor: monthMinor },
+        occurredAt: now,
+      });
+      return this.getCard(cardId);
+    });
   }
 
   replace(cardId: string): {

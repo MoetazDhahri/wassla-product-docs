@@ -1024,6 +1024,30 @@
         "responses": { "200": { "description": "The frozen old card and the new ACTIVE card" } }
       }
     },
+    "/v1/cards/{cardId}/limits": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "post": {
+        "operationId": "updateCardLimits",
+        "tags": ["Wallet"],
+        "summary": "P1-052 lower a card limit within the level maximum",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "limitTxnMinor": { "type": "integer", "minimum": 1 },
+                  "limitMonthMinor": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Updated card limits" } }
+      }
+    },
     "/v1/cards/{cardId}/secret-session": {
       "parameters": [{ "$ref": "#/components/parameters/CardId" }],
       "post": {

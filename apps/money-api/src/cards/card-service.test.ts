@@ -200,6 +200,22 @@ test('replacing a lost card freezes it and issues a new one', () => {
   assert.equal(declined.declineReason, 'card_not_active');
 });
 
+test('card limits can be lowered and never raised above the level cap', () => {
+  const { cards } = setup();
+  const card = cards.issueCard(SELLER, 'EUR');
+  const lowered = cards.updateLimits(card.id, { limitTxnMinor: 10_000 });
+  assert.equal(lowered.limitTxnMinor, 10_000);
+  assert.equal(lowered.limitMonthMinor, 100_000);
+
+  assert.throws(
+    () => cards.updateLimits(card.id, { limitTxnMinor: 30_001 }),
+    /level limit/,
+  );
+
+  const raised = cards.updateLimits(card.id, { limitTxnMinor: 20_000 });
+  assert.equal(raised.limitTxnMinor, 20_000);
+});
+
 test('the secret session needs a single-use CARD_REVEAL step-up', () => {
   const { cards, stepUp } = setup();
   const card = cards.issueCard(SELLER, 'EUR');

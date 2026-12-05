@@ -1078,6 +1078,29 @@ test('HTTP: card issue, authorization, settlement and secret session', async () 
       'ACTIVE',
     );
 
+    const newCardId = String(
+      (replacedData['card'] as Record<string, unknown>)['id'],
+    );
+    const limited = await api.call(
+      'POST',
+      `/v1/cards/${newCardId}/limits`,
+      { limitTxnMinor: 10_000 },
+      nextKey('card-limit-lower'),
+    );
+    assert.equal(limited.status, 200);
+    assert.equal(
+      (limited.body['data'] as Record<string, unknown>)['limitTxnMinor'],
+      10_000,
+    );
+
+    const tooHigh = await api.call(
+      'POST',
+      `/v1/cards/${newCardId}/limits`,
+      { limitTxnMinor: 30_001 },
+      nextKey('card-limit-high'),
+    );
+    assert.equal(tooHigh.status, 400);
+
     const cards = await api.call('GET', '/v1/sellers/seller-hamdi/cards');
     assert.equal((cards.body['data'] as unknown[]).length, 2);
   } finally {

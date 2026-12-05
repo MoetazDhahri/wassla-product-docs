@@ -786,6 +786,25 @@ async function handle(
     return;
   }
 
+  const cardLimitsPath = path.match(/^\/v1\/cards\/([^/]+)\/limits$/);
+  if (method === 'POST' && cardLimitsPath?.[1] !== undefined) {
+    const cardId = decodeURIComponent(cardLimitsPath[1]);
+    const limitTxnMinor = optionalInteger(body, 'limitTxnMinor');
+    const limitMonthMinor = optionalInteger(body, 'limitMonthMinor');
+    if (limitTxnMinor === undefined && limitMonthMinor === undefined) {
+      throw new ValidationError(
+        'provide limitTxnMinor or limitMonthMinor',
+      );
+    }
+    await runCommand(context, request, response, path, body, 'CARD', cardId, () =>
+      context.cards.updateLimits(cardId, {
+        ...(limitTxnMinor === undefined ? {} : { limitTxnMinor }),
+        ...(limitMonthMinor === undefined ? {} : { limitMonthMinor }),
+      }),
+    );
+    return;
+  }
+
   const cardAction = path.match(
     /^\/v1\/cards\/([^/]+)\/(freeze|unfreeze|terminate|replace|secret-session|authorize|tokenize)$/,
   );

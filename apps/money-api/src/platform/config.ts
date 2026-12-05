@@ -29,6 +29,17 @@ export const APP_CONFIG = {
   cardFxFeeBps: integerEnv('CARD_FX_FEE_BPS', 200),
   /** P1-047 [CONFIRM]: how long a release reserve is held before P-11b. */
   reserveHoldDays: integerEnv('RESERVE_HOLD_DAYS', 30),
+  /** P1-052: card limits and blocked merchant categories are configuration. */
+  cardLimitL2TxnMinor: integerEnv('CARD_LIMIT_L2_TXN_MINOR', 30_000),
+  cardLimitL2MonthMinor: integerEnv('CARD_LIMIT_L2_MONTH_MINOR', 100_000),
+  cardLimitL3TxnMinor: integerEnv('CARD_LIMIT_L3_TXN_MINOR', 100_000),
+  cardLimitL3MonthMinor: integerEnv('CARD_LIMIT_L3_MONTH_MINOR', 500_000),
+  cardBlockedCategories: new Set(
+    (process.env['CARD_BLOCKED_CATEGORIES'] ?? 'GAMBLING,CRYPTO,ADULT')
+      .split(',')
+      .map((value) => value.trim().toUpperCase())
+      .filter((value) => value !== ''),
+  ),
   /** TODO(P2): replace this sandbox Ops token with real authentication. */
   opsToken: process.env['OPS_TOKEN'] ?? 'sandbox-ops-token',
 } as const;
