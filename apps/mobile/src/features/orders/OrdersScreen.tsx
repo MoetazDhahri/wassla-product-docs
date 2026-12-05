@@ -3,7 +3,6 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Button, ChipTabs, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
-import { SectionNav, type Section } from '../../components/SectionNav';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDate, formatEuro } from '../../lib/money-input';
@@ -18,10 +17,14 @@ type State =
 /** My orders: every order on the seller's links, newest first, filterable by state. */
 export function OrdersScreen({
   onOpen,
-  onNavigate,
+  onShip,
+  onOpenDisputes,
 }: {
   onOpen: (orderId: string) => void;
-  onNavigate?: (section: Section) => void;
+  /** Opens SC-17 for a paid order ("Add shipping details" on its card). */
+  onShip?: (orderId: string) => void;
+  /** Opens the list of problems buyers reported. */
+  onOpenDisputes?: () => void;
 }) {
   const client = useApi();
   const { signOut } = useSession();
@@ -86,8 +89,15 @@ export function OrdersScreen({
 
   return (
     <Screen>
-      <SectionNav active="orders" onNavigate={onNavigate} />
       <Text variant="title-l">{t('orders.title')}</Text>
+      {onOpenDisputes ? (
+        <Button
+          label={t('fulfilment.orders.action.problems')}
+          variant="secondary"
+          onPress={onOpenDisputes}
+          testID="open-disputes"
+        />
+      ) : null}
 
       <ChipTabs
         testID="order-filter"
@@ -155,7 +165,12 @@ export function OrdersScreen({
 
       {state.kind === 'ready'
         ? state.items.map((order) => (
-            <OrderRow key={order.id} order={order} onOpen={() => onOpen(order.id)} />
+            <OrderRow
+              key={order.id}
+              order={order}
+              onOpen={() => onOpen(order.id)}
+              onShip={onShip ? () => onShip(order.id) : undefined}
+            />
           ))
         : null}
 
@@ -172,37 +187,55 @@ export function OrdersScreen({
   );
 }
 
-function OrderRow({ order, onOpen }: { order: Order; onOpen: () => void }) {
+function OrderRow({
+  order,
+  onOpen,
+  onShip,
+}: {
+  order: Order;
+  onOpen: () => void;
+  onShip: (() => void) | undefined;
+}) {
   const { t, lang } = useI18n();
   const look = orderStateLook(order.state);
   return (
-    <Pressable
-      testID={`order-${order.id}`}
-      accessibilityRole="button"
-      onPress={onOpen}
-      style={({ pressed }) => ({
-        gap: space.s2,
-        minHeight: 48,
-        padding: space.s4,
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        borderColor: color.borderSubtle,
-        backgroundColor: pressed ? color.actionSubtle : color.surfaceRaised,
-      })}
-    >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text variant="heading">{order.public_ref}</Text>
-        <Text variant="heading">{formatEuro(order.total_minor, lang)}</Text>
-      </View>
-      <Text variant="caption" tone="muted">
-        {t('orders.row.placed', { date: formatDate(order.created_at, lang) })}
-      </Text>
-      <StatusChip
-        label={t(look.labelKey)}
-        tone={look.tone}
-        glyph={look.glyph}
-        testID={`state-${order.id}`}
-      />
-    </Pressable>
+    <View style={{ gap: space.s2 }}>
+      <Pressable
+        testID={`order-${order.id}`}
+        accessibilityRole="button"
+        onPress={onOpen}
+        style={({ pressed }) => ({
+          gap: space.s2,
+          minHeight: 48,
+          padding: space.s4,
+          borderRadius: radius.lg,
+          borderWidth: 1,
+          borderColor: color.borderSubtle,
+          backgroundColor: pressed ? color.actionSubtle : color.surfaceRaised,
+        })}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text variant="heading">{order.public_ref}</Text>
+          <Text variant="heading">{formatEuro(order.total_minor, lang)}</Text>
+        </View>
+        <Text variant="caption" tone="muted">
+          {t('orders.row.placed', { date: formatDate(order.created_at, lang) })}
+        </Text>
+        <StatusChip
+          label={t(look.labelKey)}
+          tone={look.tone}
+          glyph={look.glyph}
+          testID={`state-${order.id}`}
+        />
+      </Pressable>
+      {onShip && order.state === 'PAID_HELD' ? (
+        <Button
+          label={t('fulfilment.orders.action.ship')}
+          variant="secondary"
+          onPress={onShip}
+          testID={`ship-${order.id}`}
+        />
+      ) : null}
+    </View>
   );
 }

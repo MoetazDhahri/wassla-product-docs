@@ -212,14 +212,24 @@ describe('OrdersScreen', () => {
     await waitFor(() => expect(screen.getByTestId('signed-in').textContent).toBe('no'));
   });
 
-  it('shows the section switcher only when navigation is wired, and uses it', async () => {
-    const fetchMock = vi.fn(async () => json({ items: [], next_cursor: null }));
-    const onNavigate = vi.fn();
-    mount(fetchMock, <OrdersScreen onOpen={vi.fn()} onNavigate={onNavigate} />);
+  it('shows the problems link and the shipping link only when they are wired', async () => {
+    const fetchMock = vi.fn(async () =>
+      json({ items: [order(1), order(2, { state: 'RELEASED' })], next_cursor: null }),
+    );
+    const onOpenDisputes = vi.fn();
+    const onShip = vi.fn();
+    mount(
+      fetchMock,
+      <OrdersScreen onOpen={vi.fn()} onShip={onShip} onOpenDisputes={onOpenDisputes} />,
+    );
 
-    fireEvent.click(screen.getByTestId('section-nav-links'));
-    expect(onNavigate).toHaveBeenCalledWith('links');
-    expect(screen.getByTestId('section-nav-orders').getAttribute('aria-selected')).toBe('true');
+    await waitFor(() => expect(screen.getByText('WSL-0001')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('open-disputes'));
+    expect(onOpenDisputes).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId(`ship-${order(1).id}`));
+    expect(onShip).toHaveBeenCalledWith(order(1).id);
+    // Only a paid order can be shipped.
+    expect(screen.queryByTestId(`ship-${order(2).id}`)).toBeNull();
   });
 
   it('renders in Arabic with Western digits and a darija state', async () => {

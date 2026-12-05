@@ -6,6 +6,11 @@ import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime, formatEuro } from '../../lib/money-input';
+import type { PhotoPicker } from '../../lib/uploads';
+import { Card, Row } from '../fulfilment/Bits';
+import { DeclareDeliverySheet } from '../fulfilment/DeclareDeliverySheet';
+import { formatLeft, shipByIso } from '../fulfilment/deadlines';
+import { fetchDisputes, type SellerDispute } from '../fulfilment/fulfilment-api';
 import { fetchOrder, type Order, type OrderEvent } from './fetch-orders';
 import { actorLabelKey, eventLabelKey, orderStateLook } from './look';
 
@@ -15,7 +20,23 @@ type State =
   | { kind: 'failed'; messageKey: MessageKey };
 
 /** One order: where it stands now, and the full history of what happened, oldest first. */
-export function OrderDetailScreen({ orderId, onBack }: { orderId: string; onBack: () => void }) {
+export function OrderDetailScreen({
+  orderId,
+  onBack,
+  onShip,
+  onOpenDispute,
+  pickPhoto,
+  now,
+}: {
+  orderId: string;
+  onBack: () => void;
+  /** Opens SC-17 for this order. The link shows only for a paid order. */
+  onShip?: (orderId: string) => void;
+  /** Opens the dispute (SC-18) of this order. The link shows only when one exists. */
+  onOpenDispute?: (disputeId: string) => void;
+  pickPhoto?: PhotoPicker;
+  now?: number;
+}) {
   const client = useApi();
   const { signOut } = useSession();
   const { t } = useI18n();
@@ -86,13 +107,59 @@ export function OrderDetailScreen({ orderId, onBack }: { orderId: string; onBack
         </View>
       ) : null}
 
-      {state.kind === 'ready' ? <Detail order={state.order} events={state.events} /> : null}
+      {state.kind === 'ready' ? (
+        <Detail
+          order={state.order}
+          events={state.events}
+          onShip={onShip}
+          onOpenDispute={onOpenDispute}
+          pickPhoto={pickPhoto}
+          nowMs={now ?? Date.now()}
+          onChanged={() => void load()}
+        />
+      ) : null}
     </Screen>
   );
 }
 
-function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
+function Detail({
+  order,
+  events,
+  onShip,
+  onOpenDispute,
+  pickPhoto,
+  nowMs,
+  onChanged,
+}: {
+  order: Order;
+  events: OrderEvent[];
+  onShip: ((orderId: string) => void) | undefined;
+  onOpenDispute: ((disputeId: string) => void) | undefined;
+  pickPhoto: PhotoPicker | undefined;
+  nowMs: number;
+  onChanged: () => void;
+}) {
   const { t, lang } = useI18n();
+  const client = useApi();
+  const [declaring, setDeclaring] = useState(false);
+  const [dispute, setDispute] = useState<SellerDispute | null>(null);
+  const disputed = order.state === 'DISPUTED' || events.some((e) => e.type === 'order.disputed');
+  const shipBy = order.state === 'PAID_HELD' ? shipByIso(events) : null;
+  const shippedEvent = events.find((e) => e.type === 'order.shipped');
+
+  // The contract has no "dispute of this order" call, so the list is searched for it.
+  useEffect(() => {
+    if (!disputed || !onOpenDispute) return;
+    let current = true;
+    void fetchDisputes(client, lang).then((result) => {
+      if (!current || !result.ok) return;
+      setDispute(result.items.find((item) => item.order_id === order.id) ?? null);
+    });
+    return () => {
+      current = false;
+    };
+  }, [client, lang, disputed, onOpenDispute, order.id]);
+
   const look = orderStateLook(order.state);
   // The API returns the timeline in order; sorting keeps it right if that ever changes.
   const timeline = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -127,6 +194,59 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
         />
       </View>
 
+      {shipBy ? (
+        <Text variant="label" testID="order-ship-by">
+          {t('fulfilment.ship.deadline', {
+            date: formatDateTime(shipBy, lang),
+            left: formatLeft(t, shipBy, nowMs),
+          })}
+        </Text>
+      ) : null}
+
+      {order.state === 'PAID_HELD' && onShip ? (
+        <Button
+          label={t('fulfilment.order.action.ship')}
+          onPress={() => onShip(order.id)}
+          testID="order-ship"
+        />
+      ) : null}
+
+      {order.state === 'SHIPPED' && !declaring ? (
+        <Button
+          label={t('fulfilment.order.action.declare')}
+          onPress={() => setDeclaring(true)}
+          testID="order-declare"
+        />
+      ) : null}
+      {order.state === 'SHIPPED' && declaring ? (
+        <DeclareDeliverySheet
+          order={order}
+          pickPhoto={pickPhoto}
+          onClose={() => setDeclaring(false)}
+          onDeclared={() => {
+            setDeclaring(false);
+            onChanged();
+          }}
+        />
+      ) : null}
+
+      {shippedEvent ? <ShippingProof event={shippedEvent} /> : null}
+
+      {dispute && onOpenDispute ? (
+        <Card testID="order-dispute" title={t('fulfilment.order.dispute.title')} tone="notice">
+          <Text>{t('fulfilment.order.dispute.body')}</Text>
+          <Button
+            label={t(
+              dispute.can_respond
+                ? 'fulfilment.dispute.action.reply'
+                : 'fulfilment.order.action.openDispute',
+            )}
+            onPress={() => onOpenDispute(dispute.id)}
+            testID="order-open-dispute"
+          />
+        </Card>
+      ) : null}
+
       <Text variant="heading">{t('orders.detail.timeline')}</Text>
       <View testID="order-timeline" style={{ gap: space.s3 }}>
         {timeline.map((event) => (
@@ -148,6 +268,38 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
         ))}
       </View>
     </>
+  );
+}
+
+/**
+ * The shipping proof saved with the order. The contract does not return it as fields, so the
+ * carrier and tracking number show only when the shipped event carries them.
+ */
+function ShippingProof({ event }: { event: OrderEvent }) {
+  const { t, lang } = useI18n();
+  const carrier = typeof event.payload['carrier'] === 'string' ? event.payload['carrier'] : null;
+  const tracking =
+    typeof event.payload['tracking_number'] === 'string' ? event.payload['tracking_number'] : null;
+  return (
+    <Card testID="order-shipping-proof" title={t('fulfilment.order.shipping.title')}>
+      <Text>
+        {t('fulfilment.order.shipping.shippedOn', { date: formatDateTime(event.created_at, lang) })}
+      </Text>
+      {carrier ? (
+        <Row
+          label={t('fulfilment.order.shipping.carrier')}
+          value={
+            ['LA_POSTE', 'ARAMEX', 'DHL', 'OTHER'].includes(carrier)
+              ? t(`fulfilment.carrier.${carrier}` as MessageKey)
+              : carrier
+          }
+        />
+      ) : null}
+      {tracking ? <Row label={t('fulfilment.order.shipping.tracking')} value={tracking} /> : null}
+      <Text variant="caption" tone="muted">
+        {t('fulfilment.order.shipping.saved')}
+      </Text>
+    </Card>
   );
 }
 
