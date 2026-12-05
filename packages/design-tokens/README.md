@@ -1,0 +1,162 @@
+# @wassla/design-tokens
+
+**Purpose:** one source of truth for the light-theme colour, type, spacing, size, radius, elevation and motion tokens used by the seller app, buyer checkout and ops console.
+**Owner:** Hajer (P3 Experience)
+**Ticket:** `P3-001` — design tokens package
+**Related:** [Design system](../../03-design/02-design-system.md) · [Design principles and UX](../../03-design/01-design-principles-and-ux.md) · [i18n, RTL and voice UX](../../03-design/06-i18n-rtl-accessibility-and-voice-ux.md) · [P3 backlog](../../06-workstreams/p3-experience-backlog.md) · [BOM](../../08-engineering-spec/01-tech-stack-bill-of-materials.md)
+
+---
+
+> **Status:** `[PROPOSED]` starting values for M-29. Light theme only. Every value mirrors `03-design/02-design-system.md`; a change here is a design-system change and needs a PR reviewed by P3 and P4.
+
+## 1. What this package is
+
+| Item | Value |
+|---|---|
+| Source of truth | `tokens.json` |
+| Generated for web | `dist/tokens.css` |
+| Generated for TypeScript / React Native | `dist/tokens.js`, `dist/tokens.d.ts`, `dist/tokens.json` |
+| Build | `node scripts/build.mjs` (no external dependencies) |
+| Test | `node scripts/check-contrast.mjs` |
+| Theme | Light only (`BR-UX-11`) |
+| Base unit | 4 dp / 4 px |
+| Direction | Start and end only; no left/right tokens |
+
+The package is private to the workspace. Apps import it; they never copy raw hex values, font sizes or spacing into a component.
+
+## 2. Build and test
+
+From this folder:
+
+```bash
+node scripts/build.mjs
+node scripts/check-contrast.mjs
+```
+
+In the workspace, the intended commands are:
+
+```bash
+pnpm --filter @wassla/design-tokens build
+pnpm --filter @wassla/design-tokens test
+```
+
+The build prints the number of palette colours, semantic colours and type styles generated. The contrast check writes:
+
+- `dist/contrast-report.md` — the human-readable WCAG table.
+- `dist/contrast-report.json` — the same evidence for CI.
+
+A failure exits with code 1. The contrast table in the design system is the test fixture; a hex change must update the report in the same PR.
+
+## 3. Consumption
+
+### Web checkout and ops console
+
+```css
+@import "@wassla/design-tokens/css";
+
+.card {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: var(--elevation-e0-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+```
+
+### React Native / Expo seller app
+
+```ts
+import { tokens } from "@wassla/design-tokens";
+
+const styles = {
+  card: {
+    backgroundColor: tokens.color.semantic.surface,
+    borderColor: tokens.color.semantic["border-subtle"],
+    borderRadius: tokens.radius["radius-lg"],
+    padding: tokens.space["space-4"]
+  }
+};
+```
+
+### Money state
+
+```ts
+import { tokens } from "@wassla/design-tokens";
+
+const held = tokens.moneyStates.held;
+// held.foreground, held.background, held.line, held.icon, held.labelKey
+```
+
+A component must render **icon + words + colour**, never colour alone (`BR-UX-01`).
+
+## 4. Token groups
+
+| Group | Examples | Notes |
+|---|---|---|
+| Palette | `color.palette["sand-50"]`, `teal-700` | Raw values; only semantic tokens are used by components |
+| Semantic colour | `color.semantic.canvas`, `text-primary`, `action-primary`, `border-control` | Resolved to hex in `dist/tokens.js` and as `--color-*` in CSS |
+| Money states | `held`, `released`, `refunded`, `disputed` | Each has foreground, background, line, icon, label key and helper key |
+| Typography | `typography.scale["money-display"]` | Size, Latin line height, Arabic line height, weight, tabular flag |
+| Space | `space.space-1` to `space.space-9` | 4 to 64 dp |
+| Size | `size.target-min`, `size.button-height-default` | Touch, controls, bars, icons, width |
+| Radius | `radius.radius-sm` to `radius.radius-full` | 4, 8, 12, 16, 9999 |
+| Elevation | `elevation.e0`, `e1`, `e2`, `scrim` | Borders first; shadow only on floating layers |
+| Motion | `duration-fast`, `easing-enter`, `animatable` | Opacity and transform only |
+| Icons | `icons.held`, `icons.released`, `icons.disputed` | Names only; the icon components live in `packages/ui` |
+
+## 5. Money-state contract
+
+| State | Colour family | Icon token | Label key | Colour alone? |
+|---|---|---|---|---|
+| Held | Amber (`amber-fg` on `amber-bg`, `amber-line`) | `icons.held` → padlock | `money.held.label` | No |
+| Released | Green (`green-fg` on `green-bg`, `green-line`) | `icons.released` → check in circle | `money.released.label` | No |
+| Refunded | Neutral (`neutral-fg` on `neutral-bg`, `neutral-line`) | `icons.refunded` → return arrow | `money.refunded.label` | No |
+| Problem reported | Red (`red-fg` on `red-bg`, `red-line`) | `icons.disputed` → flag | `money.disputed.label` | No |
+
+> The `P3-001` ticket text says “released olive”. The design system defines the released state as the green status family. This package follows `DS02`; “olive” is treated as the warm green in that family, not a separate token.
+
+## 6. Contrast evidence
+
+`dist/contrast-report.md` is generated by `scripts/check-contrast.mjs` and covers every pair in the design system section 2.2:
+
+- normal text: 4.5:1;
+- large text, control boundaries and icons: 3:1;
+- disabled text is exempt but a visible reason is always written beside the control.
+
+The report is the release evidence for P3-001 and must pass before a token change merges. The exact ratios are in the generated file, not copied here, so they cannot drift.
+
+## 7. Acceptance mapping (`P3-001`)
+
+| Acceptance criterion | Evidence |
+|---|---|
+| Tokens are consumed by app and checkout from one source | `tokens.json` is the only source; `dist/tokens.js` and `dist/tokens.css` are generated from it; apps import the package |
+| Each money state has a colour and an icon token; colour is never the only signal | Section 5 and `moneyStates.*.colorOnly: false`; the checker fails if an icon or label key is missing |
+| Text/background pairs meet the contrast target | `node scripts/check-contrast.mjs` and `dist/contrast-report.md` |
+| Changing a token updates both apps in one build | One `tokens.json` change regenerates both JS and CSS; no app holds a raw value |
+
+## 8. Change process
+
+1. Change `tokens.json`, never a generated file.
+2. Run `node scripts/build.mjs` and `node scripts/check-contrast.mjs`.
+3. Open a PR reviewed by P3 and P4; include the updated contrast report.
+4. A new hex that fails contrast is not merged.
+5. A new money state needs an icon, a label key and a helper key before it is valid.
+6. Generated `dist/` files are committed so the docs repo can be consumed without a workspace build.
+
+## 9. Governance and constraints
+
+- Light theme only in v1. The tokens are semantic, so a dark theme can be a later token-set swap; no component hard-codes a hex.
+- Fonts are IBM Plex Sans Arabic and IBM Plex Sans; licences must be verified before bundling `[CONFIRM]`.
+- The icon family is not chosen yet; only the icon token names are fixed. The UI package maps names to the chosen open-licence set.
+- No one-off colour, size or shadow is allowed in a screen.
+- The Simulation violet is reserved for the banner only.
+- Red is reserved for Problem reported and errors; amber for held; green for released and success.
+
+## Open questions
+
+1. Which icon family is approved after the licence check, and do the 14 icon names map cleanly?
+2. Are IBM Plex fonts approved for bundling, and is the Arabic shaping acceptable on the three test devices?
+3. Does “olive” in the P3 ticket mean the green family in `DS02`, or a separate warm green token?
+4. Should the package ship a `dist/tokens.module.css` for Next.js CSS modules?
+5. Is a 4 dp base unit enough for the ops console at 1024 px, or does it need a separate web density token?
+6. Do we add dark tokens after the pilot, and who owns the second contrast validation?
