@@ -1,5 +1,6 @@
 import type { Lang } from '@wassla/ui';
 import { buyerArTN, buyerEn, buyerFr } from './buyer-messages';
+import { buyerPayArTN, buyerPayEn, buyerPayFr } from './buyer-pay-messages';
 import { navArTN, navEn, navFr } from './nav-messages';
 
 /**
@@ -233,6 +234,7 @@ const en = {
     'No internet. Your transactions are safe. Try again when you are online.',
   ...buyerEn,
   ...navEn,
+  ...buyerPayEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -477,6 +479,7 @@ const fr: Record<MessageKey, string> = {
     'Pas d’internet. Vos transactions sont en sécurité. Réessayez une fois en ligne.',
   ...buyerFr,
   ...navFr,
+  ...buyerPayFr,
 };
 
 // [CONFIRM] every string below needs native Tunisian review.
@@ -702,6 +705,7 @@ const arTN: Record<MessageKey, string> = {
   'transactions.error.offline': 'ما فماش إنترنت. المعاملات متاعك في أمان. عاود وين ترجع أونلاين.',
   ...buyerArTN,
   ...navArTN,
+  ...buyerPayArTN,
 };
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, fr, 'ar-TN': arTN };

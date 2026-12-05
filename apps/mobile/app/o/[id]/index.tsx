@@ -13,6 +13,7 @@ export default function BuyerOrder() {
       autoLanguage
       onArrived={() => router.push({ pathname: '/o/[id]/confirm', params })}
       onProblem={() => router.push({ pathname: '/o/[id]/problem', params })}
+      onPay={() => router.push({ pathname: '/o/[id]/pay', params })}
     />
   );
 }

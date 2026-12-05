@@ -12,6 +12,7 @@ export const buyerEn = {
     'Your payment is held by our partner bank. Your card details never reach Wassla.',
   'buyer.loading': 'Loading…',
   'buyer.action.retry': 'Try again',
+  'buyer.order.action.pay': 'Pay now',
   'buyer.action.back': 'Back',
 
   'buyer.link.sold': 'Sold by {name}',
@@ -101,8 +102,7 @@ export const buyerEn = {
   'buyer.state.EXPIRED': 'Expired',
   'buyer.state.UNKNOWN': 'Updating',
 
-  'buyer.next.CREATED':
-    'Nothing was charged. The payment step is not available in this version yet.',
+  'buyer.next.CREATED': 'Nothing was charged yet. Pay to place your order.',
   'buyer.next.AWAITING_PAYMENT':
     'We are waiting for your payment. If you already paid, this page updates by itself. Do not pay twice.',
   'buyer.next.PAID_HELD': 'Your money is held by the bank. The seller will ship your order.',
@@ -175,6 +175,7 @@ export const buyerFr: Record<BuyerKey, string> = {
     'Votre paiement est conservé par notre banque partenaire. Vos données de carte n’atteignent jamais Wassla.',
   'buyer.loading': 'Chargement…',
   'buyer.action.retry': 'Réessayer',
+  'buyer.order.action.pay': 'Payer maintenant',
   'buyer.action.back': 'Retour',
 
   'buyer.link.sold': 'Vendu par {name}',
@@ -271,8 +272,7 @@ export const buyerFr: Record<BuyerKey, string> = {
   'buyer.state.EXPIRED': 'Expirée',
   'buyer.state.UNKNOWN': 'Mise à jour',
 
-  'buyer.next.CREATED':
-    'Rien n’a été débité. L’étape de paiement n’est pas encore disponible dans cette version.',
+  'buyer.next.CREATED': 'Rien n’a encore été débité. Payez pour passer votre commande.',
   'buyer.next.AWAITING_PAYMENT':
     'Nous attendons votre paiement. Si vous avez déjà payé, cette page se met à jour toute seule. Ne payez pas deux fois.',
   'buyer.next.PAID_HELD':
@@ -349,6 +349,7 @@ export const buyerArTN: Record<BuyerKey, string> = {
     'فلوسك يحفظهم البنك الشريك متاعنا. معلومات الكارطة متاعك عمرها ما توصل لـ Wassla.',
   'buyer.loading': 'تحميل…',
   'buyer.action.retry': 'عاود جرّب',
+  'buyer.order.action.pay': 'خلّص توّا',
   'buyer.action.back': 'ارجع',
 
   'buyer.link.sold': 'البايع: {name}',
@@ -435,7 +436,7 @@ export const buyerArTN: Record<BuyerKey, string> = {
   'buyer.state.EXPIRED': 'وفات وقتو',
   'buyer.state.UNKNOWN': 'تحديث',
 
-  'buyer.next.CREATED': 'ما تخصمش شي. مرحلة الدفع مازالت ما تفتحتش في النسخة هذي.',
+  'buyer.next.CREATED': 'مازال ما تخصم شي. خلّص باش تثبّت الطلب متاعك.',
   'buyer.next.AWAITING_PAYMENT':
     'نستنّاو في الخلاص متاعك. إذا خلّصت من قبل، الصفحة هذي تتحدّث وحدها. ما تخلّصش زوز مرّات.',
   'buyer.next.PAID_HELD': 'فلوسك محفوظة عند البنك. البايع باش يبعثلك الطلب.',
