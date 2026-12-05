@@ -4,6 +4,7 @@ import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { SectionNav, type Section } from '../../components/SectionNav';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDate, formatEuro } from '../../lib/money-input';
@@ -83,6 +84,7 @@ export function LinksScreen({
   return (
     <Screen>
       <SectionNav active="links" onNavigate={onNavigate} />
+      <SimulationNotice />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text variant="title-l">{t('links.title')}</Text>
         <Button label={t('links.action.new')} onPress={onCreate} testID="new-link" />

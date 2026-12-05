@@ -15,6 +15,7 @@ import {
 } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { SectionNav, type Section } from '../../components/SectionNav';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
@@ -105,6 +106,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section)
   return (
     <Screen>
       <SectionNav active="settings" onNavigate={onNavigate} />
+      <SimulationNotice />
       <Text variant="title-l">{t('settings.title')}</Text>
 
       {saveError ? (
