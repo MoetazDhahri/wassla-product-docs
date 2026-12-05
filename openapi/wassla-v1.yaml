@@ -1,0 +1,2014 @@
+openapi: 3.1.0
+info:
+  title: Wassla API
+  version: 0.1.0
+  summary: Contract-first API for the Wassla seller app, buyer checkout and internal ops console.
+  description: |
+    # Wassla API v0
+
+    This file is the single API contract (`M-30`, `ADR-017`). No endpoint is
+    implemented before it is documented here. The mock server and
+    `@wassla/api-client` are generated from this file.
+
+    ## Conventions
+
+    - **Base path.** Every business endpoint path starts with `/v1`. The server
+      URL is the host only, so the Prism mock and the real API expose the same
+      URL shape.
+    - **Money.** Amounts are integer minor units plus an ISO 4217 currency code,
+      always together (`amount_minor`, `currency`). EUR is stored in cents, TND
+      in millimes. Decimals and formatted money strings never cross the API.
+    - **Time.** UTC ISO 8601 with an offset. Dates without a time use the
+      seller's local calendar date.
+    - **Errors.** Every non-2xx response uses the `Problem` shape with a stable
+      `code`, a translatable `message_key`, a safe English `detail` and a
+      `trace_id`.
+    - **Idempotency.** Every POST, PUT, PATCH and DELETE requires an
+      `Idempotency-Key` header of 8 to 64 characters. Replaying the same key and
+      body returns the first response; the same key with a different body
+      returns `idempotency_key_reuse`.
+    - **Pagination.** Cursor based: `limit` (default 25, maximum 100) and
+      `cursor`. Responses return `items` and `next_cursor` (absent at the end).
+    - **Language.** `Accept-Language` accepts `ar-TN`, `fr` and `en`. Errors
+      carry message keys; clients translate them.
+    - **Tracing and environment.** The server returns `X-Trace-Id` and the
+      environment metadata endpoint lets clients render the simulation banner
+      (`M-26`).
+
+    ## Contract rules
+
+    1. Adding a field, endpoint or enum value is backward compatible.
+    2. Removing or changing a field is a breaking change and needs `/v2` or a
+       reviewed version flag.
+    3. Clients ignore unknown fields and tolerate new enum values.
+    4. A schema change that affects a client updates this file in the same pull
+       request.
+  contact:
+    name: Wassla P2 Trust & Platform
+    url: https://github.com/MoetazDhahri/wassla-product-docs
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:4000
+    description: Local API
+  - url: https://sandbox-api.wassla.example
+    description: Sandbox API (simulation only)
+tags:
+  - name: meta
+    description: Health, environment and client configuration. Public.
+  - name: auth
+    description: OTP sign-in, token refresh, logout and step-up.
+  - name: profile
+    description: The signed-in seller, limits and preferences.
+  - name: links
+    description: Payment links created by a seller.
+  - name: orders
+    description: Buyer checkout and seller order views.
+  - name: disputes
+    description: Buyer problem reports and the Ops dispute queue.
+  - name: ops
+    description: Staff-only queues, cases and sandbox controls.
+security:
+  - sellerAuth: []
+paths:
+  /v1/meta/health:
+    get:
+      tags: [meta]
+      operationId: getHealth
+      summary: Liveness and readiness
+      security: []
+      responses:
+        '200':
+          description: The API is up.
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/TraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                version: 0.1.0
+                checks:
+                  database: ok
+                  redis: ok
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/meta/environment:
+    get:
+      tags: [meta]
+      operationId: getEnvironment
+      summary: Environment name, simulation flag and clock mode
+      security: []
+      responses:
+        '200':
+          description: Environment metadata for the simulation banner.
+          headers:
+            X-Environment:
+              $ref: '#/components/headers/Environment'
+            X-Trace-Id:
+              $ref: '#/components/headers/TraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvironmentInfo'
+              example:
+                environment: local
+                simulation: true
+                clock_mode: ACCELERATED
+                api_version: 0.1.0
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/meta/app-config:
+    get:
+      tags: [meta]
+      operationId: getAppConfig
+      summary: Minimum app version, languages and feature flags
+      security: []
+      responses:
+        '200':
+          description: Public client configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppConfig'
+              example:
+                minimum_app_version: 0.1.0
+                languages: [ar-TN, fr, en]
+                feature_flags:
+                  assistant: false
+                  wallet: false
+                  cards: false
+                brand_config_version: 1
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/auth/otp/request:
+    post:
+      tags: [auth]
+      operationId: requestOtp
+      summary: Send a one-time code (sandbox rail in local and sandbox)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpRequest'
+            example:
+              phone_number: '+21620000000'
+      responses:
+        '201':
+          description: The challenge was created and the code was sent.
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/TraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpChallenge'
+              example:
+                challenge_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a101
+                expires_at: '2026-12-05T18:25:00Z'
+                resend_after_seconds: 60
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/auth/otp/verify:
+    post:
+      tags: [auth]
+      operationId: verifyOtp
+      summary: Verify a one-time code and return tokens
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpVerify'
+            example:
+              challenge_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a101
+              code: '123456'
+      responses:
+        '200':
+          description: The code was accepted; a new user starts at KYC level L0.
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/TraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+              example:
+                access_token: eyJhbGciOiJIUzI1NiJ9.example
+                refresh_token: 018f0f47-6a1e-7c55-9f31-3f0a4f24a102
+                token_type: Bearer
+                expires_in: 900
+                seller:
+                  id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                  display_name: Hamdi
+                  kyc_level: L0
+                  language: ar-TN
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/auth/token/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshToken
+      summary: Rotate a refresh token
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+                  minLength: 16
+            example:
+              refresh_token: 018f0f47-6a1e-7c55-9f31-3f0a4f24a102
+      responses:
+        '200':
+          description: A rotated access and refresh token pair.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+              example:
+                access_token: eyJhbGciOiJIUzI1NiJ9.refreshed
+                refresh_token: 018f0f47-6a1e-7c55-9f31-3f0a4f24a202
+                token_type: Bearer
+                expires_in: 900
+                seller:
+                  id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                  display_name: Hamdi
+                  kyc_level: L1
+                  language: ar-TN
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Revoke the current session
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The current session is revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/me:
+    get:
+      tags: [profile]
+      operationId: getProfile
+      summary: The signed-in seller profile and settings
+      responses:
+        '200':
+          description: Seller profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerProfile'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                display_name: Hamdi
+                activity_type: clothing
+                governorate: Tunis
+                language: ar-TN
+                currency: EUR
+                kyc_level: L1
+                notification_preferences:
+                  push: true
+                  sms: true
+                  email: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [profile]
+      operationId: updateProfile
+      summary: Update the seller profile and settings
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SellerProfileUpdate'
+            example:
+              language: fr
+              currency: EUR
+              notification_preferences:
+                push: true
+                sms: false
+                email: true
+      responses:
+        '200':
+          description: Updated seller profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerProfile'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                display_name: Hamdi
+                activity_type: clothing
+                governorate: Tunis
+                language: fr
+                currency: EUR
+                kyc_level: L1
+                notification_preferences:
+                  push: true
+                  sms: false
+                  email: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/limits:
+    get:
+      tags: [profile]
+      operationId: getLimits
+      summary: Per-order and monthly limits and current usage
+      responses:
+        '200':
+          description: Limits for the seller's current KYC level.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Limits'
+              example:
+                level: L1
+                per_order_minor: 30000
+                monthly_minor: 100000
+                used_this_month_minor: 8000
+                remaining_this_month_minor: 92000
+                currency: EUR
+                resets_at: '2027-01-01T00:00:00+01:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/links:
+    get:
+      tags: [links]
+      operationId: listLinks
+      summary: List the seller's payment links
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: A page of links.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                    slug: hamdi-shirt-80
+                    title: Chemise coton
+                    amount_minor: 7000
+                    currency: EUR
+                    shipping_minor: 1000
+                    quantity_available: 1
+                    status: ACTIVE
+                    created_at: '2026-12-05T18:00:00Z'
+                    expires_at: '2026-12-12T18:00:00Z'
+                    share_url: https://wassla.example/p/hamdi-shirt-80
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [links]
+      operationId: createLink
+      summary: Create a payment link (limits checked before creation)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLinkRequest'
+            example:
+              title: Chemise coton
+              amount_minor: 7000
+              currency: EUR
+              shipping_minor: 1000
+              quantity: 1
+              description: Chemise en coton, taille M.
+      responses:
+        '201':
+          description: The link was created.
+          headers:
+            Location:
+              description: URL of the created link.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                slug: hamdi-shirt-80
+                title: Chemise coton
+                amount_minor: 7000
+                currency: EUR
+                shipping_minor: 1000
+                quantity_available: 1
+                status: ACTIVE
+                created_at: '2026-12-05T18:00:00Z'
+                expires_at: '2026-12-12T18:00:00Z'
+                share_url: https://wassla.example/p/hamdi-shirt-80
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/links/{id}:
+    get:
+      tags: [links]
+      operationId: getLink
+      summary: Link detail
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                slug: hamdi-shirt-80
+                title: Chemise coton
+                amount_minor: 7000
+                currency: EUR
+                shipping_minor: 1000
+                quantity_available: 0
+                status: SOLD_OUT
+                created_at: '2026-12-05T18:00:00Z'
+                expires_at: '2026-12-12T18:00:00Z'
+                share_url: https://wassla.example/p/hamdi-shirt-80
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [links]
+      operationId: updateLink
+      summary: Edit a link while no paid order exists
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLinkRequest'
+            example:
+              title: Chemise coton (nouvelle taille)
+              amount_minor: 7500
+      responses:
+        '200':
+          description: Updated link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                slug: hamdi-shirt-80
+                title: Chemise coton (nouvelle taille)
+                amount_minor: 7500
+                currency: EUR
+                shipping_minor: 1000
+                quantity_available: 1
+                status: ACTIVE
+                created_at: '2026-12-05T18:00:00Z'
+                expires_at: '2026-12-12T18:00:00Z'
+                share_url: https://wassla.example/p/hamdi-shirt-80
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/links/{id}/disable:
+    post:
+      tags: [links]
+      operationId: disableLink
+      summary: Disable a payment link
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The link is disabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                slug: hamdi-shirt-80
+                title: Chemise coton
+                amount_minor: 7000
+                currency: EUR
+                shipping_minor: 1000
+                quantity_available: 1
+                status: DISABLED
+                created_at: '2026-12-05T18:00:00Z'
+                expires_at: '2026-12-12T18:00:00Z'
+                share_url: https://wassla.example/p/hamdi-shirt-80
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/public/links/{slug}:
+    get:
+      tags: [links]
+      operationId: getPublicLink
+      summary: Public checkout data for a link
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Public link and seller preview.
+          headers:
+            Cache-Control:
+              description: Public link data may be cached for 60 seconds.
+              schema:
+                type: string
+                example: public, max-age=60
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicLink'
+              example:
+                slug: hamdi-shirt-80
+                title: Chemise coton
+                amount_minor: 7000
+                currency: EUR
+                shipping_minor: 1000
+                quantity_available: 1
+                seller:
+                  display_name: Hamdi
+                  level: L1
+                  completed_orders: 12
+                destination_countries: [FR, IT, DE]
+                terms_version: 2026-12-01
+                simulation: true
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          description: The link expired or was disabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: https://errors.wassla.example/link-expired
+                code: not_found
+                status: 410
+                message_key: link.expired
+                detail: This payment link is no longer available.
+                trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a401
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/public/links/{slug}/orders:
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Create an order from the buyer checkout form
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+            example:
+              buyer_email: buyer@example.com
+              buyer_name: Camille
+              address:
+                line1: 12 rue de la Paix
+                line2: null
+                postal_code: '75002'
+                city: Paris
+                country: FR
+              quantity: 1
+              language: fr
+              accept_terms: true
+      responses:
+        '201':
+          description: Order created; the buyer token authorises this order only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyerOrderCreated'
+              example:
+                buyer_token: 018f0f47-6a1e-7c55-9f31-3f0a4f24a501
+                order:
+                  id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                  public_ref: WSL-7F2K9Q
+                  state: CREATED
+                  total_minor: 8000
+                  currency: EUR
+                  created_at: '2026-12-05T18:10:00Z'
+                  confirm_deadline: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/public/orders/{id}:
+    get:
+      tags: [orders]
+      operationId: getBuyerOrder
+      summary: The buyer's order view and timeline
+      security:
+        - buyerToken: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Buyer order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyerOrder'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                state: PAID_HELD
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                confirm_deadline: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/public/orders/{id}/confirm-delivery:
+    post:
+      tags: [orders]
+      operationId: confirmDelivery
+      summary: The buyer confirms the order arrived
+      security:
+        - buyerToken: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The order is confirmed and release is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyerOrder'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                state: CONFIRMED
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                confirm_deadline: '2026-12-10T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/public/orders/{id}/disputes:
+    post:
+      tags: [disputes]
+      operationId: openDispute
+      summary: Open a dispute and freeze release
+      security:
+        - buyerToken: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenDisputeRequest'
+            example:
+              reason: NOT_RECEIVED
+              text: Le colis n'est jamais arrivÃ©.
+              buyer_contact: buyer@example.com
+      responses:
+        '201':
+          description: The dispute is open; release is frozen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: OPEN
+                reason: NOT_RECEIVED
+                opened_at: '2026-12-05T18:20:00Z'
+                response_due_at: '2026-12-08T18:20:00Z'
+                decision_deadline: '2026-12-12T18:20:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders:
+    get:
+      tags: [orders]
+      operationId: listOrders
+      summary: List the seller's orders
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/OrderState'
+      responses:
+        '200':
+          description: A page of orders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    public_ref: WSL-7F2K9Q
+                    seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                    link_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                    state: PAID_HELD
+                    total_minor: 8000
+                    currency: EUR
+                    created_at: '2026-12-05T18:10:00Z'
+                    updated_at: '2026-12-05T18:12:00Z'
+                    version: 3
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}:
+    get:
+      tags: [orders]
+      operationId: getOrder
+      summary: Order detail for the seller
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Seller order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                state: PAID_HELD
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:12:00Z'
+                version: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/events:
+    get:
+      tags: [orders]
+      operationId: listOrderEvents
+      summary: Immutable event timeline for one order
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Ordered events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderEventList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a701
+                    type: order.created
+                    actor_type: buyer
+                    created_at: '2026-12-05T18:10:00Z'
+                    payload:
+                      order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a702
+                    type: order.paid
+                    actor_type: partner
+                    created_at: '2026-12-05T18:12:00Z'
+                    payload:
+                      order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                      total_minor: 8000
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/ops/orders:
+    get:
+      tags: [ops]
+      operationId: listOpsOrders
+      summary: Ops order queue with filters
+      security:
+        - staffAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/OrderState'
+      responses:
+        '200':
+          description: A page of orders for Ops.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    public_ref: WSL-7F2K9Q
+                    seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                    link_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a301
+                    state: DISPUTED
+                    total_minor: 8000
+                    currency: EUR
+                    created_at: '2026-12-05T18:10:00Z'
+                    updated_at: '2026-12-05T18:20:00Z'
+                    version: 4
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/ops/disputes:
+    get:
+      tags: [disputes, ops]
+      operationId: listOpsDisputes
+      summary: Ops dispute queue sorted by age
+      security:
+        - staffAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of disputes with deadlines.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputeList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                    order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    state: OPEN
+                    reason: NOT_RECEIVED
+                    opened_at: '2026-12-05T18:20:00Z'
+                    response_due_at: '2026-12-08T18:20:00Z'
+                    decision_deadline: '2026-12-12T18:20:00Z'
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/ops/kyc/cases:
+    get:
+      tags: [ops]
+      operationId: listKycCases
+      summary: KYC review queue
+      security:
+        - staffAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of KYC cases with age timers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KycCaseList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a801
+                    seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                    level: L1
+                    status: SUBMITTED
+                    submitted_at: '2026-12-05T09:00:00Z'
+                    age_hours: 9
+                    documents: [ID_FRONT, ID_BACK, SELFIE, RIB]
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/sandbox/clock:
+    get:
+      tags: [ops]
+      operationId: getSandboxClock
+      summary: Current sandbox clock mode and simulated date
+      security:
+        - staffAuth: []
+      responses:
+        '200':
+          description: Sandbox clock state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SandboxClock'
+              example:
+                mode: ACCELERATED
+                factor: 1440
+                simulated_at: '2026-12-08T12:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    sellerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Seller access token from OTP sign-in (15 minutes).
+    buyerToken:
+      type: http
+      scheme: bearer
+      description: Signed token scoped to one order.
+    staffAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Staff access token with multi-factor sign-in.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Unique key of 8 to 64 characters for every state-changing request.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 64
+      example: 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: Response language.
+      schema:
+        type: string
+        enum: [ar-TN, fr, en]
+        default: ar-TN
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size, default 25, maximum 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from the previous page.
+      schema:
+        type: string
+        minLength: 1
+    OrderState:
+      name: state
+      in: query
+      required: false
+      description: Filter by order state.
+      schema:
+        $ref: '#/components/schemas/OrderState'
+    LinkId:
+      name: id
+      in: path
+      required: true
+      description: Link identifier.
+      schema:
+        type: string
+        format: uuid
+    OrderId:
+      name: id
+      in: path
+      required: true
+      description: Order identifier.
+      schema:
+        type: string
+        format: uuid
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: Public link slug.
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9-]{2,63}$'
+  headers:
+    TraceId:
+      description: Correlation identifier for logs and support.
+      schema:
+        type: string
+        format: uuid
+    Environment:
+      description: Environment that served the request.
+      schema:
+        type: string
+        enum: [local, sandbox, staging, test]
+  responses:
+    BadRequest:
+      description: Malformed or invalid input.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/validation-failed
+            code: validation_failed
+            status: 400
+            message_key: error.validation_failed
+            detail: The request body is not valid.
+            errors:
+              - field: amount_minor
+                code: invalid_type
+                message_key: error.amount_invalid
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a401
+    Unauthorized:
+      description: Missing or expired credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/unauthenticated
+            code: unauthenticated
+            status: 401
+            message_key: error.unauthenticated
+            detail: Sign in again to continue.
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a402
+    Forbidden:
+      description: Role, ownership or KYC level check failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/forbidden
+            code: forbidden
+            status: 403
+            message_key: error.forbidden
+            detail: You do not have access to this resource.
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a403
+    NotFound:
+      description: Unknown or not owned; never reveals another user's data.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/not-found
+            code: not_found
+            status: 404
+            message_key: error.not_found
+            detail: The requested resource was not found.
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a404
+    Conflict:
+      description: Idempotency, version or state-transition conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/invalid-state-transition
+            code: invalid_state_transition
+            status: 409
+            message_key: error.invalid_state_transition
+            detail: The order cannot move to that state.
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a405
+    UnprocessableEntity:
+      description: A business rule refused the request.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/limit-exceeded
+            code: limit_exceeded
+            status: 422
+            message_key: error.limit_exceeded
+            detail: The amount is above the seller's current limit.
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a406
+    TooManyRequests:
+      description: Rate limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/rate-limited
+            code: rate_limited
+            status: 429
+            message_key: error.rate_limited
+            detail: Too many requests; retry later.
+            retry_after_seconds: 60
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a407
+    InternalError:
+      description: Defect; the trace identifier is returned for support.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/internal-error
+            code: internal_error
+            status: 500
+            message_key: error.internal_error
+            detail: Something went wrong. Quote the trace identifier.
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a408
+    ServiceUnavailable:
+      description: A dependency is unavailable; retry with the same key where safe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.wassla.example/partner-unavailable
+            code: partner_unavailable
+            status: 503
+            message_key: error.partner_unavailable
+            detail: The partner is unavailable; retry with the same idempotency key.
+            retry_after_seconds: 30
+            trace_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a409
+  schemas:
+    Currency:
+      type: string
+      enum: [EUR, TND]
+    Language:
+      type: string
+      enum: [ar-TN, fr, en]
+    KycLevel:
+      type: string
+      enum: [L0, L1, L2, L3]
+    OrderState:
+      type: string
+      enum:
+        - CREATED
+        - AWAITING_PAYMENT
+        - PAID_HELD
+        - SHIPPED
+        - DELIVERED_PENDING
+        - CONFIRMED
+        - RELEASED
+        - DISPUTED
+        - REFUNDED
+        - CANCELLED
+        - EXPIRED
+    LinkStatus:
+      type: string
+      enum: [ACTIVE, DISABLED, EXPIRED, SOLD_OUT]
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, code, status, message_key, trace_id]
+      properties:
+        type:
+          type: string
+          format: uri
+        code:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        message_key:
+          type: string
+        detail:
+          type: string
+          description: Safe English text for developers, never personal data.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemField'
+        trace_id:
+          type: string
+        retry_after_seconds:
+          type: integer
+          minimum: 0
+    ProblemField:
+      type: object
+      additionalProperties: false
+      required: [field, code, message_key]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message_key:
+          type: string
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    EnvironmentInfo:
+      type: object
+      additionalProperties: false
+      required: [environment, simulation, clock_mode, api_version]
+      properties:
+        environment:
+          type: string
+          enum: [local, sandbox, staging, test]
+        simulation:
+          type: boolean
+        clock_mode:
+          type: string
+          enum: [REAL, ACCELERATED, MANUAL]
+        api_version:
+          type: string
+    AppConfig:
+      type: object
+      additionalProperties: false
+      required: [minimum_app_version, languages, feature_flags, brand_config_version]
+      properties:
+        minimum_app_version:
+          type: string
+        languages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Language'
+        feature_flags:
+          type: object
+          additionalProperties:
+            type: boolean
+        brand_config_version:
+          type: integer
+    OtpRequest:
+      type: object
+      additionalProperties: false
+      required: [phone_number]
+      properties:
+        phone_number:
+          type: string
+          pattern: '^\+[1-9][0-9]{7,14}$'
+          example: '+21620000000'
+    OtpChallenge:
+      type: object
+      additionalProperties: false
+      required: [challenge_id, expires_at, resend_after_seconds]
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        resend_after_seconds:
+          type: integer
+          minimum: 0
+    OtpVerify:
+      type: object
+      additionalProperties: false
+      required: [challenge_id, code]
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+    SellerSummary:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, kyc_level, language]
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        kyc_level:
+          $ref: '#/components/schemas/KycLevel'
+        language:
+          $ref: '#/components/schemas/Language'
+    AuthTokens:
+      type: object
+      additionalProperties: false
+      required: [access_token, refresh_token, token_type, expires_in, seller]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
+        seller:
+          $ref: '#/components/schemas/SellerSummary'
+    SellerProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - display_name
+        - activity_type
+        - governorate
+        - language
+        - currency
+        - kyc_level
+        - notification_preferences
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        activity_type:
+          type: string
+        governorate:
+          type: string
+        language:
+          $ref: '#/components/schemas/Language'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        kyc_level:
+          $ref: '#/components/schemas/KycLevel'
+        notification_preferences:
+          $ref: '#/components/schemas/NotificationPreferences'
+    SellerProfileUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        activity_type:
+          type: string
+        governorate:
+          type: string
+        language:
+          $ref: '#/components/schemas/Language'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        notification_preferences:
+          $ref: '#/components/schemas/NotificationPreferences'
+    NotificationPreferences:
+      type: object
+      additionalProperties: false
+      required: [push, sms, email]
+      properties:
+        push:
+          type: boolean
+        sms:
+          type: boolean
+        email:
+          type: boolean
+    Limits:
+      type: object
+      additionalProperties: false
+      required:
+        - level
+        - per_order_minor
+        - monthly_minor
+        - used_this_month_minor
+        - remaining_this_month_minor
+        - currency
+        - resets_at
+      properties:
+        level:
+          $ref: '#/components/schemas/KycLevel'
+        per_order_minor:
+          type: integer
+          minimum: 0
+        monthly_minor:
+          type: integer
+          minimum: 0
+        used_this_month_minor:
+          type: integer
+          minimum: 0
+        remaining_this_month_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+        resets_at:
+          type: string
+          format: date-time
+    Link:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - title
+        - amount_minor
+        - currency
+        - shipping_minor
+        - quantity_available
+        - status
+        - created_at
+        - expires_at
+        - share_url
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        amount_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+        shipping_minor:
+          type: integer
+          minimum: 0
+        quantity_available:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/LinkStatus'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        share_url:
+          type: string
+          format: uri
+    LinkList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+        next_cursor:
+          type: [string, 'null']
+    CreateLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [title, amount_minor, currency, shipping_minor, quantity]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        amount_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+        shipping_minor:
+          type: integer
+          minimum: 0
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+    UpdateLinkRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        amount_minor:
+          type: integer
+          minimum: 0
+        shipping_minor:
+          type: integer
+          minimum: 0
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+    PublicLink:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - title
+        - amount_minor
+        - currency
+        - shipping_minor
+        - quantity_available
+        - seller
+        - destination_countries
+        - terms_version
+        - simulation
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        amount_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+        shipping_minor:
+          type: integer
+          minimum: 0
+        quantity_available:
+          type: integer
+          minimum: 0
+        seller:
+          $ref: '#/components/schemas/PublicSeller'
+        destination_countries:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        terms_version:
+          type: string
+        simulation:
+          type: boolean
+    PublicSeller:
+      type: object
+      additionalProperties: false
+      required: [display_name, level, completed_orders]
+      properties:
+        display_name:
+          type: string
+        level:
+          $ref: '#/components/schemas/KycLevel'
+        completed_orders:
+          type: integer
+          minimum: 0
+    Address:
+      type: object
+      additionalProperties: false
+      required: [line1, postal_code, city, country]
+      properties:
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        line2:
+          type: [string, 'null']
+          maxLength: 200
+        postal_code:
+          type: string
+          minLength: 1
+          maxLength: 20
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        country:
+          type: string
+          pattern: '^[A-Z]{2}$'
+    CreateOrderRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - buyer_email
+        - buyer_name
+        - address
+        - quantity
+        - language
+        - accept_terms
+      properties:
+        buyer_email:
+          type: string
+          format: email
+        buyer_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        address:
+          $ref: '#/components/schemas/Address'
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+        language:
+          $ref: '#/components/schemas/Language'
+        accept_terms:
+          type: boolean
+          const: true
+    BuyerOrder:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - public_ref
+        - state
+        - total_minor
+        - currency
+        - created_at
+        - confirm_deadline
+      properties:
+        id:
+          type: string
+          format: uuid
+        public_ref:
+          type: string
+        state:
+          $ref: '#/components/schemas/OrderState'
+        total_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+        created_at:
+          type: string
+          format: date-time
+        confirm_deadline:
+          type: [string, 'null']
+          format: date-time
+    BuyerOrderCreated:
+      type: object
+      additionalProperties: false
+      required: [buyer_token, order]
+      properties:
+        buyer_token:
+          type: string
+        order:
+          $ref: '#/components/schemas/BuyerOrder'
+    Order:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - public_ref
+        - seller_id
+        - link_id
+        - state
+        - total_minor
+        - currency
+        - created_at
+        - updated_at
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        public_ref:
+          type: string
+        seller_id:
+          type: string
+          format: uuid
+        link_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/OrderState'
+        total_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+    OrderList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        next_cursor:
+          type: [string, 'null']
+    OrderEvent:
+      type: object
+      additionalProperties: false
+      required: [id, type, actor_type, created_at, payload]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - order.created
+            - order.payment.started
+            - order.paid
+            - order.shipped
+            - order.delivery.signalled
+            - order.confirmed
+            - order.released
+            - order.cancelled
+            - order.expired
+            - order.refunded
+            - order.disputed
+        actor_type:
+          type: string
+          enum: [seller, buyer, partner, staff, system, agent]
+        created_at:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          additionalProperties: true
+    OrderEventList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderEvent'
+        next_cursor:
+          type: [string, 'null']
+    DisputeReason:
+      type: string
+      enum: [NOT_RECEIVED, NOT_AS_DESCRIBED, DAMAGED, OTHER]
+    DisputeState:
+      type: string
+      enum: [OPEN, SELLER_RESPONDED, UNDER_REVIEW, DECIDED, APPEALED, CLOSED]
+    OpenDisputeRequest:
+      type: object
+      additionalProperties: false
+      required: [reason, text, buyer_contact]
+      properties:
+        reason:
+          $ref: '#/components/schemas/DisputeReason'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        buyer_contact:
+          type: string
+          minLength: 3
+          maxLength: 200
+    Dispute:
+      type: object
+      additionalProperties: false
+      required: [id, order_id, state, reason, opened_at, response_due_at, decision_deadline]
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/DisputeState'
+        reason:
+          $ref: '#/components/schemas/DisputeReason'
+        opened_at:
+          type: string
+          format: date-time
+        response_due_at:
+          type: string
+          format: date-time
+        decision_deadline:
+          type: string
+          format: date-time
+    DisputeList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dispute'
+        next_cursor:
+          type: [string, 'null']
+    KycDocumentKind:
+      type: string
+      enum: [ID_FRONT, ID_BACK, SELFIE, RIB, COMPANY_DOCUMENT, ACTIVITY_PROOF]
+    KycCase:
+      type: object
+      additionalProperties: false
+      required: [id, seller_id, level, status, submitted_at, age_hours, documents]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seller_id:
+          type: string
+          format: uuid
+        level:
+          $ref: '#/components/schemas/KycLevel'
+        status:
+          type: string
+          enum: [DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED]
+        submitted_at:
+          type: string
+          format: date-time
+        age_hours:
+          type: integer
+          minimum: 0
+          description: Hours since submission; highlighted after 24.
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/KycDocumentKind'
+    KycCaseList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KycCase'
+        next_cursor:
+          type: [string, 'null']
+    SandboxClock:
+      type: object
+      additionalProperties: false
+      required: [mode, factor, simulated_at]
+      properties:
+        mode:
+          type: string
+          enum: [REAL, ACCELERATED, MANUAL]
+        factor:
+          type: integer
+          minimum: 1
+        simulated_at:
+          type: string
+          format: date-time
