@@ -1707,7 +1707,10 @@
                 "onCard": { "type": "integer" }
               }
             }
-          }
+          },
+          "capMinorEur": { "type": "integer" },
+          "projectedMinorEur": { "type": "integer" },
+          "remainingMinorEur": { "type": "integer" }
         }
       },
       "LedgerStatement": {

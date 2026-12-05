@@ -413,7 +413,7 @@ async function handle(
   const walletPath = path.match(/^\/v1\/sellers\/([^/]+)\/wallet$/);
   if (method === 'GET' && walletPath?.[1] !== undefined) {
     sendJson(response, 200, {
-      data: context.orders.wallet(decodeURIComponent(walletPath[1])),
+      data: context.wallet.walletView(decodeURIComponent(walletPath[1])),
     });
     return;
   }

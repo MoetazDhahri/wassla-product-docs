@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 npm install
 npm run build
-npm test          # 149 tests across the domain and the service
+npm test          # 151 tests across the domain and the service
 npm start         # http://localhost:4000
 ```
 
@@ -182,6 +182,10 @@ stable machine code from `packages/domain`.
 16. **Tokenization is a documented 501.** C-13 needs the partner tokenization
     API; the route fails closed with `TOKENIZATION_UNAVAILABLE`. C-15 real
     wallets are reported as unavailable by `/v1/config`.
+17. **P1-041 cap decision.** Per `BR-LIM-03` / CP-4, a release is never blocked
+    by the wallet cap; only top-ups and Ops credits are. Cap breaches write
+    `wallet.cap.breach` and the wallet view returns the remaining room. This
+    intentionally deviates from the P1-041 ticket text.
 
 ## Contract
 

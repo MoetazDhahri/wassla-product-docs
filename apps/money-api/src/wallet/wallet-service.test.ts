@@ -13,6 +13,7 @@ const SELLER = 'seller-hamdi';
 
 function setup(): {
   wallet: WalletService;
+  orders: OrderService;
   ledger: LedgerRepository;
   clock: Clock;
   db: ReturnType<typeof openDatabase>;
@@ -27,7 +28,13 @@ function setup(): {
     new SandboxPartnerAdapter(),
     new TimerStore(db),
   );
-  return { wallet: new WalletService(db, ledger, clock, orders), ledger, clock, db };
+  return {
+    wallet: new WalletService(db, ledger, clock, orders),
+    orders,
+    ledger,
+    clock,
+    db,
+  };
 }
 
 test('wallet defaults to L1 and refuses a top-up until L2', () => {
@@ -76,6 +83,70 @@ test('the L2 balance cap is enforced at top-up', () => {
   const view = wallet.getSettings(SELLER);
   assert.equal(view.projectedMinorEur, 500_000);
   assert.equal(view.remainingMinorEur, 0);
+});
+
+test('a cap breach on top-up writes an event and moves no money', () => {
+  const { wallet, ledger, db } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 500_000, ownName: true });
+  const postingsBefore = ledger.countPostings();
+  assert.throws(
+    () => wallet.topUp(SELLER, { amountMinor: 100, ownName: true }),
+    /wallet cap/,
+  );
+  assert.equal(ledger.countPostings(), postingsBefore);
+  const events = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'wallet.cap.breach'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(events.length, 1);
+  const payload = JSON.parse(events[0]!.payload_json) as Record<
+    string,
+    unknown
+  >;
+  assert.equal(payload['operation'], 'TOPUP');
+  assert.equal(payload['capMinor'], 500_000);
+});
+
+test('a release is never blocked by the wallet cap; the view shows zero room', () => {
+  const { wallet, orders, ledger } = setup();
+  wallet.setKycLevel(SELLER, 'L2');
+  wallet.topUp(SELLER, { amountMinor: 495_000, ownName: true });
+  const order = orders.createOrder({
+    sellerId: SELLER,
+    itemTitle: 'Cap release order',
+    unitPriceMinor: 7000,
+    quantity: 1,
+    shippingMinor: 1000,
+  });
+  const started = orders.startPayment(order.id);
+  orders.capture(order.id, {
+    chargeRef: started.payment.chargeRef,
+    signature: started.payment.signature,
+    amountMinor: 8000,
+    currency: 'EUR',
+    timestamp: started.payment.timestamp,
+  });
+  orders.ship(order.id, {
+    carrier: 'Aramex',
+    trackingNumber: 'TN-CAP',
+    parcelPhotoId: 'p1',
+    receiptPhotoId: 'p2',
+  });
+  orders.signalDelivery(order.id, 'CARRIER');
+  const released = orders.confirm(order.id, 'BUYER');
+  assert.equal(released.state, 'RELEASED');
+
+  const view = wallet.walletView(SELLER);
+  const eur = (view['currencies'] as Array<Record<string, unknown>>).find(
+    (row) => row['currency'] === 'EUR',
+  );
+  assert.equal(eur?.['available'], 502_680);
+  assert.equal(view['capMinorEur'], 500_000);
+  assert.equal(view['remainingMinorEur'], 0);
+  assert.equal(ledger.integrityCheck().ok, true);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
 });
 
 test('a non-own-name top-up goes to suspense, then Ops can credit it', () => {

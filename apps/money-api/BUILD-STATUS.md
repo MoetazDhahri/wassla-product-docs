@@ -26,10 +26,17 @@ Status is about this repository, not about merging to `main`.
 
 | Ticket | Gap |
 |---|---|
-| `P1-041` | Release is not held at the cap |
 | `P1-044` | Real partner statement file |
 | `P1-053` | In-app 3-D Secure approval |
 | `S-13` | PDF/QR rendering and P4 scores |
+
+### Decision on `P1-041`
+
+The ticket text says a release that would exceed the cap is held. The team
+decision is to follow `BR-LIM-03` / CP-4 instead: a release is never blocked by
+the cap. Only top-ups and Ops credits are blocked. Each cap breach writes
+`wallet.cap.breach`, and the wallet view returns `capMinorEur`,
+`projectedMinorEur` and `remainingMinorEur`. This deviation is intentional.
 
 ## Not code, or blocked by another owner
 
@@ -69,3 +76,4 @@ The work is a stack of feature branches (no merge to `main`):
 22. `feat/p1-037-seed-all-states`
 23. `feat/p1-011-hosted-payment`
 24. `feat/p1-018-webhook-timestamp`
+25. `feat/p1-041-cap-room`

@@ -151,6 +151,18 @@ export class WalletService {
     };
   }
 
+  walletView(sellerId: string): Record<string, unknown> {
+    const wallet = this.orders.wallet(sellerId);
+    const view = this.getSettings(sellerId);
+    return {
+      sellerId,
+      currencies: wallet.currencies,
+      capMinorEur: view.capMinorEur,
+      projectedMinorEur: view.projectedMinorEur,
+      remainingMinorEur: view.remainingMinorEur,
+    };
+  }
+
   updateSettings(
     sellerId: string,
     input: UpdateSettingsInput,
@@ -280,6 +292,7 @@ export class WalletService {
     const cap = LEVEL_CAP_MINOR_EUR[settings.kycLevel];
     const projected = this.projectedBalanceMinor(sellerId) + amount.minor;
     if (projected > cap) {
+      this.emitCapBreach(sellerId, 'TOPUP', cap, projected, amount.minor);
       throw new ValidationError(
         `the top-up would exceed the wallet cap of ${cap} cents`,
       );
@@ -329,6 +342,29 @@ export class WalletService {
 
   /** Ops resolves an own-name mismatch: credit the seller or return the money. */
   resolveTopUp(topUpId: string, action: 'CREDIT' | 'RETURN'): TopUpRecord {
+    const preview = this.getTopUp(topUpId);
+    if (
+      action === 'CREDIT' &&
+      preview.status === 'SUSPENSE' &&
+      preview.resolvedAt === null
+    ) {
+      const settings = this.ensureSettings(preview.sellerId);
+      const cap = LEVEL_CAP_MINOR_EUR[settings.kycLevel];
+      const projected =
+        this.projectedBalanceMinor(preview.sellerId) + preview.amountMinor;
+      if (projected > cap) {
+        this.emitCapBreach(
+          preview.sellerId,
+          'TOPUP_CREDIT',
+          cap,
+          projected,
+          preview.amountMinor,
+        );
+        throw new ValidationError(
+          `crediting this top-up would exceed the wallet cap of ${cap} cents`,
+        );
+      }
+    }
     return withTransaction(this.db, () => {
       const topUp = this.getTopUp(topUpId);
       if (topUp.resolvedAt !== null) return topUp;
@@ -657,8 +693,30 @@ export class WalletService {
     return { reminded };
   }
 
-  private projectedBalanceMinor(sellerId: string): number {
-    const balances = this.ledger.balancesForSeller(sellerId);
+  private emitCapBreach(
+    sellerId: string,
+    operation: 'TOPUP' | 'TOPUP_CREDIT',
+    capMinor: number,
+    projectedMinor: number,
+    attemptedMinor: number,
+  ): void {
+    emitOutbox(this.db, {
+      eventType: 'wallet.cap.breach',
+      aggregateType: 'WALLET',
+      aggregateId: sellerId,
+      aggregateVersion: 0,
+      payload: {
+        sellerId,
+        operation,
+        capMinor,
+        projectedMinor,
+        attemptedMinor,
+      },
+      occurredAt: this.clock.now(),
+    });
+  }
+
+  private projectedBalanceMinor(sellerId: string): number {    const balances = this.ledger.balancesForSeller(sellerId);
     let total = 0;
     for (const row of balances) {
       if (!BALANCE_CODES.has(row.code)) continue;
