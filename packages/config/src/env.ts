@@ -40,6 +40,8 @@ export const envSchema = z.object({
   DOCUMENT_STORAGE_BUCKET: nonEmpty,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   SIMULATION_MODE: booleanFromString,
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+  SENTRY_DSN: z.url().optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
