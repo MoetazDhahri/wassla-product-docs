@@ -238,6 +238,12 @@ describe('OrdersScreen', () => {
     expect(row).not.toMatch(/[٠-٩]/);
     // "Paid, held safely" in darija.
     expect(screen.getByTestId(`state-${order(1).id}`).textContent).toContain('مخلّص');
+
+    // The reference is Latin machine text: inside the Arabic paragraph it must
+    // keep its own left-to-right direction instead of being mirrored.
+    const ref = screen.getByText('WSL-0001');
+    expect(ref.style.direction).toBe('ltr');
+    expect(ref.style.unicodeBidi).toBe('isolate');
   });
 });
 

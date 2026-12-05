@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Button, ChipTabs, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
+import { Identifier } from '../../components/Identifier';
 import { SectionNav, type Section } from '../../components/SectionNav';
 import { SimulationNotice } from '../../components/SimulationBanner';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -193,7 +194,7 @@ function OrderRow({ order, onOpen }: { order: Order; onOpen: () => void }) {
       })}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text variant="heading">{order.public_ref}</Text>
+        <Identifier variant="heading">{order.public_ref}</Identifier>
         <Text variant="heading">{formatEuro(order.total_minor, lang)}</Text>
       </View>
       <Text variant="caption" tone="muted">
