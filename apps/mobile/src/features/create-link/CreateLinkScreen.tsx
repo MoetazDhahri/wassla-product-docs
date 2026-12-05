@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatEuro, parseMoneyInput, parseWholeNumber } from '../../lib/money-input';
+import { ShareLinkCard } from '../links/ShareLinkCard';
 import { submitCreateLink, type Link } from './submit';
 import {
   EMPTY_VALUES,
@@ -98,21 +99,7 @@ export function CreateLinkScreen({ onViewLinks }: { onViewLinks?: () => void } =
       <Screen>
         <Text variant="title-l">{t('createLink.ready.title')}</Text>
         <Text tone="secondary">{t('createLink.ready.body')}</Text>
-        <View
-          style={{
-            gap: space.s2,
-            padding: space.s4,
-            borderRadius: radius.lg,
-            borderWidth: 1,
-            borderColor: color.borderSubtle,
-            backgroundColor: color.surfaceRaised,
-          }}
-        >
-          <Text variant="heading">{created.title}</Text>
-          <Text testID="share-url" tone="secondary" selectable>
-            {created.share_url}
-          </Text>
-        </View>
+        <ShareLinkCard url={created.share_url} title={created.title} />
         {onViewLinks ? (
           <Button
             label={t('createLink.ready.viewLinks')}
