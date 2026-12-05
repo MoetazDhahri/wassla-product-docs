@@ -151,6 +151,40 @@ test('a non-zero reserve withholds part of the release', () => {
   assert.equal(ledger.coverageCheck('EUR').ok, true);
 });
 
+test('a replayed valid capture is accepted once and ignored', () => {
+  const { orders, ledger, db } = setup();
+  const order = createOrder(orders);
+  const started = orders.startPayment(order.id);
+  const input = {
+    chargeRef: started.payment.chargeRef,
+    signature: started.payment.signature,
+    amountMinor: 8000,
+    currency: 'EUR' as const,
+    timestamp: started.payment.timestamp,
+  };
+  const first = orders.capture(order.id, input);
+  assert.equal(first.state, 'PAID_HELD');
+  const postings = ledger.countPostings();
+  const cash = ledger.getBalance('LA-101', undefined, 'EUR').minor;
+  const held = ledger.getBalance('LA-201', SELLER, 'EUR').minor;
+  assert.equal(postings, 1);
+  assert.equal(cash, 8000);
+  assert.equal(held, 8000);
+
+  const second = orders.capture(order.id, input);
+  assert.equal(second.state, 'PAID_HELD');
+  assert.equal(ledger.countPostings(), postings);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, cash);
+  assert.equal(ledger.getBalance('LA-201', SELLER, 'EUR').minor, held);
+
+  const paidEvents = db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM outbox WHERE event_type = 'order.paid'",
+    )
+    .get() as { count: number };
+  assert.equal(paidEvents.count, 1);
+});
+
 test('capture without a timestamp is rejected and audited', () => {
   const { orders, ledger, db } = setup();
   const order = createOrder(orders);
