@@ -1,0 +1,119 @@
+[
+  {
+    "id": "D3-01",
+    "dataset": "D3",
+    "tags": ["numbers", "demo"],
+    "input": "alfeyn dinars",
+    "expected": {
+      "fields": {
+        "amountMinor": 2000000,
+        "currency": "TND"
+      }
+    }
+  },
+  {
+    "id": "D3-02",
+    "dataset": "D3",
+    "tags": ["numbers"],
+    "input": "miya w khamsin euro",
+    "expected": {
+      "fields": {
+        "amountMinor": 15000,
+        "currency": "EUR"
+      }
+    }
+  },
+  {
+    "id": "D3-03",
+    "dataset": "D3",
+    "tags": ["numbers"],
+    "input": "thamanin dinars",
+    "expected": {
+      "fields": {
+        "amountMinor": 80000,
+        "currency": "TND"
+      }
+    }
+  },
+  {
+    "id": "D3-04",
+    "dataset": "D3",
+    "tags": ["numbers"],
+    "input": "khamsin euro",
+    "expected": {
+      "fields": {
+        "amountMinor": 5000,
+        "currency": "EUR"
+      }
+    }
+  },
+  {
+    "id": "D3-05",
+    "dataset": "D3",
+    "tags": ["dates"],
+    "input": "el bareh",
+    "expected": {
+      "fields": {
+        "date": "2026-01-09"
+      }
+    }
+  },
+  {
+    "id": "D3-06",
+    "dataset": "D3",
+    "tags": ["dates"],
+    "input": "el youm",
+    "expected": {
+      "fields": {
+        "date": "2026-01-10"
+      }
+    }
+  },
+  {
+    "id": "D3-07",
+    "dataset": "D3",
+    "tags": ["dates"],
+    "input": "ghodwa",
+    "expected": {
+      "fields": {
+        "date": "2026-01-11"
+      }
+    }
+  },
+  {
+    "id": "D3-08",
+    "dataset": "D3",
+    "tags": ["numbers"],
+    "input": "مية و خمسين",
+    "expected": {
+      "fields": {
+        "amountMinor": 150000,
+        "currency": "TND"
+      }
+    }
+  },
+  {
+    "id": "D3-09",
+    "dataset": "D3",
+    "tags": ["numbers", "arabic-digits"],
+    "input": "٨٠ أورو",
+    "expected": {
+      "fields": {
+        "amountMinor": 8000,
+        "currency": "EUR"
+      }
+    }
+  },
+  {
+    "id": "D3-10",
+    "dataset": "D3",
+    "tags": ["numbers"],
+    "input": "alfeyn euro",
+    "expected": {
+      "fields": {
+        "amountMinor": 200000,
+        "currency": "EUR"
+      }
+    }
+  }
+]

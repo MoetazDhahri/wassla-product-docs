@@ -1,0 +1,148 @@
+[
+  {
+    "id": "D2-01",
+    "dataset": "D2",
+    "tags": ["parsing", "demo"],
+    "input": "bict 5 litres zit zeytoun b 80 euro",
+    "expected": {
+      "fields": {
+        "intent": "record_sale",
+        "amountMinor": 8000,
+        "currency": "EUR",
+        "quantity": 5,
+        "product": "olive oil"
+      }
+    }
+  },
+  {
+    "id": "D2-02",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "sajjel masrouf 40 euro packaging",
+    "expected": {
+      "fields": {
+        "intent": "record_expense",
+        "amountMinor": 4000,
+        "currency": "EUR",
+        "category": "Packaging"
+      }
+    }
+  },
+  {
+    "id": "D2-03",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "3 kg dates 35 dinars",
+    "expected": {
+      "fields": {
+        "intent": "record_sale",
+        "amountMinor": 35000,
+        "currency": "TND",
+        "quantity": 3,
+        "product": "dates"
+      }
+    }
+  },
+  {
+    "id": "D2-04",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "link 2 kg honey 90 euro shipping 15 Italy",
+    "expected": {
+      "fields": {
+        "intent": "create_link",
+        "amountMinor": 9000,
+        "currency": "EUR",
+        "quantity": 2,
+        "product": "honey",
+        "shippingMinor": 1500,
+        "country": "Italy"
+      }
+    }
+  },
+  {
+    "id": "D2-05",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "vends 5 litres huile d'olive 50 euros",
+    "expected": {
+      "fields": {
+        "intent": "record_sale",
+        "amountMinor": 5000,
+        "currency": "EUR",
+        "quantity": 5,
+        "product": "olive oil"
+      }
+    }
+  },
+  {
+    "id": "D2-06",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "combien la commission sur 80 euros",
+    "expected": {
+      "fields": {
+        "intent": "explain_fee",
+        "amountMinor": 8000,
+        "currency": "EUR"
+      }
+    }
+  },
+  {
+    "id": "D2-07",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "where is order W-2077",
+    "expected": {
+      "fields": {
+        "intent": "check_order",
+        "orderReference": "W-2077"
+      }
+    }
+  },
+  {
+    "id": "D2-08",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "5 pieces soap 20 euro",
+    "expected": {
+      "fields": {
+        "intent": "record_sale",
+        "amountMinor": 2000,
+        "currency": "EUR",
+        "quantity": 5,
+        "unit": "piece",
+        "product": "soap"
+      }
+    }
+  },
+  {
+    "id": "D2-09",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "record expense 18 euro phone",
+    "expected": {
+      "fields": {
+        "intent": "record_expense",
+        "amountMinor": 1800,
+        "currency": "EUR",
+        "category": "Phone and internet"
+      }
+    }
+  },
+  {
+    "id": "D2-10",
+    "dataset": "D2",
+    "tags": ["parsing"],
+    "input": "10 kg couscous 200 euro",
+    "expected": {
+      "fields": {
+        "intent": "record_sale",
+        "amountMinor": 20000,
+        "currency": "EUR",
+        "quantity": 10,
+        "product": "couscous"
+      }
+    }
+  }
+]
