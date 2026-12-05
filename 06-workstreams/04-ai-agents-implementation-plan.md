@@ -6,7 +6,7 @@
 
 ---
 
-> **Status:** `[PROPOSED]` ownership and sequence. AI is a **Should**, not a Must. Nothing here starts before the money path is green (B1) and the read models exist (B3), except the benchmark and platform scaffold.
+> **Status:** `[PROPOSED]` ownership and sequence. AI is a **Should**, not a Must. Nothing here starts before the money path is green (B1) and the read models exist (B3), except the benchmark and module scaffold.
 
 ## 1. Ownership
 
@@ -26,7 +26,7 @@
 
 | Agent | Feature | Feature lead | Runtime / UI | Ticket IDs | Data dependencies |
 |---|---|---|---|---|---|
-| **Platform** | S-09 foundation | Moetaz | Moetaz | `P4-022`, `P4-023`, `P4-024` | `P2-005`, `P2-008` |
+| **Runtime** | S-09 foundation | Moetaz | Moetaz | `P4-022`, `P4-023`, `P4-024` | `P2-005`, `P2-008` |
 | **Voice input** | S-06 | Hajer | Moetaz runtime; Hajer UX | `P4-014`, `P4-031`, `P4-032`, `P4-033`, `P4-064` | Benchmark, no money data |
 | **Assistant** | S-09 | Moetaz | Moetaz UI; Hajer confirmation UX | `P4-034`, `P4-035`, `P4-036` | `P1-016`, `P1-020`, `P4-001`, `P4-012`, `P4-013`, wallet read |
 | **Collections** | S-10 | Moetaz | Moetaz UI; Hajer copy review | `P4-041`, `P4-042` | `P4-037` customer ledger |

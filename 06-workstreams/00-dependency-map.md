@@ -142,7 +142,7 @@ flowchart LR
     P4_012["P4-012 History read model"]
     P4_013["P4-013 Dashboard read model"]
     P4_014["P4-014 Speech benchmark"]
-    P4_022["P4-022 AI platform"]
+    P4_022["P4-022 AI module"]
     P4_023["P4-023 Tool registry and gate"]
     P4_028["P4-028 Books backend"]
     P4_030["P4-030 Auto entries"]

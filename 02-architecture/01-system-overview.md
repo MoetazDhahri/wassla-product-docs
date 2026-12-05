@@ -33,7 +33,7 @@ flowchart LR
   Lender["Lender or bank<br/>(consent-based view, C-06)"]
   DevClient["Seller's own systems<br/>(API key and webhooks, S-05)"]
 
-  subgraph W["Wassla platform"]
+  subgraph W["Wassla product"]
     Sys["Wassla system<br/>(mobile app, checkout web, ops console, API, worker)"]
   end
 

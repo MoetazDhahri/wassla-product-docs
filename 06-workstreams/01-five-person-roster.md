@@ -8,6 +8,8 @@
 
 > **Status:** this is a `[PROPOSED]` addendum to the frozen `03-team-and-work-split.md`. Until the team accepts it, the four-profile file remains the canonical structure. Ticket prefixes stay `P1`–`P4`; a person may own a ticket from another prefix when the workstream is split.
 
+Wassla is a mobile application for sellers. The buyer checkout is a web page and the ops console is internal; the AI module runs behind the app and API, not as a separate platform.
+
 ## 1. People and workstreams
 
 | Person | Role title | Workstream | Primary backlog | Secondary |
@@ -16,7 +18,7 @@
 | **Chochane** | Trust & Platform Lead | P2 Trust | All `P2-*` tickets | OpenAPI owner, security reviewer, migration CI |
 | **Hadyl** | Business Core Backend | P4 core | `P4-*` tickets for links, shipping, fees, FX, history, dashboard, notifications, chat backend, Books, inventory, Passport and scores data | Data owner for AI read models |
 | **Hajer** | Seller Experience & Design Lead + AI UX | P3 seller + P4 AI UX | Seller `P3-*` tickets, design system, shell, i18n/RTL, seller screens; AI confirmation and voice UX | Reviewer for all seller UI; joint AI accountability |
-| **Moetaz** | Buyer/Ops Frontend + AI Platform | P3 buyer/ops + P4 AI | Buyer `P3-*` tickets, buyer chat UI, ops console UI, Books/Assistant/Passport UI; AI runtime, tools, provider calls, evaluation harness | Joint AI accountability; buyer/ops API client |
+| **Moetaz** | Buyer/Ops Frontend + AI Runtime | P3 buyer/ops + P4 AI | Buyer `P3-*` tickets, buyer chat UI, ops console UI, Books/Assistant/Passport UI; AI runtime, tools, provider calls, evaluation harness | Joint AI accountability; buyer/ops API client |
 
 **Rule:** the ticket prefix is the backlog, not the person. P3 and P4 tickets are split by surface and layer as shown below.
 

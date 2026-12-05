@@ -36,7 +36,7 @@
 | Fee, FX and property tests | `P4-001`, `P4-002`, `P4-003` | Hadyl |
 | Link, notification and read-model contracts | `P4-004`, `P4-005`, `P4-006` | Hadyl |
 | Design tokens and i18n foundation | `P3-001`, `P3-004` | Hajer |
-| AI benchmark and platform scaffold | `P4-014`, `P4-022` start | Moetaz |
+| AI benchmark and module scaffold | `P4-014`, `P4-022` start | Moetaz |
 
 **Gate B0 exit evidence:**
 
@@ -142,7 +142,7 @@ Starts only after B1 and B3 read models are green. See [AI agents implementation
 
 | Work | Ticket IDs | Owner |
 |---|---|---|
-| AI platform, tools and evaluation harness | `P4-022`, `P4-023`, `P4-024` | Moetaz + Hajer |
+| AI module, tools and evaluation harness | `P4-022`, `P4-023`, `P4-024` | Moetaz + Hajer |
 | Voice pipeline and screens | `P4-031`, `P4-032`, `P4-033` | Moetaz + Hajer |
 | Assistant | `P4-034`, `P4-035`, `P4-036` | Moetaz + Hajer |
 | Collections | `P4-041`, `P4-042` | Moetaz + Hajer |
