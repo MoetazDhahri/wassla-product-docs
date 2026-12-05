@@ -239,6 +239,17 @@ export class PartnerStatementMissingError extends DomainError {
   }
 }
 
+/** Sandbox Ops guard; TODO(P2) replace with real authentication. */
+export class OpsTokenInvalidError extends DomainError {
+  constructor() {
+    super(
+      'OPS_TOKEN_INVALID',
+      'The Ops token is missing or invalid.',
+      401,
+    );
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

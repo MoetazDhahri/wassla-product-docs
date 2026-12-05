@@ -226,6 +226,23 @@ test('every operation has an operationId and at least one response', () => {
   }
 });
 
+test('every Ops route declares the sandbox X-Ops-Token', () => {
+  const methods = new Set(['get', 'post', 'put', 'patch', 'delete']);
+  for (const [path, pathItem] of Object.entries(spec.paths)) {
+    if (!path.startsWith('/v1/ops/')) continue;
+    for (const [method, operation] of Object.entries(pathItem)) {
+      if (!methods.has(method)) continue;
+      const refs = (operation.parameters ?? []).map(
+        (parameter) => parameter.$ref,
+      );
+      assert.ok(
+        refs.includes('#/components/parameters/OpsToken'),
+        `${method.toUpperCase()} ${path} is missing X-Ops-Token`,
+      );
+    }
+  }
+});
+
 test('errors expose a stable code and message key, without free text', () => {
   const error = spec.components.schemas['Error'];
   assert.deepEqual(error?.required, ['code', 'messageKey']);

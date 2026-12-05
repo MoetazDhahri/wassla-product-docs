@@ -33,6 +33,7 @@ async function startApi(
     path: string,
     body?: Record<string, unknown>,
     key?: string,
+    opsToken?: string | null,
   ) => Promise<JsonResponse>;
   text: (path: string) => Promise<{ status: number; body: string }>;
   close: () => Promise<void>;
@@ -85,12 +86,13 @@ async function startApi(
   const base = `http://127.0.0.1:${address.port}`;
 
   return {
-    call: async (method, path, body, key) => {
+    call: async (method, path, body, key, opsToken = process.env['OPS_TOKEN'] ?? 'sandbox-ops-token') => {
       const response = await fetch(`${base}${path}`, {
         method,
         headers: {
           'Content-Type': 'application/json',
           ...(key === undefined ? {} : { 'Idempotency-Key': key }),
+          ...(opsToken === null ? {} : { 'X-Ops-Token': opsToken }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
@@ -1234,6 +1236,38 @@ test('HTTP: in-app 3-D Secure approval and expiry', async () => {
       (declined.body['data'] as Record<string, unknown>)['declineReason'],
       '3ds_timeout',
     );
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: Ops routes require the sandbox X-Ops-Token', async () => {
+  const api = await startApi();
+  try {
+    const missing = await api.call(
+      'GET',
+      '/v1/ops/orders',
+      undefined,
+      undefined,
+      null,
+    );
+    assert.equal(missing.status, 401);
+    assert.equal(
+      (missing.body['error'] as Record<string, unknown>)['code'],
+      'OPS_TOKEN_INVALID',
+    );
+
+    const wrong = await api.call(
+      'GET',
+      '/v1/ops/orders',
+      undefined,
+      undefined,
+      'wrong',
+    );
+    assert.equal(wrong.status, 401);
+
+    const allowed = await api.call('GET', '/v1/ops/orders');
+    assert.equal(allowed.status, 200);
   } finally {
     await api.close();
   }

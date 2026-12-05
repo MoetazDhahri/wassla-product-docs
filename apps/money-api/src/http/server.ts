@@ -9,6 +9,7 @@ import {
   ERROR_CATALOG,
   ERROR_LOCALES,
   NotFoundError,
+  OpsTokenInvalidError,
   ValidationError,
   errorEntry,
   translateError,
@@ -24,6 +25,7 @@ import type { OrderService } from '../orders/order-service.js';
 import type { TimerService } from '../orders/timers.js';
 import type { PassportService } from '../passport/passport-service.js';
 import type { Clock } from '../platform/clock.js';
+import { APP_CONFIG } from '../platform/config.js';
 import {
   IdempotencyStore,
   requestFingerprint,
@@ -80,6 +82,14 @@ async function handle(
 
   const url = new URL(request.url ?? '/', 'http://localhost');
   const path = url.pathname;
+  if (path.startsWith('/v1/ops/')) {
+    // TODO(P2): replace this sandbox token with real Ops authentication.
+    const header = request.headers['x-ops-token'];
+    const token = Array.isArray(header) ? header[0] : header;
+    if (typeof token !== 'string' || token !== APP_CONFIG.opsToken) {
+      throw new OpsTokenInvalidError();
+    }
+  }
   const body = method === 'POST' ? asRecord(await readJson(request)) : {};
 
   if (method === 'GET' && path === '/health') {

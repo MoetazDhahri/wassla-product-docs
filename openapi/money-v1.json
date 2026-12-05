@@ -1442,7 +1442,10 @@
         "operationId": "unfreezeReconciliation",
         "tags": ["Ops"],
         "summary": "Audited Ops unfreeze after a clean reconciliation",
-        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OpsToken" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1531,6 +1534,7 @@
         "operationId": "opsQueue",
         "tags": ["Ops"],
         "summary": "Disputes, stuck confirmations and manual-review flags",
+        "parameters": [{ "$ref": "#/components/parameters/OpsToken" }],
         "responses": {
           "200": {
             "description": "Orders needing a human decision",
@@ -1554,7 +1558,10 @@
         "operationId": "clearRiskHold",
         "tags": ["Ops"],
         "summary": "P1-031 clear a REVIEW verdict and allow the release",
-        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OpsToken" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
         "responses": {
           "200": { "description": "Order risk verdict ALLOW", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderEnvelope" } } } }
         }
@@ -1564,6 +1571,7 @@
       "get": {
         "operationId": "listSuspenseTopUps",
         "tags": ["Ops"],
+        "parameters": [{ "$ref": "#/components/parameters/OpsToken" }],
         "responses": { "200": { "description": "Unresolved non-own-name top-ups" } }
       }
     },
@@ -1572,7 +1580,10 @@
       "post": {
         "operationId": "resolveSuspenseTopUp",
         "tags": ["Ops"],
-        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OpsToken" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1599,6 +1610,13 @@
         "required": true,
         "schema": { "type": "string", "minLength": 1, "maxLength": 64 },
         "description": "Client-generated key. A replay returns the first response; a different body returns 409."
+      },
+      "OpsToken": {
+        "name": "X-Ops-Token",
+        "in": "header",
+        "required": true,
+        "schema": { "type": "string" },
+        "description": "Sandbox Ops guard. TODO(P2): replace with real authentication."
       },
       "OrderId": {
         "name": "orderId",
@@ -1946,6 +1964,7 @@
           "TOKENIZATION_UNAVAILABLE",
           "WEBHOOK_TIMESTAMP_INVALID",
           "PARTNER_STATEMENT_MISSING",
+          "OPS_TOKEN_INVALID",
           "PASSPORT_NOT_ELIGIBLE",
           "VALIDATION_FAILED",
           "NOT_FOUND",
