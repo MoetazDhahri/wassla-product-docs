@@ -29,6 +29,7 @@ export interface SellerSettings {
   readonly autoPayoutEnabled: boolean;
   readonly autoPayoutThresholdMinor: number;
   readonly autoPayoutCurrency: 'EUR' | 'TND';
+  readonly reserveBps: number;
   readonly lastAutoPayoutAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -74,6 +75,7 @@ interface SettingsRow {
   auto_payout_enabled: number;
   auto_payout_threshold_minor: number;
   auto_payout_currency: 'EUR' | 'TND';
+  reserve_bps: number;
   last_auto_payout_at: string | null;
   created_at: string;
   updated_at: string;
@@ -122,6 +124,7 @@ export interface UpdateSettingsInput {
   readonly autoPayoutEnabled?: boolean;
   readonly autoPayoutThresholdMinor?: number;
   readonly autoPayoutCurrency?: 'EUR' | 'TND';
+  readonly reserveBps?: number;
 }
 
 /**
@@ -163,6 +166,7 @@ export class WalletService {
         current.autoPayoutThresholdMinor,
       autoPayoutCurrency:
         input.autoPayoutCurrency ?? current.autoPayoutCurrency,
+      reserveBps: input.reserveBps ?? current.reserveBps,
     };
     if (
       input.autoPayoutThresholdMinor !== undefined &&
@@ -173,13 +177,20 @@ export class WalletService {
         'autoPayoutThresholdMinor must be a non-negative integer',
       );
     }
+    if (
+      !Number.isSafeInteger(next.reserveBps) ||
+      next.reserveBps < 0 ||
+      next.reserveBps > 10_000
+    ) {
+      throw new ValidationError('reserveBps must be an integer from 0 to 10000');
+    }
     const now = this.clock.now().toISOString();
     this.db
       .prepare(
         `UPDATE seller_settings
             SET kyc_level = ?, receive_currency = ?, auto_payout_enabled = ?,
                 auto_payout_threshold_minor = ?, auto_payout_currency = ?,
-                updated_at = ?
+                reserve_bps = ?, updated_at = ?
           WHERE seller_id = ?`,
       )
       .run(
@@ -188,6 +199,7 @@ export class WalletService {
         next.autoPayoutEnabled ? 1 : 0,
         next.autoPayoutThresholdMinor,
         next.autoPayoutCurrency,
+        next.reserveBps,
         now,
         sellerId,
       );
@@ -678,6 +690,7 @@ export class WalletService {
       autoPayoutEnabled: row.auto_payout_enabled === 1,
       autoPayoutThresholdMinor: row.auto_payout_threshold_minor,
       autoPayoutCurrency: row.auto_payout_currency,
+      reserveBps: row.reserve_bps,
       lastAutoPayoutAt: row.last_auto_payout_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

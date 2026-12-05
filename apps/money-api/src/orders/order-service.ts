@@ -761,6 +761,16 @@ export class OrderService {
       order.currency,
     );
     const receivableApplied = Math.min(receivable.minor, net.minor);
+    const reserveBps =
+      (this.db
+        .prepare(
+          'SELECT reserve_bps FROM seller_settings WHERE seller_id = ?',
+        )
+        .get(order.sellerId) as { reserve_bps: number } | undefined)
+        ?.reserve_bps ?? 0;
+    const reserveMinor = Math.floor(
+      ((net.minor - receivableApplied) * reserveBps) / 10_000,
+    );
     this.ledger.post(
       releasePosting({
         orderId: order.id,
@@ -769,6 +779,9 @@ export class OrderService {
         fee,
         net,
         ...(receivable.isPositive() ? { receivable } : {}),
+        ...(reserveMinor > 0
+          ? { reserve: Money.of(reserveMinor, order.currency) }
+          : {}),
         effectiveAt: now,
       }),
       now,

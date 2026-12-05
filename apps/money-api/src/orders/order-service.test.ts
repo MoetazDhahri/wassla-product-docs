@@ -122,6 +122,28 @@ test('happy path: link -> paid/held -> shipped -> delivered -> released', () => 
   assert.ok(outbox.includes('order.released'));
 });
 
+test('a non-zero reserve withholds part of the release', () => {
+  const { orders, ledger, db, clock } = setup();
+  const now = clock.now().toISOString();
+  db.prepare(
+    `INSERT INTO seller_settings
+       (seller_id, kyc_level, receive_currency, reserve_bps, created_at, updated_at)
+     VALUES (?, 'L2', 'EUR', 1000, ?, ?)`,
+  ).run(SELLER, now, now);
+
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+  orders.signalDelivery(order.id, 'CARRIER');
+  const released = orders.confirm(order.id, 'BUYER');
+
+  assert.equal(released.state, 'RELEASED');
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 6912);
+  assert.equal(ledger.getBalance('LA-204', SELLER, 'EUR').minor, 768);
+  assert.equal(ledger.getBalance('LA-301', undefined, 'EUR').minor, 320);
+  assert.equal(ledger.integrityCheck().ok, true);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+});
+
 test('shipping requires the four proof items', () => {
   const { orders } = setup();
   const order = payAndHold(orders);

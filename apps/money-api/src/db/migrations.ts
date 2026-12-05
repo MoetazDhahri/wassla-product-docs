@@ -533,5 +533,13 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE topups ADD COLUMN resolved_at TEXT;
     `,
   },
+  {
+    version: 14,
+    name: 'reserve_bps',
+    sql: `
+      ALTER TABLE seller_settings
+        ADD COLUMN reserve_bps INTEGER NOT NULL DEFAULT 0 CHECK (reserve_bps BETWEEN 0 AND 10000);
+    `,
+  },
 ];
 

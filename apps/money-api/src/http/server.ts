@@ -773,6 +773,9 @@ async function handle(
                 'autoPayoutThresholdMinor',
               ),
             }),
+        ...(body['reserveBps'] === undefined
+          ? {}
+          : { reserveBps: requireInteger(body, 'reserveBps') }),
       }),
     );
     return;

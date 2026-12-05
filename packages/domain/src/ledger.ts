@@ -341,6 +341,8 @@ export function releasePosting(input: {
   net: Money;
   /** P-09d: part of the net clears an outstanding chargeback receivable first. */
   receivable?: Money;
+  /** P-02/P-11a: reserve share withheld from the seller's net. */
+  reserve?: Money;
   idempotencyRef?: string;
   effectiveAt: Date;
 }): PostingDraft {
@@ -348,7 +350,12 @@ export function releasePosting(input: {
     input.receivable?.minor ?? 0,
     input.net.minor,
   );
-  const availableMinor = input.net.minor - receivableMinor;
+  const reserveMinor = Math.min(
+    input.reserve?.minor ?? 0,
+    input.net.minor - receivableMinor,
+  );
+  const availableMinor =
+    input.net.minor - receivableMinor - reserveMinor;
   const lines: PostingLine[] = [
     line('LA-201', 'DEBIT', input.gross, input.sellerId),
   ];
@@ -358,6 +365,16 @@ export function releasePosting(input: {
         'LA-121',
         'CREDIT',
         Money.of(receivableMinor, input.net.currency),
+        input.sellerId,
+      ),
+    );
+  }
+  if (reserveMinor > 0) {
+    lines.push(
+      line(
+        'LA-204',
+        'CREDIT',
+        Money.of(reserveMinor, input.net.currency),
         input.sellerId,
       ),
     );
