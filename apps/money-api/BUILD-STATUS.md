@@ -41,6 +41,7 @@ Status is about this repository, not about merging to `main`.
 | `P1-046` evidence | `chargeback.opened` carries a `buyerConfirmation` block with the shipping/delivery/confirmation event log and its source. |
 | `P1-047` P-11b | A release reserve is recorded per order; after `RESERVE_HOLD_DAYS` (default 30, `[CONFIRM]`) `POST /v1/sandbox/reserves/release` moves each matured hold to AVAILABLE unless that order has an open chargeback. |
 | `P1-023` review | 21 days after shipping with no signal emits the buyer reminder; 5 more days with no reply sets `manualReview = NO_DELIVERY_SIGNAL` and queues the order for Ops without moving money. Any later signal or dispute cancels the review timer. |
+| Migration gate | `db/migrations.test.ts` proves a fresh database applies every migration from zero, creates every expected table, and a second run is a no-op. |
 
 ## Partial
 
@@ -132,3 +133,4 @@ The work is a stack of feature branches (no merge to `main`):
 32. `feat/p1-order-evidence-signals`
 33. `feat/p1-047-reserve-release`
 34. `feat/p1-023-delivery-review`
+35. `feat/p1-migration-gate`
