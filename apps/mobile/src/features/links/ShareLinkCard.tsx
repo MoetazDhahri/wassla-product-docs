@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Linking, Share, View } from 'react-native';
 import qrcode from 'qrcode-generator';
 import { Button, Text, color, radius, space } from '@wassla/ui';
+import { Identifier } from '../../components/Identifier';
 import { useI18n } from '../../i18n/I18nProvider';
 import { buildShareMessage, whatsappHref } from './share';
 
@@ -78,9 +79,9 @@ export function ShareLinkCard({ url, title }: { url: string; title: string }) {
     >
       <View style={{ gap: space.s1 }}>
         <Text variant="heading">{t('linkDetail.share')}</Text>
-        <Text tone="secondary" selectable testID="link-share-url">
+        <Identifier tone="secondary" selectable testID="link-share-url">
           {url}
-        </Text>
+        </Identifier>
       </View>
 
       <View style={{ alignItems: 'center', gap: space.s2 }}>

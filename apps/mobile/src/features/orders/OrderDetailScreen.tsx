@@ -3,6 +3,8 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
+import { Identifier } from '../../components/Identifier';
+import { displayGlyph } from '../../components/glyphs';
 import { useI18n } from '../../i18n/I18nProvider';
 import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
@@ -105,7 +107,7 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
       <StatusChip
         label={t(look.labelKey)}
         tone={look.tone}
-        glyph={look.glyph}
+        glyph={displayGlyph(look.glyph, lang)}
         testID="order-state"
       />
 
@@ -165,6 +167,7 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
           label={t('orders.detail.orderNumber')}
           value={order.public_ref}
           testID="receipt-order-number"
+          identifier
         />
         {order.released_at === undefined || order.released_at === null ? null : (
           <SummaryRow
@@ -228,14 +231,25 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
   );
 }
 
-function SummaryRow({ label, value, testID }: { label: string; value: string; testID?: string }) {
+function SummaryRow({
+  label,
+  value,
+  testID,
+  identifier = false,
+}: {
+  label: string;
+  value: string;
+  testID?: string;
+  /** True for machine text such as an order reference. */
+  identifier?: boolean;
+}) {
   return (
     <View
       {...(testID === undefined ? {} : { testID })}
       style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}
     >
       <Text tone="secondary">{label}</Text>
-      <Text>{value}</Text>
+      {identifier ? <Identifier>{value}</Identifier> : <Text>{value}</Text>}
     </View>
   );
 }

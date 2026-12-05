@@ -322,5 +322,10 @@ describe('LinkDetailScreen', () => {
     expect(facts).toMatch(/70[.,]00/);
     expect(facts).not.toMatch(/[٠-٩]/);
     expect(screen.getByTestId('edit-link').textContent).toBe('بدّل الرابط');
+
+    // The URL stays left-to-right inside the Arabic page.
+    const url = screen.getByTestId('link-share-url');
+    expect(url.style.direction).toBe('ltr');
+    expect(url.style.unicodeBidi).toBe('isolate');
   });
 });
