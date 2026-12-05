@@ -36,6 +36,9 @@ Status is about this repository, not about merging to `main`.
 | `P1-043` enable | Turning auto-payout on requires a verified, single-use `PAYOUT` step-up. Turning it off does not. |
 | `P1-032` paging | `GET /v1/sellers/:id/ledger` accepts `limit` (1–200) and an opaque `cursor`; ordering by `ledger_seq, line_no` is stable while new postings append. `GET /v1/sellers/:id/balances` returns integer minor units and currency only. |
 | `P1-045` statement | `GET /v1/sellers/:id/wallet/statements/:month` (`YYYY-MM`) returns the month's lines plus opening, net and closing per currency, and proves opening + net = closing. |
+| `P1-014` proof keys | Missing shipping proof returns `SHIPPING_PROOF_<ITEM>_MISSING`, so the client can name the carrier, tracking, parcel photo or receipt photo. |
+| `P1-015` ignored | A duplicate delivery signal, or one after a dispute, leaves the order unchanged and appends `order.delivery.ignored`. |
+| `P1-046` evidence | `chargeback.opened` carries a `buyerConfirmation` block with the shipping/delivery/confirmation event log and its source. |
 
 ## Partial
 

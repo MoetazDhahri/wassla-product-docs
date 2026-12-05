@@ -67,6 +67,17 @@ export class GuardFailedError extends DomainError {
   }
 }
 
+/** P1-014: shipping needs carrier, tracking, parcel photo and receipt photo. */
+export class ShippingProofMissingError extends DomainError {
+  constructor(items: readonly string[]) {
+    const first = items[0] ?? 'item';
+    super(
+      `SHIPPING_PROOF_${first.toUpperCase()}_MISSING`,
+      `Shipping proof is missing: ${items.join(', ')}.`,
+    );
+  }
+}
+
 export class UnbalancedPostingError extends DomainError {
   constructor(detail: string) {
     super('LEDGER_UNBALANCED_POSTING', `Posting is not balanced: ${detail}.`);

@@ -13,6 +13,7 @@ import {
   ReconciliationFreezeError,
   RiskBlockedError,
   RiskReviewHoldError,
+  ShippingProofMissingError,
   ValidationError,
   WebhookTimestampError,
   applyTransition,
@@ -632,13 +633,13 @@ export class OrderService {
   }
 
   ship(orderId: string, proof: ShippingProofInput): Order {
-    const complete =
-      proof.carrier.trim() !== '' &&
-      proof.trackingNumber.trim() !== '' &&
-      proof.parcelPhotoId.trim() !== '' &&
-      proof.receiptPhotoId.trim() !== '';
-    if (!complete) {
-      throw new GuardFailedError('shipping_proof_complete');
+    const missing: string[] = [];
+    if (proof.carrier.trim() === '') missing.push('carrier');
+    if (proof.trackingNumber.trim() === '') missing.push('tracking');
+    if (proof.parcelPhotoId.trim() === '') missing.push('parcel_photo');
+    if (proof.receiptPhotoId.trim() === '') missing.push('receipt_photo');
+    if (missing.length > 0) {
+      throw new ShippingProofMissingError(missing);
     }
     return withTransaction(this.db, () => {
       const order = this.requireOrder(orderId);
@@ -672,6 +673,27 @@ export class OrderService {
     return withTransaction(this.db, () => {
       const order = this.requireOrder(orderId);
       const now = this.clock.now();
+      if (
+        order.state === 'DELIVERED_PENDING' ||
+        order.state === 'DISPUTED' ||
+        order.deliverySignalSource !== null
+      ) {
+        appendRawEvent(this.db, {
+          orderId,
+          type: 'order.delivery.ignored',
+          state: order.state,
+          orderVersionAfter: order.version,
+          actorType:
+            source === 'CARRIER' ? 'SYSTEM' : source,
+          occurredAt: now,
+          reasonCode: 'duplicate_or_after_dispute',
+          evidence: {
+            source,
+            previousSource: order.deliverySignalSource,
+          },
+        });
+        return order;
+      }
       const transitionId: TransitionId =
         source === 'CARRIER' ? 'T-14' : source === 'SELLER' ? 'T-15' : 'T-16';
       const transition = applyTransition(order.state, transitionId, {
@@ -1209,6 +1231,19 @@ export class OrderService {
       if (updated.changes !== 1) {
         throw new ConcurrencyConflictError(`order ${orderId}`);
       }
+      const confirmationLog = this.getEvents(orderId)
+        .filter((event) =>
+          ['order.shipped', 'order.delivery.signalled', 'order.confirmed'].includes(
+            String(event['type']),
+          ),
+        )
+        .map((event) => ({
+          seq: event['seq'],
+          type: event['type'],
+          actorType: event['actor_type'],
+          occurredAt: event['occurred_at'],
+          evidence: event['evidence_json'],
+        }));
       appendRawEvent(this.db, {
         orderId,
         type: 'chargeback.opened',
@@ -1221,6 +1256,11 @@ export class OrderService {
           amountMinor: amount.minor,
           frozenMinor,
           shortfallMinor,
+          buyerConfirmation: {
+            confirmedAt: order.confirmedAt,
+            deliverySignalSource: order.deliverySignalSource,
+            log: confirmationLog,
+          },
         },
       });
       return this.requireChargeback(id);

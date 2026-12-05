@@ -129,6 +129,41 @@ test('happy path: link -> paid/held -> shipped -> delivered -> released', () => 
   assert.ok(outbox.includes('order.released'));
 });
 
+test('a duplicate delivery signal changes nothing and logs an ignored event', () => {
+  const { orders } = setup();
+  const order = payAndHold(orders);
+  orders.ship(order.id, SELLER_PROOF);
+  const first = orders.signalDelivery(order.id, 'CARRIER');
+  const duplicate = orders.signalDelivery(order.id, 'CARRIER');
+  assert.equal(duplicate.state, first.state);
+  assert.equal(duplicate.version, first.version);
+
+  const ignored = orders
+    .getEvents(order.id)
+    .filter((event) => event['type'] === 'order.delivery.ignored');
+  assert.equal(ignored.length, 1);
+  assert.equal(ignored[0]?.['reason_code'], 'duplicate_or_after_dispute');
+});
+
+test('shipping proof refusal names the missing item', () => {
+  const { orders } = setup();
+  const order = payAndHold(orders);
+  assert.throws(
+    () => orders.ship(order.id, { ...SELLER_PROOF, trackingNumber: ' ' }),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'SHIPPING_PROOF_TRACKING_MISSING',
+  );
+  assert.throws(
+    () => orders.ship(order.id, { ...SELLER_PROOF, receiptPhotoId: '' }),
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'SHIPPING_PROOF_RECEIPT_PHOTO_MISSING',
+  );
+});
+
 test('a non-zero reserve withholds part of the release', () => {
   const { orders, ledger, db, clock } = setup();
   const now = clock.now().toISOString();
@@ -272,7 +307,8 @@ test('a bad webhook signature is rejected and audited', () => {
   );
 });
 
-test('shipping requires the four proof items', () => {  const { orders } = setup();
+test('shipping requires the four proof items', () => {
+  const { orders } = setup();
   const order = payAndHold(orders);
   assert.throws(
     () =>
@@ -280,7 +316,10 @@ test('shipping requires the four proof items', () => {  const { orders } = setup
         ...SELLER_PROOF,
         parcelPhotoId: '',
       }),
-    GuardFailedError,
+    (error: unknown) =>
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'SHIPPING_PROOF_PARCEL_PHOTO_MISSING',
   );
 });
 
@@ -597,6 +636,22 @@ test('a chargeback freezes AVAILABLE; a win returns it', () => {
   assert.equal(chargeback.frozenMinor, 5000);
   assert.equal(chargeback.shortfallMinor, 0);
   assert.equal(orders.getOrder(order.id).chargebackStatus, 'OPEN');
+
+  const opened = orders
+    .getEvents(order.id)
+    .find((event) => event['type'] === 'chargeback.opened');
+  assert.ok(opened);
+  const evidence = JSON.parse(String(opened['evidence_json'])) as Record<
+    string,
+    unknown
+  >;
+  const buyerConfirmation = evidence['buyerConfirmation'] as Record<
+    string,
+    unknown
+  >;
+  assert.equal(buyerConfirmation['confirmedAt'], order.confirmedAt);
+  assert.equal(buyerConfirmation['deliverySignalSource'], 'CARRIER');
+  assert.ok((buyerConfirmation['log'] as unknown[]).length > 0);
   assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 2680);
   assert.equal(ledger.getBalance('LA-205', SELLER, 'EUR').minor, 5000);
 

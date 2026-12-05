@@ -49,6 +49,7 @@ export type OrderEvent =
   | 'order.cancelled'
   | 'order.shipped'
   | 'order.delivery.signalled'
+  | 'order.delivery.ignored'
   | 'order.confirmed'
   | 'order.disputed'
   | 'order.released'
