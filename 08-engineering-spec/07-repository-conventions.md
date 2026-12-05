@@ -29,6 +29,7 @@ packages/
   notifications/  Notification template registry (P4)
   kyc/            KYC L0/L1 model and level history (P2-013)
   observability/  Structured logs, traces and error tracking (P2-006)
+  storage/        Private documents, signed links and scan quarantine (P2-014)
   ui/             Shared UI slot (P3)
   voice/          Darija voice backend (P4)
 openapi/
@@ -198,6 +199,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-010` | shared session service; HS256 15-minute access tokens; rotating opaque 30-day refresh tokens stored as hashes; server-side sessions; single-session and all-session logout; integration tests for refresh rotation, revoked refresh and logout-all |
 | `P2-011` | least-privilege Ops permission matrix; ownership checks return 404; different-reviewer appeal rule; audited role changes; API route access manifest that fails the build when a route lacks a rule |
 | `P2-013` | shared `@wassla/kyc`; L0/L1 limits; required ID front/back, selfie and RIB; Ops review; rejected document keeps the case open with a readable reason; L1 only when all four are approved; level history and audit; integration tests |
+| `P2-014` | shared `@wassla/storage`; private `ObjectStore` with SigV4 signed links capped at 10 minutes; per-kind MIME/size policy and magic-byte sniffing; SHA-256 checksum; quarantine until scanned; infected uploads rejected; Ops read audited before the link is returned; local MinIO service; integration tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -207,7 +209,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - The audit service and helpers exist, but the Ops routes and sandbox control UI that must call them arrive with `P2-016`, `P2-017` and `P2-025`. Those tickets must add the call sites and their own audit assertions.
 - OTP and session issuance are backend services in this slice. The `/auth/otp/*` and `/auth/token/*` HTTP routes, secure mobile storage and the OTP-to-session HTTP flow are wiring work still owned by `P2-010`/P3; the SMS/WhatsApp adapter is `P4-010` and must never log a code.
 - The access policy and route-access manifest exist, but the API currently exposes only public meta routes. Seller/staff routes added by later tickets must use `assertOwnership`/`assertPermission` and add their access rule; the manifest test is the build gate.
-- KYC is a backend service in this slice. Protected seller/Ops HTTP routes and the document-upload/signed-link flow are `P2-014`/`P2-019`; the service already exposes the status and review contracts.
+- KYC and document storage are backend services in this slice. The protected seller/Ops HTTP routes and the review screen are `P2-019`; the API layer can already create uploads and issue signed links through `@wassla/kyc` and `@wassla/storage`.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.

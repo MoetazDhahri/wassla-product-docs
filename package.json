@@ -29,7 +29,7 @@
     "db:migrate": "pnpm --filter @wassla/api db:migrate",
     "db:seed": "pnpm --filter @wassla/api db:seed",
     "db:setup": "pnpm build && pnpm db:migrate && pnpm db:seed",
-    "test:integration": "pnpm --filter @wassla/api test:integration && pnpm --filter @wassla/audit test:integration && pnpm --filter @wassla/auth test:integration && pnpm --filter @wassla/kyc test:integration",
+    "test:integration": "pnpm --filter @wassla/api test:integration && pnpm --filter @wassla/audit test:integration && pnpm --filter @wassla/auth test:integration && pnpm --filter @wassla/kyc test:integration && pnpm --filter @wassla/storage test:integration",
     "secrets:scan": "node scripts/check-secrets.mjs",
     "boundaries:check": "node scripts/check-import-boundaries.mjs",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm openapi:lint && pnpm openapi:examples && pnpm secrets:scan && pnpm boundaries:check"
