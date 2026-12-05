@@ -1,0 +1,23 @@
+{
+  "name": "@wassla/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Wassla money domain: integer minor units, the 4% fee engine and the FX quote rules.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=24.3"
+  }
+}
