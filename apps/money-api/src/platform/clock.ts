@@ -21,12 +21,22 @@ export type ClockMode = 'REAL' | 'ACCELERATED';
 
 export class Clock {
   private current: Date;
+  private currentMode: ClockMode;
 
   constructor(
-    readonly mode: ClockMode = 'REAL',
+    mode: ClockMode = 'REAL',
     start: Date = new Date(),
   ) {
+    this.currentMode = mode;
     this.current = new Date(start.getTime());
+  }
+
+  get mode(): ClockMode {
+    return this.currentMode;
+  }
+
+  setMode(mode: ClockMode): void {
+    this.currentMode = mode;
   }
 
   now(): Date {

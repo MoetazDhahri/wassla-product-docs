@@ -13,6 +13,7 @@ import {
   IdempotencyStore,
   requestFingerprint,
 } from '../platform/idempotency.js';
+import type { StepUpService } from '../platform/step-up.js';
 import type { WalletService } from '../wallet/wallet-service.js';
 
 export interface AppContext {
@@ -20,6 +21,7 @@ export interface AppContext {
   readonly ledger: LedgerRepository;
   readonly timers: TimerService;
   readonly wallet: WalletService;
+  readonly stepUp: StepUpService;
   readonly idempotency: IdempotencyStore;
   readonly clock: Clock;
   readonly environment: string;
@@ -330,8 +332,49 @@ async function handle(
     return;
   }
 
-  const settingsPath = path.match(/^\/v1\/sellers\/([^/]+)\/settings$/);
-  if (settingsPath?.[1] !== undefined && method === 'GET') {
+  const stepUpRequest = path.match(/^\/v1\/sellers\/([^/]+)\/step-up$/);
+  if (method === 'POST' && stepUpRequest?.[1] !== undefined) {
+    const sellerId = decodeURIComponent(stepUpRequest[1]);
+    const purpose = requireString(body, 'purpose');
+    if (!['PAYOUT', 'REFUND', 'CARD_REVEAL'].includes(purpose)) {
+      throw new ValidationError(
+        'purpose must be PAYOUT, REFUND or CARD_REVEAL',
+      );
+    }
+    await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
+      context.stepUp.request(
+        sellerId,
+        purpose as 'PAYOUT' | 'REFUND' | 'CARD_REVEAL',
+      ),
+    );
+    return;
+  }
+
+  const stepUpVerify = path.match(/^\/v1\/step-up\/([^/]+)\/verify$/);
+  if (method === 'POST' && stepUpVerify?.[1] !== undefined) {
+    const challengeId = decodeURIComponent(stepUpVerify[1]);
+    await runCommand(
+      context,
+      request,
+      response,
+      path,
+      body,
+      'STEP_UP',
+      challengeId,
+      () => context.stepUp.verify(challengeId, requireString(body, 'code')),
+    );
+    return;
+  }
+
+  const stepUpGet = path.match(/^\/v1\/step-up\/([^/]+)$/);
+  if (method === 'GET' && stepUpGet?.[1] !== undefined) {
+    sendJson(response, 200, {
+      data: context.stepUp.get(decodeURIComponent(stepUpGet[1])),
+    });
+    return;
+  }
+
+  const settingsPath = path.match(/^\/v1\/sellers\/([^/]+)\/settings$/);  if (settingsPath?.[1] !== undefined && method === 'GET') {
     sendJson(response, 200, {
       data: context.wallet.getSettings(decodeURIComponent(settingsPath[1])),
     });
@@ -496,7 +539,11 @@ async function handle(
   if (method === 'POST' && sellerPayoutPath?.[1] !== undefined) {
     const sellerId = decodeURIComponent(sellerPayoutPath[1]);
     await runCommand(context, request, response, path, body, 'SELLER', sellerId, () =>
-      context.orders.requestPayout(sellerId, requireInteger(body, 'amountMinor')),
+      context.orders.requestPayout(
+        sellerId,
+        requireInteger(body, 'amountMinor'),
+        optionalString(body, 'stepUpId'),
+      ),
     );
     return;
   }
@@ -522,6 +569,39 @@ async function handle(
         now: context.clock.now().toISOString(),
         mode: context.clock.mode,
         timers: result,
+      },
+    });
+    return;
+  }
+
+  if (method === 'POST' && path === '/v1/sandbox/clock') {
+    const mode = requireString(body, 'mode');
+    if (mode !== 'REAL' && mode !== 'ACCELERATED') {
+      throw new ValidationError('mode must be REAL or ACCELERATED');
+    }
+    context.clock.setMode(mode);
+    sendJson(response, 200, {
+      data: { mode: context.clock.mode, now: context.clock.now().toISOString() },
+    });
+    return;
+  }
+
+  if (method === 'GET' && path === '/v1/sandbox/state') {
+    sendJson(response, 200, {
+      data: {
+        clock: {
+          mode: context.clock.mode,
+          now: context.clock.now().toISOString(),
+        },
+        orders: context.orders.listOrders(),
+        disputes: context.orders.listDisputes(),
+        chargebacks: context.orders.listChargebacks(),
+        outbox: context.orders.listOutbox(),
+        integrity: context.ledger.integrityCheck(),
+        coverage: {
+          EUR: context.ledger.coverageCheck('EUR'),
+          TND: context.ledger.coverageCheck('TND'),
+        },
       },
     });
     return;

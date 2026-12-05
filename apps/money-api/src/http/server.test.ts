@@ -8,6 +8,7 @@ import { TimerService, TimerStore } from '../orders/timers.js';
 import { Clock } from '../platform/clock.js';
 import { IdempotencyStore } from '../platform/idempotency.js';
 import { SandboxPartnerAdapter } from '../platform/partner-adapter.js';
+import { StepUpService } from '../platform/step-up.js';
 import { WalletService } from '../wallet/wallet-service.js';
 import { createAppServer } from './server.js';
 
@@ -16,7 +17,9 @@ interface JsonResponse {
   body: Record<string, unknown>;
 }
 
-async function startApi(): Promise<{
+async function startApi(
+  options: { stepUp?: boolean } = {},
+): Promise<{
   call: (
     method: string,
     path: string,
@@ -30,7 +33,15 @@ async function startApi(): Promise<{
   const ledger = new LedgerRepository(db);
   const adapter = new SandboxPartnerAdapter();
   const store = new TimerStore(db);
-  const orders = new OrderService(db, ledger, clock, adapter, store);
+  const stepUp = new StepUpService(db, clock);
+  const orders = new OrderService(
+    db,
+    ledger,
+    clock,
+    adapter,
+    store,
+    options.stepUp === true ? stepUp : undefined,
+  );
   const timers = new TimerService(db, clock, store, orders);
   const wallet = new WalletService(db, ledger, clock, orders);
   const server = createAppServer({
@@ -38,6 +49,7 @@ async function startApi(): Promise<{
     ledger,
     timers,
     wallet,
+    stepUp,
     idempotency: new IdempotencyStore(db),
     clock,
     environment: 'local',
@@ -516,6 +528,128 @@ test('HTTP: wallet level, top-up, FX quote, execution and history', async () => 
     const lines = history.body['data'] as Array<Record<string, unknown>>;
     assert.ok(lines.some((line) => line['type'] === 'P-07a'));
     assert.ok(lines.some((line) => line['type'] === 'P-08'));
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: a payout needs a verified, single-use OTP step-up', async () => {
+  const api = await startApi({ stepUp: true });
+  try {
+    const orderId = await createDeliveredOrder(api);
+    await api.call(
+      'POST',
+      `/v1/orders/${orderId}/confirm`,
+      {},
+      nextKey('confirm'),
+    );
+
+    const blocked = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/payouts',
+      { amountMinor: 500 },
+      nextKey('payout-blocked'),
+    );
+    assert.equal(blocked.status, 401);
+    assert.equal(
+      (blocked.body['error'] as Record<string, unknown>)['code'],
+      'STEP_UP_REQUIRED',
+    );
+
+    const requested = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/step-up',
+      { purpose: 'PAYOUT' },
+      nextKey('step-up'),
+    );
+    assert.equal(requested.status, 200);
+    const challenge = requested.body['data'] as Record<string, unknown>;
+    const challengeId = String(
+      (challenge['challenge'] as Record<string, unknown>)['id'],
+    );
+    const code = String(challenge['code']);
+
+    const wrongCode = code === '000000' ? '111111' : '000000';
+    const wrong = await api.call(
+      'POST',
+      `/v1/step-up/${challengeId}/verify`,
+      { code: wrongCode },
+      nextKey('otp-wrong'),
+    );
+    assert.equal(wrong.status, 422);
+
+    const verified = await api.call(
+      'POST',
+      `/v1/step-up/${challengeId}/verify`,
+      { code },
+      nextKey('otp-verify'),
+    );
+    assert.equal(verified.status, 200);
+    assert.equal(
+      (verified.body['data'] as Record<string, unknown>)['status'],
+      'VERIFIED',
+    );
+
+    const paid = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/payouts',
+      { amountMinor: 500, stepUpId: challengeId },
+      nextKey('payout-ok'),
+    );
+    assert.equal(paid.status, 200);
+
+    const reused = await api.call(
+      'POST',
+      '/v1/sellers/seller-hamdi/payouts',
+      { amountMinor: 500, stepUpId: challengeId },
+      nextKey('payout-reuse'),
+    );
+    assert.equal(reused.status, 401);
+  } finally {
+    await api.close();
+  }
+});
+
+test('HTTP: sandbox clock mode switch and state panel', async () => {
+  const api = await startApi();
+  try {
+    const real = await api.call(
+      'POST',
+      '/v1/sandbox/clock',
+      { mode: 'REAL', },
+      nextKey('clock-real'),
+    );
+    assert.equal(real.status, 200);
+    assert.equal(
+      (real.body['data'] as Record<string, unknown>)['mode'],
+      'REAL',
+    );
+
+    const before = (real.body['data'] as Record<string, unknown>)[
+      'now'
+    ] as string;
+    const advanced = await api.call(
+      'POST',
+      '/v1/sandbox/advance',
+      { minutes: 1 },
+      nextKey('advance-real'),
+    );
+    const after = (advanced.body['data'] as Record<string, unknown>)[
+      'now'
+    ] as string;
+    assert.equal(
+      Date.parse(after) - Date.parse(before),
+      60_000,
+    );
+
+    const state = await api.call('GET', '/v1/sandbox/state');
+    assert.equal(state.status, 200);
+    const data = state.body['data'] as Record<string, unknown>;
+    assert.ok(Array.isArray(data['orders']));
+    assert.equal(
+      (data['integrity'] as Record<string, unknown>)['ok'],
+      true,
+    );
   } finally {
     await api.close();
   }

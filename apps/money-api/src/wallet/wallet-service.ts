@@ -390,7 +390,9 @@ export class WalletService {
     }
     if (amount < 500) return { skipped: 'below_minimum' };
 
-    const payout = this.orders.requestPayout(sellerId, amount);
+    const payout = this.orders.requestPayout(sellerId, amount, undefined, {
+      skipStepUp: true,
+    });
     this.db
       .prepare(
         'UPDATE seller_settings SET last_auto_payout_at = ?, updated_at = ? WHERE seller_id = ?',

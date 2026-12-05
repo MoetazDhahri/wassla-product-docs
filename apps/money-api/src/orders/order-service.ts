@@ -33,6 +33,7 @@ import { withTransaction, type Db } from '../db/database.js';
 import type { LedgerRepository } from '../ledger/ledger-repository.js';
 import { DAY_MS, DURATION, type Clock } from '../platform/clock.js';
 import type { PartnerAdapter } from '../platform/partner-adapter.js';
+import type { StepUpVerifier } from '../platform/step-up.js';
 import { appendRawEvent, appendTransitionEvents, emitOutbox } from './events.js';
 import type { TimerStore } from './timers.js';
 
@@ -276,6 +277,7 @@ export class OrderService {
     private readonly clock: Clock,
     private readonly adapter: PartnerAdapter,
     private readonly timers: TimerStore,
+    private readonly stepUp?: StepUpVerifier,
   ) {}
 
   createOrder(input: CreateOrderInput): Order {
@@ -1342,7 +1344,15 @@ export class OrderService {
     });
   }
 
-  requestPayout(sellerId: string, amountMinor: number): PayoutRecord {
+  requestPayout(
+    sellerId: string,
+    amountMinor: number,
+    stepUpId?: string,
+    options?: { skipStepUp?: boolean },
+  ): PayoutRecord {
+    if (options?.skipStepUp !== true) {
+      this.stepUp?.assertVerified(stepUpId, 'PAYOUT');
+    }
     const amount = Money.of(amountMinor, 'EUR');
     if (amount.minor < 500) {
       throw new ValidationError('the minimum withdrawal is €5.00');

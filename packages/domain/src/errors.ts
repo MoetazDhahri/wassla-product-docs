@@ -118,6 +118,29 @@ export class ChargebackReceivableError extends DomainError {
   }
 }
 
+/** P1-039 / BR-ORD-22: a sensitive money action needs a valid step-up. */
+export class StepUpRequiredError extends DomainError {
+  constructor() {
+    super(
+      'STEP_UP_REQUIRED',
+      'Confirm this action with a fresh OTP before continuing.',
+      401,
+    );
+  }
+}
+
+export class OtpInvalidError extends DomainError {
+  constructor() {
+    super('OTP_INVALID', 'The confirmation code is not correct.', 422);
+  }
+}
+
+export class OtpExpiredError extends DomainError {
+  constructor() {
+    super('OTP_EXPIRED', 'The confirmation code expired. Request a new one.', 422);
+  }
+}
+
 export class IdempotencyConflictError extends DomainError {
   constructor(key: string) {
     super(

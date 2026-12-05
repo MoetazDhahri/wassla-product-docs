@@ -735,6 +735,92 @@
         "responses": { "200": { "description": "Sandbox KYC level changed" } }
       }
     },
+    "/v1/sellers/{sellerId}/step-up": {
+      "parameters": [{ "$ref": "#/components/parameters/SellerId" }],
+      "post": {
+        "operationId": "requestStepUp",
+        "tags": ["Wallet"],
+        "summary": "P1-039 sandbox OTP for a sensitive action",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["purpose"],
+                "properties": {
+                  "purpose": { "type": "string", "enum": ["PAYOUT", "REFUND", "CARD_REVEAL"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Challenge and, in sandbox, the code" }
+        }
+      }
+    },
+    "/v1/step-up/{challengeId}/verify": {
+      "parameters": [{ "$ref": "#/components/parameters/ChallengeId" }],
+      "post": {
+        "operationId": "verifyStepUp",
+        "tags": ["Wallet"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["code"],
+                "properties": { "code": { "type": "string", "minLength": 6, "maxLength": 6 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Challenge VERIFIED" },
+          "422": { "$ref": "#/components/responses/RuleViolation" }
+        }
+      }
+    },
+    "/v1/step-up/{challengeId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ChallengeId" }],
+      "get": {
+        "operationId": "getStepUp",
+        "tags": ["Wallet"],
+        "responses": { "200": { "description": "Challenge status" } }
+      }
+    },
+    "/v1/sandbox/clock": {
+      "post": {
+        "operationId": "setSandboxClockMode",
+        "tags": ["Sandbox"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mode"],
+                "properties": {
+                  "mode": { "type": "string", "enum": ["REAL", "ACCELERATED"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "New clock mode and instant" } }
+      }
+    },
+    "/v1/sandbox/state": {
+      "get": {
+        "operationId": "getSandboxState",
+        "tags": ["Sandbox"],
+        "responses": { "200": { "description": "Orders, disputes, chargebacks, outbox, integrity and coverage" } }
+      }
+    },
     "/v1/sandbox/advance": {
       "post": {
         "operationId": "advanceClock",
@@ -843,6 +929,12 @@
       },
       "QuoteId": {
         "name": "quoteId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "ChallengeId": {
+        "name": "challengeId",
         "in": "path",
         "required": true,
         "schema": { "type": "string" }

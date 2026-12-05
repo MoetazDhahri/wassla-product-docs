@@ -365,5 +365,25 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 6,
+    name: 'step_up_challenges',
+    sql: `
+      CREATE TABLE step_up_challenges (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        purpose TEXT NOT NULL CHECK (purpose IN ('PAYOUT','REFUND','CARD_REVEAL')),
+        code_hash TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','VERIFIED','USED','EXPIRED')),
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        verified_at TEXT,
+        used_at TEXT
+      );
+
+      CREATE INDEX idx_step_up_seller ON step_up_challenges (seller_id, status);
+    `,
+  },
 ];
 
