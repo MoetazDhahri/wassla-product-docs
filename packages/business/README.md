@@ -13,6 +13,7 @@
 | Inventory | `src/inventory.ts` | Products, stock movements, negative-stock warnings, customers, credit ledger, aging, stock planning |
 | Offline sync | `src/offline.ts` | Client-ID idempotency, preserved creation time, rejects money movement |
 | Exports and invoice | `src/exports.ts` | CSV, monthly statement, 10-minute private export, invoice totals and legal/simulation notes |
+| PDF and QR | `src/documents.ts`, `assets/NotoNaskhArabic-Regular.ttf` | Arabic/French/RTL invoice, statement and Passport PDFs; QR code on the Passport |
 | Scores | `src/scores.ts` | BHS and FRS, partial rescaling, 59 cap, levels, improvement plan |
 | Passport | `src/passport.ts` | Eligibility, nine fields, 40/35/25 largest-remainder shares, hash verification, versions, withdraw |
 | Consent | `src/consent.ts` | OTP step-up requirement, 30-day expiry, immediate withdrawal, access audit |
@@ -43,7 +44,7 @@ pnpm --filter @wassla/business typecheck
 
 ## Still external
 
-- PDF rendering and Arabic shaping for the invoice/statement/Passport adapter.
 - Real screens and native-phone acceptance runs.
+- Visual print QA of the generated PDFs on real devices.
 - Native Darija review for Academy lessons.
 - Legal review of the Passport and consent wording.
