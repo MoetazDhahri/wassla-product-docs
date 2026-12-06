@@ -1,5 +1,6 @@
 export * from "./types.ts";
 export * from "./toolRegistry.ts";
+export * from "./toolSchemas.ts";
 export * from "./policy.ts";
 export * from "./redactor.ts";
 export * from "./confirmationGate.ts";
@@ -8,6 +9,9 @@ export * from "./glmProvider.ts";
 export * from "./promptRegistry.ts";
 export * from "./runManager.ts";
 export * from "./evaluation.ts";
+export * from "./evaluationStore.ts";
+export * from "./liveEval.ts";
 export * from "./persona.ts";
 export * from "./memory.ts";
 export * from "./topicGuard.ts";
+export * from "./safetyGuard.ts";

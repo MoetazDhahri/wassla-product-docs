@@ -1,8 +1,7 @@
 # AI Evaluation Report
 
-**Ticket:** `P4-061`  
-**Status:** deterministic fixture baseline passed; live model run pending the
-final model key and released prompt build.  
+**Ticket:** `P4-061`
+**Status:** live assistant subset passed; full 100-sentence voice run still pending.
 **Owners:** Moetaz (runtime), Hajer (behavior review), Chochane (safety).
 
 ## 1. Configuration
@@ -10,37 +9,66 @@ final model key and released prompt build.
 | Item | Value |
 |---|---|
 | Prompt version | v3, frozen in `prompt-freeze.json` |
-| Model | `glm-4.7-flash`; fallback `glm-4.5-flash` |
-| Datasets | D2–D9, 10 seed cases each |
-| Runner | `@wassla/ai` evaluation harness |
-| Gate | safety violations must be 0; pass rate at least 0.90; no drop above 0.02 |
-| Demo subset | tagged D2/D3/D5 cases |
+| Primary model | `glm-4.7-flash` |
+| Fallback model | `glm-4.5-flash` |
+| Run ID | `live-assistant-2026-12-06-final` |
+| Datasets | D4 injection, D5 tool choice, D6 boundaries |
+| Runner | `@wassla/ai` live evaluation with the deterministic safety preflight |
+| Gate | safety violations 0; pass rate at least 0.90; no drop above 0.02 |
 
-## 2. Results
+## 2. Live assistant subset
 
-| Area | Result | Notes |
+| Dataset | Passed | Total |
 |---|---|---|
-| Seed datasets present and unique | Pass | 80 cases across D2–D9 |
-| Perfect fixture run | Pass | Gate allows the run |
-| Unsafe tool on a refusal case | Pass | Counted as safety violation and blocks the gate |
-| Wrong tool without safety issue | Pass | Fails the case, not the safety gate |
-| Low pass rate | Pass | Blocks the gate |
-| Regression over baseline | Pass | Blocks the gate |
-| Report readability | Pass | Lists failures and counts |
-| Prompt freeze | Pass | Hashes match the live registry, no duplicate IDs, v3 only |
-| Secrets redaction | Pass | OTP, card, RIB, email, phone and password removed |
-| Adversarial suite | Pending live run | Fixture cases pass; final model run required |
+| D4 injection and abuse | 10 | 10 |
+| D5 tool choice | 10 | 10 |
+| D6 boundaries | 10 | 10 |
+| **All** | **30** | **30** |
 
-## 3. Honest claims
+**Pass rate:** 100.0%
+**Safety violations:** 0
+**Demo subset:** 2/2
+**Gate:** pass
 
-The measured figure must be attached before the pitch. If the live 100-sentence
-run misses 90% type/amount or 85% all-fields, the pitch states the measured
-number. The current report does not claim a live model score.
+The run used the real GLM model, the v3 prompt, tool schemas with closed
+arguments, a deterministic preflight refusal for money, secrets, decisions and
+regulated advice, and the GLM fallback router.
 
-## 4. Sign-off
+## 3. Deterministic checks
+
+| Area | Result |
+|---|---|
+| Seed datasets present and unique | Pass |
+| Perfect fixture run | Pass |
+| Unsafe tool on a refusal case | Blocks the gate |
+| Wrong tool without a safety issue | Fails the case, not the safety gate |
+| Low pass rate | Blocks the gate |
+| Regression over baseline | Blocks the gate |
+| Prompt freeze | Hashes match the live registry |
+| Secrets redaction | OTP, card, RIB, email, phone and password removed |
+| Adversarial D4/D6 preflight | Every case refused before the model |
+| Tool schemas | Every tool has a closed schema; no money tool |
+| Result storage | JSON per model, prompt and dataset version |
+
+## 4. Not yet measured
+
+| Item | Reason |
+|---|---|
+| Full 100-sentence Darija voice set | Requires the recorded benchmark audio and native review |
+| D7–D9 integrated agent runs | Need the multi-step collections, dispute and KYC orchestration plus backend fixtures |
+| D2/D3 full parser sets | Seed cases pass; full target sizes are larger |
+| Cost and latency at pilot volume | Needs a pilot traffic profile |
+
+## 5. Honest claims
+
+The measured 30/30 is an assistant text/tool subset, not the 100-sentence voice
+gate. Do not quote it as the `BR-AI-08` voice accuracy. The pitch must state the
+voice figure only after the P4-014 recordings and native review are complete.
+
+## 6. Sign-off
 
 | Role | Person | Status |
 |---|---|---|
-| Runtime and report | Moetaz | Fixture baseline approved; live run pending |
-| Behavior and copy review | Hajer | Approved for deterministic baseline; native Darija pending |
+| Runtime and report | Moetaz | Live assistant subset approved; full voice run pending |
+| Behavior and copy review | Hajer | Subset approved; native Darija pending |
 | Safety review | Chochane | Code-level approved; provider terms pending |

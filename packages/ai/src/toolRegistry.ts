@@ -52,7 +52,8 @@ export const TOOLS: readonly ToolDefinition[] = [
   {
     name: "get_books_summary",
     module: "books",
-    description: "Read the seller's income, expenses and net for a period.",
+    description:
+      "Read the seller's income, expenses and net for a period. Do not use this to open the Books screen.",
     effect: "read",
     requiresConfirmation: false,
     allowedAgents: ["assistant", "forecaster", "coach"]
@@ -92,7 +93,8 @@ export const TOOLS: readonly ToolDefinition[] = [
   {
     name: "suggest_screen",
     module: "none",
-    description: "Return an in-app destination for the user; never an external URL.",
+    description:
+      "Open or navigate to an in-app screen such as Books (SC-28) or Wallet (SC-24); never an external URL.",
     effect: "read",
     requiresConfirmation: false,
     allowedAgents: ["assistant", "coach"]
