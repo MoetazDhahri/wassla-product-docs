@@ -219,6 +219,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-028` | Alert contract in `@wassla/observability`: reconciliation mismatch (S1), stuck `CONFIRMED` order (15 min), queue lag (30 s) and failed webhook; correlation id and runbook on every alert; fire-once/clear-once gate; on-call rota and response runbook; unit tests |
 | `P2-037` | Dispute appeal: one appeal per side within 48 hours, a late or duplicate appeal refused, the appeal reviewer must differ from the first decider (403 otherwise), and both request/assignment audited; integration tests |
 | `P2-042` | AI helper panels: dispute evidence summary and KYC pre-check labelled AI-generated, read-only escaped data, accept/edit/ignore audited, no pre-fill of the decision, and the case opens normally when the model is unavailable; unit tests |
+| `P2-053` | Ops demo seed: five staff phones matching the sandbox gateway (`+21650000001`–`05`), the demo seller, an open KYC case, a money dispute in the Ops queue and a legacy dispute, all idempotent and synthetic; seed integration assertions |
 
 ## 8. Deliberate limits of this slice
 
