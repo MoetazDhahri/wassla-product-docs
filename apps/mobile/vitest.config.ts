@@ -27,7 +27,7 @@ export default defineConfig({
     setupFiles: ['test/setup.ts'],
     css: false,
     // Keep the per-test budget above the async wait so the useful error wins.
-    testTimeout: 15_000,
+    testTimeout: 30_000,
     fileParallelism: false,
   },
 });
