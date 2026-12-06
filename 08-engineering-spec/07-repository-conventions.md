@@ -212,6 +212,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-023` | Minimal dispute backend: buyer can open a dispute only on `SHIPPED`/`DELIVERED_PENDING`; the dispute row and the `DISPUTED` transition commit in one transaction; reason, text, time and buyer contact stored; `dispute.opened` audited; open queue query; integration tests |
 | `P2-024` | Ops dispute queue: oldest-first with the five-working-day deadline and overdue marker, audited case view, reviewer-only decisions with a reason code, release/full/partial refund through the P1 action in the same transaction, and `dispute.decided` audit; unit and integration tests |
 | `P2-025` | Ops seller management: lookup with masked phone, internal notes, suspend/restore with a reason, every action audited, suspended sellers blocked from links while open orders continue, and a sandbox panel visible only when simulation is on and the role allows it; unit and integration tests |
+| `P2-028` | Alert contract in `@wassla/observability`: reconciliation mismatch (S1), stuck `CONFIRMED` order (15 min), queue lag (30 s) and failed webhook; correlation id and runbook on every alert; fire-once/clear-once gate; on-call rota and response runbook; unit tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -229,6 +230,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - The dispute service and Ops queue/decision path exist; the buyer HTTP route and the API action adapter that binds the P1 release/refund calls are the remaining wiring.
 - The seller profile service exists; the protected `GET/PATCH /v1/me` and `GET /v1/limits` HTTP wiring is still owned by the protected API layer. The mobile settings screen already consumes the OpenAPI shapes.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
+- Alert rules and the on-call rota exist; the provider routing (Slack/PagerDuty) and the canned synthetic probes are wired with the sandbox deployment (`P2-018`).
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.
 - The AI/backend packages already on `main` (`ai`, `agents`, `voice`, `bill-payments-sim`) and `design-tokens` predate the shared ESLint/Prettier config. They are excluded from the style checks so this foundation PR does not mix a repository-wide reformat into feature work; their tests still run through Turborepo. A later formatter-only PR adopts them.
