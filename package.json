@@ -36,8 +36,9 @@
     "secrets:scan": "node scripts/check-secrets.mjs",
     "security:policy": "node --test scripts/audit-policy.test.mjs",
     "security:audit": "node scripts/check-audit.mjs",
+    "deploy:gate": "node --test scripts/deploy-gate.test.mjs",
     "boundaries:check": "node scripts/check-import-boundaries.mjs",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm openapi:lint && pnpm openapi:examples && pnpm secrets:scan && pnpm security:policy && pnpm boundaries:check"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm openapi:lint && pnpm openapi:examples && pnpm secrets:scan && pnpm security:policy && pnpm deploy:gate && pnpm boundaries:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
