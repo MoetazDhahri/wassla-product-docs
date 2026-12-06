@@ -1473,4 +1473,3 @@ components:
           $ref: '#/components/schemas/BackerPledge'
         payment_session:
           $ref: '#/components/schemas/PaymentSession'
-
