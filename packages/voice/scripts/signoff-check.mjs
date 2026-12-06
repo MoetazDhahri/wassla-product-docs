@@ -81,9 +81,9 @@ const checks = [
   },
   {
     item: "Live provider smoke test",
-    status: smoke?.tts?.ok && smoke?.stt?.ok ? "pass" : "blocked",
+    status: smoke?.tts?.ok && smoke?.stt?.ok && smoke?.matches === true ? "pass" : "blocked",
     evidence: smoke
-      ? `TTS ${smoke.tts.ok ? "ok" : smoke.tts.error}; STT ${smoke.stt.ok ? "ok" : smoke.stt.error ?? "not run"}`
+      ? `TTS ${smoke.tts.ok ? "ok" : smoke.tts.error}; STT ${smoke.stt.ok ? "ok" : smoke.stt.error ?? "not run"}; parsed match ${smoke.matches === true ? "yes" : "no"}`
       : "not run"
   },
   {

@@ -134,7 +134,9 @@ parses each transcript with the same parser and applies the gate.
 - Enterprise zero-retention for STT. On 2026-12-06 `enable_logging=false` returned
   HTTP 403; `enable_logging=true` transcribed a public sample in 827 ms. Do not
   send seller audio until the plan is fixed.
-- TTS credit: the live smoke returned HTTP 402 on the current account.
+- A Darija TTS voice on the Free plan. The Voice Library IDs returned HTTP 402;
+  premade Sarah/Adam work but are English voices. The synthetic Darija smoke
+  produced poor STT text, so it is not demo or acceptance evidence.
 - The confirmation gate and assistant tools; those live in `@wassla/ai`.
 
 ## Open questions
