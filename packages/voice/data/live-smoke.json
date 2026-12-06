@@ -1,17 +1,31 @@
 {
   "kind": "synthetic_smoke_not_acceptance",
-  "runAt": "2026-12-06T01:05:44.091Z",
+  "runAt": "2026-12-06T01:21:16.630Z",
   "sentence": "link 5 litres zit zeytoun b 70 euro w 10 euro livraison l France",
   "typedFallback": "create a link for 5 litres of olive oil at 70 euros with 10 euros shipping to France",
   "tts": {
-    "ok": false,
-    "latencyMs": 0,
-    "bytes": 0,
-    "error": "ElevenLabs returned HTTP 402"
+    "ok": true,
+    "latencyMs": 373,
+    "bytes": 75275
   },
   "stt": {
-    "ok": false,
-    "latencyMs": 0
+    "ok": true,
+    "latencyMs": 877,
+    "text": "Link 5 liters Zic 10W-70 Euro W10 Euro Livraz Oil France.",
+    "confidence": 1
+  },
+  "parsed": {
+    "intent": "create_link",
+    "amountMinor": 7000,
+    "currency": "EUR",
+    "quantity": 5,
+    "unit": "litre",
+    "country": "France",
+    "missing": [
+      "product",
+      "shipping"
+    ],
+    "confidence": 0.55
   },
   "expected": {
     "intent": "create_link",
@@ -23,5 +37,6 @@
     "shippingMinor": 1000,
     "country": "France"
   },
+  "matches": false,
   "note": "ElevenLabs TTS audio is not a human benchmark recording and cannot satisfy P4-014 or BR-AI-08."
 }

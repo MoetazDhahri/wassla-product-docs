@@ -1,6 +1,6 @@
 # P4-014 / P4-061 / P4-062 / P4-064 sign-off
 
-Generated: 2026-12-06T01:08:42.508Z
+Generated: 2026-12-06T01:21:52.336Z
 
 **Result: NOT SIGNED**
 
@@ -11,7 +11,7 @@ Generated: 2026-12-06T01:08:42.508Z
 | Two candidate providers scored on all fields | blocked | Provider A 0/100, Provider B 0/100 |
 | ADR-011 provider decision | blocked | still Proposed |
 | Demo fallback audio and native review | blocked | audio=missing, native review=pending |
-| Live provider smoke test | blocked | TTS ElevenLabs returned HTTP 402; STT not run |
+| Live provider smoke test | blocked | TTS ok; STT ok; parsed match no |
 | STT zero-retention mode | blocked | zero retention ElevenLabs returned HTTP 403; logging on works (en sample) |
 | Provider data terms and legal review | blocked | pending legal/privacy sign-off |
 | Full 100-sentence voice evaluation | blocked | needs the 100 human recordings and native review first |
@@ -22,7 +22,7 @@ Generated: 2026-12-06T01:08:42.508Z
 - Two candidate providers scored on all fields: Provider A 0/100, Provider B 0/100
 - ADR-011 provider decision: still Proposed
 - Demo fallback audio and native review: audio=missing, native review=pending
-- Live provider smoke test: TTS ElevenLabs returned HTTP 402; STT not run
+- Live provider smoke test: TTS ok; STT ok; parsed match no
 - STT zero-retention mode: zero retention ElevenLabs returned HTTP 403; logging on works (en sample)
 - Provider data terms and legal review: pending legal/privacy sign-off
 - Full 100-sentence voice evaluation: needs the 100 human recordings and native review first
