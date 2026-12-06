@@ -7,6 +7,7 @@ export type OpsSectionId =
   | 'verification'
   | 'sellers'
   | 'wallet'
+  | 'support'
   | 'manual_review'
   | 'audit'
   | 'roles'
@@ -65,6 +66,13 @@ export const OPS_NAV_ITEMS: readonly OpsNavItem[] = [
     id: 'wallet',
     label: 'Wallet and reconciliation',
     path: '/ops/wallet',
+    permission: 'sellers:read',
+    screenIds: [],
+  },
+  {
+    id: 'support',
+    label: 'Help inbox',
+    path: '/ops/support',
     permission: 'sellers:read',
     screenIds: [],
   },

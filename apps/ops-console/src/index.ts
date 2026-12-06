@@ -212,3 +212,4 @@ export {
   type WalletSnapshot,
 } from './wallet/service.js';
 export { renderWalletPage } from './wallet/render.js';
+export { handleSupportAction, renderSupportInbox, renderSupportTicket } from './support/render.js';
