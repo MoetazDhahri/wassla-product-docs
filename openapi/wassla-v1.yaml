@@ -71,6 +71,8 @@ tags:
     description: Staff-only queues, cases and sandbox controls.
   - name: internal
     description: Server-to-server limit and risk contracts. Never exposed to seller or buyer clients.
+  - name: notifications
+    description: The seller's in-app inbox and device push tokens.
   - name: money
     description: Fee and FX preview, and the seller money read models.
 security:
@@ -383,6 +385,128 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: The seller's in-app notifications
+      description: |
+        Newest first. The title and body are rendered in the language of the
+        `Accept-Language` header, from the notification templates in
+        `packages/notifications`.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of notifications and the unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                    template_key: order.held.seller
+                    notification_id: NT-O03
+                    priority: critical
+                    title: Payment received
+                    body: "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026."
+                    deep_link: wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    read_at: null
+                    created_at: '2026-12-05T18:10:00Z'
+                next_cursor: null
+                unread_count: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/notifications/{id}/read:
+    post:
+      tags: [notifications]
+      operationId: markNotificationRead
+      summary: Mark one notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The notification is read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                template_key: order.held.seller
+                notification_id: NT-O03
+                priority: critical
+                title: Payment received
+                body: "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026."
+                deep_link: wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                read_at: '2026-12-05T18:12:00Z'
+                created_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/me/devices/{id}/push-token:
+    put:
+      tags: [notifications]
+      operationId: registerPushToken
+      summary: Register or update a device push token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The device id the app generated for this installation.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushToken'
+            example:
+              token: fcm-example-token
+              platform: ANDROID
+      responses:
+        '200':
+          description: The token is registered for that device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushRegistration'
+              example:
+                device_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a902
+                platform: ANDROID
+                registered_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/limits:
@@ -2431,6 +2555,87 @@ components:
     LinkStatus:
       type: string
       enum: [ACTIVE, PAUSED, DISABLED, EXPIRED, SOLD_OUT]
+    NotificationPriority:
+      type: string
+      enum: [critical, action, informational, marketing]
+    Notification:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - template_key
+        - notification_id
+        - priority
+        - title
+        - body
+        - deep_link
+        - read_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        template_key:
+          type: string
+          description: The key in packages/notifications/data/templates.json.
+        notification_id:
+          type: string
+          description: The NT-* identifier from the notifications catalog.
+        priority:
+          $ref: '#/components/schemas/NotificationPriority'
+        title:
+          type: string
+        body:
+          type: string
+        deep_link:
+          type: [string, 'null']
+          description: Where the app should navigate, for example wassla://orders/{id}.
+        read_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [items, unread_count]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        next_cursor:
+          type: [string, 'null']
+        unread_count:
+          type: integer
+          minimum: 0
+    PushPlatform:
+      type: string
+      enum: [IOS, ANDROID, WEB]
+    PushToken:
+      type: object
+      additionalProperties: false
+      required: [token, platform]
+      properties:
+        token:
+          type: string
+          minLength: 1
+        platform:
+          $ref: '#/components/schemas/PushPlatform'
+    PushRegistration:
+      type: object
+      additionalProperties: false
+      required: [device_id, platform, registered_at]
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        platform:
+          $ref: '#/components/schemas/PushPlatform'
+        registered_at:
+          type: string
+          format: date-time
     Problem:
       type: object
       additionalProperties: false
