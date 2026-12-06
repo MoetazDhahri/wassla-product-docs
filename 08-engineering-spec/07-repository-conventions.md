@@ -220,6 +220,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-037` | Dispute appeal: one appeal per side within 48 hours, a late or duplicate appeal refused, the appeal reviewer must differ from the first decider (403 otherwise), and both request/assignment audited; integration tests |
 | `P2-042` | AI helper panels: dispute evidence summary and KYC pre-check labelled AI-generated, read-only escaped data, accept/edit/ignore audited, no pre-fill of the decision, and the case opens normally when the model is unavailable; unit tests |
 | `P2-053` | Ops demo seed: five staff phones matching the sandbox gateway (`+21650000001`–`05`), the demo seller, an open KYC case, a money dispute in the Ops queue and a legacy dispute, all idempotent and synthetic; seed integration assertions |
+| `P2-050` | Timer and queue resilience: concurrent claim fires once, a killed worker rolls back and retries, three failures park the timer, and no event survives a rollback; local integration results and the staging drill runbook |
 | `P2-032` | Security baseline checklist across authentication, authorization, validation, secrets, logs, storage, encryption, backups and dependencies, with findings and owners |
 | `P2-048` | Security review: threat-by-threat controls, residual risk and the field-encryption finding that must close before M2 exit |
 | `P2-049` | Privacy review: data inventory, retention proposal, minimisation/access/DSR controls and open legal questions |
