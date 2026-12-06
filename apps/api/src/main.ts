@@ -7,6 +7,7 @@ import { PgProfileDatabase, ProfileService } from '@wassla/profile';
 import { createErrorTracker, createLogger, createTracing } from '@wassla/observability';
 import { createDatabasePool } from './db/client.js';
 import { createApiServer } from './http/server.js';
+import { createAssistantFromEnv } from './assistant/assistant-service.js';
 import { PgLinkRepository } from './links/link-repository.js';
 import { CrowdfundingService } from './money/crowdfunding/crowdfunding-service.js';
 import { LedgerRepository } from './money/ledger/ledger-repository.js';
@@ -83,6 +84,11 @@ const links = new LinkService({
   pricingVersion: '2026-01',
 });
 
+const assistant = createAssistantFromEnv();
+if (assistant === undefined) {
+  logger.warn('assistant.disabled', { reason: 'GLM_API_KEY is not set' });
+}
+
 const server = createApiServer({
   environment: env.ENVIRONMENT,
   simulation: env.SIMULATION_MODE,
@@ -116,6 +122,7 @@ const server = createApiServer({
   profile: { service: profile },
   limits: { service: kyc },
   money: { orders, crowdfunding, timers },
+  ...(assistant ? { assistant: { service: assistant } } : {}),
   links: {
     service: links,
     // CP-1: the seller's level and per-order limit at the moment of the call.

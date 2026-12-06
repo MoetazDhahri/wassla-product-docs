@@ -44,6 +44,7 @@ export const API_ROUTE_ACCESS = {
   'links.list': { kind: 'seller' },
   'links.get': { kind: 'seller' },
   'links.disable': { kind: 'seller' },
+  'assistant.message': { kind: 'seller' },
 } as const satisfies Record<string, RouteAccess>;
 
 export type ApiRouteName = keyof typeof API_ROUTE_ACCESS;

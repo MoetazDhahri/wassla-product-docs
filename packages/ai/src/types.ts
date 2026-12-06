@@ -91,7 +91,7 @@ export interface Proposal {
   createdAt: Date;
   expiresAt: Date;
   executedAt?: Date;
-  idempotencyKey?: string;
+  idempotencyKey?: string | undefined;
   result?: unknown;
 }
 
@@ -121,7 +121,7 @@ export interface ModelRequest {
 }
 
 export interface ModelResponse {
-  content?: string;
+  content?: string | undefined;
   toolCalls?: readonly {
     name: ToolName;
     arguments: Record<string, unknown>;
