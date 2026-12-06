@@ -212,3 +212,14 @@ export {
   type WalletSnapshot,
 } from './wallet/service.js';
 export { renderWalletPage } from './wallet/render.js';
+export { ChargebackOpsError, ChargebackService, type EvidencePack } from './chargebacks/service.js';
+export { renderChargebackDetailPage, renderChargebackQueuePage } from './chargebacks/render.js';
+export {
+  CHARGEBACK_STATUS_LABELS,
+  type Chargeback,
+  type ChargebackDetail,
+  type ChargebackSource,
+  type ChargebackStatus,
+  type ConfirmationLogEntry,
+  type SellerReceivable,
+} from './chargebacks/types.js';
