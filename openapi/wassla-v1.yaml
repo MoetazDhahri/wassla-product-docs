@@ -2989,12 +2989,24 @@ components:
         paid_at:
           type: [string, 'null']
           format: date-time
+        ship_by:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            Last day the seller can ship before the buyer may cancel: five days
+            after payment (`BR-ORD-03`). Null until the order is paid.
         shipped_at:
           type: [string, 'null']
           format: date-time
         delivered_at:
           type: [string, 'null']
           format: date-time
+        confirm_deadline:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            Last day the buyer can confirm or report a problem: five days after
+            delivery is signalled (`BR-ORD-04`). Null before delivery.
         confirmed_at:
           type: [string, 'null']
           format: date-time
