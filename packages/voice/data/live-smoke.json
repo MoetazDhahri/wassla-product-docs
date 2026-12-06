@@ -1,17 +1,17 @@
 {
   "kind": "synthetic_smoke_not_acceptance",
-  "runAt": "2026-12-06T01:21:16.630Z",
-  "sentence": "link 5 litres zit zeytoun b 70 euro w 10 euro livraison l France",
+  "runAt": "2026-12-06T02:23:11.260Z",
+  "sentence": "سلامة، نعمله link لـ 5 لتر زيت زيتون بـ 70 يورو مع 10 يورو توصيل لفرنسا.",
   "typedFallback": "create a link for 5 litres of olive oil at 70 euros with 10 euros shipping to France",
   "tts": {
     "ok": true,
-    "latencyMs": 373,
-    "bytes": 75275
+    "latencyMs": 412,
+    "bytes": 89486
   },
   "stt": {
     "ok": true,
-    "latencyMs": 877,
-    "text": "Link 5 liters Zic 10W-70 Euro W10 Euro Livraz Oil France.",
+    "latencyMs": 938,
+    "text": "سلامة، نعمل link لخمسة لتر زيت زيتون بسبعين يورو مع عشرة يورو توصيل لفرنسا.",
     "confidence": 1
   },
   "parsed": {
@@ -20,12 +20,11 @@
     "currency": "EUR",
     "quantity": 5,
     "unit": "litre",
+    "product": "olive oil",
     "country": "France",
-    "missing": [
-      "product",
-      "shipping"
-    ],
-    "confidence": 0.55
+    "shippingMinor": 1000,
+    "missing": [],
+    "confidence": 0.95
   },
   "expected": {
     "intent": "create_link",
@@ -37,6 +36,6 @@
     "shippingMinor": 1000,
     "country": "France"
   },
-  "matches": false,
+  "matches": true,
   "note": "ElevenLabs TTS audio is not a human benchmark recording and cannot satisfy P4-014 or BR-AI-08."
 }

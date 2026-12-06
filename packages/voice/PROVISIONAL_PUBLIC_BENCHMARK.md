@@ -20,21 +20,30 @@ asking for a provider account or recording the 100-sentence acceptance set.
 | Audio | Code-switched Tunisian Arabic + French/English, spontaneous speech |
 | Runtime | CPU only, Windows, Python 3.15, 34 GB RAM |
 | Script | `scripts/provisional-public-benchmark.py` |
+| ElevenLabs evidence | `data/provisional-elevenlabs.json` (20 public clips) |
 
 ## 3. Result
 
-| Metric | Value |
-|---|---|
-| Word error rate | **71.75%** |
-| Character error rate | **34.87%** |
-| Latency | ~12–20 s per clip on CPU |
-| Acceptance gate | **Fail** (needs at least 90/100 intent+amount and 85/100 all fields on the private set) |
+| Metric | TuniSpeech local | ElevenLabs Scribe v3 Free |
+|---|---|---|
+| Word error rate (raw) | **71.75%** | **65.43%** |
+| Character error rate (raw) | **34.87%** | **26.38%** |
+| Word error rate (normalised) | — | **57.41%** |
+| Character error rate (normalised) | — | **22.29%** |
+| Latency | ~12–20 s per clip on CPU | **~991 ms** average |
+| Cost | free, local | free credits, logging enabled |
+| Acceptance gate | **Fail** | **Fail** |
+
+The ElevenLabs row uses the free account with `enable_logging=true` on the same
+20 public clips. No seller audio was sent. The normalised score removes RTL
+marks, diacritics, punctuation and common Arabic letter variants.
 
 ## 4. What this means
 
-The free local model transcribes short clean sentences reasonably but is not
-close to the acceptance gate on spontaneous code-switched speech. It is useful
-for development and for a fallback demo, not for the voice-first claim.
+The free local model is not close to the acceptance gate on spontaneous
+code-switched speech. ElevenLabs Scribe v3 on the free account is better and
+much faster, but still far from the gate on this public set. Both are useful for
+development and a fallback demo, not for the voice-first claim.
 
 The result does not compare directly with the 100-sentence `P4-014` set because
 TunSwitch is a different domain, includes long spontaneous segments, and the
@@ -43,9 +52,11 @@ shortcut to sign-off.
 
 ## 5. Next free step
 
-Use the Azure Speech F0 tier (5 audio hours/month free, `ar-TN`) or Google Cloud
-Speech-to-Text V2 free credits as the commercial candidate. Both need an account
-key, but the benchmark itself costs almost nothing.
+Azure F0 is not available to this team. The remaining no-cost option is
+ElevenLabs STT with logging enabled, restricted to public or synthetic audio.
+It is not acceptable for seller audio until Enterprise zero-retention is
+available. The full 100-sentence run still requires the consenting recordings and
+native review; the STT credits themselves are not the blocker.
 
 ## 6. Reproduce
 

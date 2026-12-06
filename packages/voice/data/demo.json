@@ -1,6 +1,7 @@
 {
   "id": "voice-demo-1",
-  "spokenDarija": "link 5 litres zit zeytoun b 70 euro w 10 euro livraison l France",
+  "spokenDarija": "سلامة، نعمله link لـ 5 لتر زيت زيتون بـ 70 يورو مع 10 يورو توصيل لفرنسا.",
+  "spokenDarijaLatin": "link 5 litres zit zeytoun b 70 euro w 10 euro livraison l France",
   "typedFallback": "create a link for 5 litres of olive oil at 70 euros with 10 euros shipping to France",
   "expected": {
     "intent": "create_link",

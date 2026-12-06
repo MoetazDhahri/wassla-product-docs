@@ -9,7 +9,7 @@ import type {
 } from "./types.ts";
 
 const CURRENCY_WORDS: ReadonlyArray<readonly [RegExp, Currency]> = [
-  [/(?:euros?|eur|€|أورو)/i, "EUR"],
+  [/(?:euros?|eur|€|أورو|اورو|يورو)/i, "EUR"],
   [/(?:dinars?|dt|دينار|د\.ت)/i, "TND"]
 ];
 
@@ -52,7 +52,7 @@ const COUNTRIES: ReadonlyArray<readonly [RegExp, DestinationCountry]> = [
 ];
 
 const UNITS: ReadonlyArray<readonly [RegExp, ProductUnit]> = [
-  [/(?:litres?|liters?|ليتر)/i, "litre"],
+  [/(?:litres?|liters?|ليتر|لتر|ليترات|لترات)/i, "litre"],
   [/(?:kilos?|kg|كيلو)/i, "kg"],
   [/(?:pieces?|قطعة)/i, "piece"],
   [/(?:boxes?|علبة)/i, "box"]
@@ -66,7 +66,7 @@ interface AmountMatch {
 }
 
 function detectIntent(text: string): VoiceIntent {
-  if (/(?:link|lien|رابط)/i.test(text)) return "create_link";
+  if (/(?:link|lien|رابط|لينك)/i.test(text)) return "create_link";
   if (/(?:sajjel|masrouf|expense|dépense|depense|مصروف|صرفت)/i.test(text)) return "record_expense";
   if (/(?:fee|commission|عمولة)/i.test(text)) return "explain_fee";
   if (/(?:order|commande|طلبية|where is)/i.test(text)) return "check_order";
@@ -79,7 +79,8 @@ function detectCurrency(text: string): Currency | undefined {
 }
 
 function amountsIn(text: string): readonly AmountMatch[] {
-  const grouped = /(\d+(?:[.,]\d+)?)\s*(euros?|eur|€|dinars?|dt|دينار|د\.ت|أورو)/gi;
+  const grouped =
+    /(\d+(?:[.,]\d+)?)\s*(euros?|eur|€|dinars?|dt|دينار|د\.ت|أورو|اورو|يورو)/gi;
   const matches: AmountMatch[] = [];
   for (const match of text.matchAll(grouped)) {
     const currencyWord = match[2] ?? "";
@@ -103,7 +104,7 @@ function extractShipping(
   fallbackCurrency: Currency
 ): { amountMinor: number; textWithoutShipping: string } | undefined {
   const match = text.match(
-    /(\d+(?:[.,]\d+)?)\s*(euros?|eur|€|dinars?|dt|دينار|د\.ت|أورو)?\s*(?:shipping|livraison|شحن)/i
+    /(\d+(?:[.,]\d+)?)\s*(euros?|eur|€|dinars?|dt|دينار|د\.ت|أورو|اورو|يورو)?\s*(?:لـ|ل)?\s*(?:shipping|livraison|شحن|توصيل|ليفريزون)/i
   );
   if (!match) {
     if (/(?:free shipping|livraison gratuite|شحن مجاني)/i.test(text)) {
@@ -137,7 +138,7 @@ function detectQuantity(
   text: string
 ): { quantity: number; unit: ProductUnit } | undefined {
   const match = text.match(
-    /(\d+)\s*(litres?|liters?|ليتر|kilos?|kg|كيلو|pieces?|قطعة|boxes?|علبة)/i
+    /(\d+)\s*(litres?|liters?|ليتر|لتر|ليترات|لترات|kilos?|kg|كيلو|pieces?|قطعة|boxes?|علبة)/i
   );
   if (!match) return undefined;
   const unit = UNITS.find(([pattern]) => pattern.test(match[2] ?? ""))?.[1];

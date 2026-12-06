@@ -116,6 +116,31 @@ test("parses a mixed Latin and Arabic STT transcript", () => {
   assert.equal(variant.missing.length, 0);
 });
 
+test("parses the Arabic-script transcript produced by ElevenLabs TTS and STT", () => {
+  const parsed = parseUtterance(
+    "سلامة، نعمله link لـ 5 لتر زيت زيتون بـ 70 يورو مع 10 يورو توصيل لفرنسا.",
+    { now }
+  );
+  assert.equal(parsed.intent, "create_link");
+  assert.equal(parsed.amountMinor, 7000);
+  assert.equal(parsed.currency, "EUR");
+  assert.equal(parsed.quantity, 5);
+  assert.equal(parsed.unit, "litre");
+  assert.equal(parsed.product, "olive oil");
+  assert.equal(parsed.shippingMinor, 1000);
+  assert.equal(parsed.country, "France");
+  assert.equal(parsed.missing.length, 0);
+});
+
+test("parses Arabic shipping with a French loan word", () => {
+  const parsed = parseUtterance(
+    "سلامة، نعملوا link لـ 5 لتر زيت زيتون بـ 70 يورو و10 يورو لـ livraison لفرنسا.",
+    { now }
+  );
+  assert.equal(parsed.shippingMinor, 1000);
+  assert.equal(parsed.missing.length, 0);
+});
+
 test("parses an order status request", () => {
   const parsed = parseUtterance("where is order W-1042", { now });
   assert.equal(parsed.intent, "check_order");
