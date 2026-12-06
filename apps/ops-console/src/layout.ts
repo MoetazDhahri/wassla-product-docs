@@ -1,4 +1,5 @@
 import type { StaffRole } from '@wassla/auth';
+import { localizeHtml, type OpsLocale } from './i18n.js';
 import type { OpsCaseContext, SellerSummary } from './case-context.js';
 import type { OpsLoginError, OpsLoginState } from './login.js';
 import { maskPhone } from './login.js';
@@ -25,6 +26,9 @@ const STYLES = `
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; color:var(--ink); background:var(--surface); }
   a { color:var(--accent); }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid #0b5c43; outline-offset:2px; }
+  .skip { position:absolute; left:-9999px; top:0; background:#fff; padding:8px 12px; z-index:10; }
+  .skip:focus { left:8px; }
   .simulation { background:#fff3cd; color:#5a4500; padding:10px 24px; font-weight:600; border-bottom:1px solid #e5d48a; }
   header.top { display:flex; align-items:center; gap:16px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); }
   .brand { font-weight:700; letter-spacing:.02em; }
@@ -58,11 +62,11 @@ const STYLES = `
   .step { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
 `;
 
-function document(title: string, body: string): string {
+function document(title: string, body: string, locale: OpsLocale = 'en'): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="${locale}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} — Wassla Ops</title><style>${STYLES}</style></head>
-<body>${body}</body>
+<body><a class="skip" href="#main">Skip to content</a>${body}</body>
 </html>`;
 }
 
@@ -84,6 +88,7 @@ export interface OpsLoginPageInput {
   readonly simulationMode?: boolean;
   readonly state?: OpsLoginState | null;
   readonly notice?: string | null;
+  readonly locale?: OpsLocale;
 }
 
 export function renderLoginPage(input: OpsLoginPageInput): string {
@@ -112,11 +117,12 @@ export function renderLoginPage(input: OpsLoginPageInput): string {
       <button type="submit">Send code</button>`;
   }
 
-  return document(
-    'Sign in',
-    `${bannerHtml(banner)}
+  return localizeHtml(
+    document(
+      'Sign in',
+      `${bannerHtml(banner)}
     <header class="top"><span class="brand">Wassla Ops</span><span class="env">${escapeHtml(input.environment)}</span><span class="spacer"></span></header>
-    <main class="login card" aria-labelledby="login-title">
+    <main class="login card" id="main" aria-labelledby="login-title">
       <h1 id="login-title">Sign in</h1>
       <p class="muted">Staff access uses a phone code and an authenticator code. Every action is audited.</p>
       ${notice}
@@ -124,6 +130,9 @@ export function renderLoginPage(input: OpsLoginPageInput): string {
       ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
       <p class="muted" style="margin-top:20px;font-size:13px">Idle sessions lock after 15 minutes.</p>
     </main>`,
+      input.locale ?? 'en',
+    ),
+    input.locale ?? 'en',
   );
 }
 
@@ -135,6 +144,7 @@ export interface OpsShellInput {
   readonly content?: string;
   readonly now?: Date;
   readonly notice?: string | null;
+  readonly locale?: OpsLocale;
 }
 
 function shellHeader(
@@ -169,6 +179,7 @@ function sidebar(role: StaffRole, active: OpsSectionId): string {
  */
 export function renderOpsShell(input: OpsShellInput): string {
   const now = input.now ?? new Date();
+  const locale = input.locale ?? 'en';
   const banner = simulationBanner(input.environment, input.simulationMode);
 
   if (!input.session) {
@@ -176,6 +187,7 @@ export function renderOpsShell(input: OpsShellInput): string {
       environment: input.environment,
       ...(input.simulationMode === undefined ? {} : { simulationMode: input.simulationMode }),
       notice: input.notice ?? null,
+      locale,
     });
   }
 
@@ -185,6 +197,7 @@ export function renderOpsShell(input: OpsShellInput): string {
       environment: input.environment,
       ...(input.simulationMode === undefined ? {} : { simulationMode: input.simulationMode }),
       notice: input.notice ?? 'Your session expired after 15 idle minutes. Sign in again.',
+      locale,
     });
   }
 
@@ -200,15 +213,19 @@ export function renderOpsShell(input: OpsShellInput): string {
     ? `${warning}${input.content ?? ''}`
     : `${warning}<h1>Not authorised</h1><p class="muted">Your role cannot open ${escapeHtml(section?.label ?? active)}.</p>`;
 
-  return document(
-    section?.label ?? 'Ops',
-    `${shellHeader(input.environment, banner, input.session)}
-    <main class="shell">
+  return localizeHtml(
+    document(
+      section?.label ?? 'Ops',
+      `${shellHeader(input.environment, banner, input.session)}
+    <main class="shell" id="main">
       ${sidebar(input.session.role, active)}
       <section class="content" aria-live="polite">
         ${body}
       </section>
     </main>`,
+      locale,
+    ),
+    locale,
   );
 }
 

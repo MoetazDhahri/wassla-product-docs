@@ -61,6 +61,15 @@ export {
   type SimulationBanner,
 } from './simulation.js';
 export { generateTotp, verifyTotp, type TotpOptions } from './totp.js';
+export {
+  OPS_LOCALES,
+  OPS_TIME_ZONE,
+  formatOpsDate,
+  localizeDates,
+  localizeHtml,
+  translateText,
+  type OpsLocale,
+} from './i18n.js';
 export * from './orders/types.js';
 export {
   filterOrders,
