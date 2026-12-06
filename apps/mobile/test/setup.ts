@@ -8,7 +8,8 @@ import { configure } from '@testing-library/react';
  *
  * Measured: `buyer-screens.test.tsx` takes ~2.5 s alone and took 32.7 s in CI
  * while 45 workspace tasks ran at once, so wall-clock waits can expire even
- * when every promise resolves. Five seconds keeps each assertion strict (a
- * hanging screen still fails) with room for that contention.
+ * when every promise resolves. Under the same load a `create-link` wait then
+ * passed five seconds, so ten seconds keeps each assertion strict (a hanging
+ * screen still fails) with headroom for the 13x slowdown actually measured.
  */
-configure({ asyncUtilTimeout: 5_000 });
+configure({ asyncUtilTimeout: 10_000 });
