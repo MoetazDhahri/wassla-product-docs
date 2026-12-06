@@ -19,6 +19,15 @@ export interface DisputeOrderActions {
   refund(orderId: string, amountMinor: number, client?: unknown): Promise<void>;
 }
 
+export interface OverdueDecisionNotifier {
+  alert(input: {
+    disputeId: string;
+    orderPublicRef: string;
+    deadline: Date;
+    ageMs: number;
+  }): Promise<void>;
+}
+
 interface DisputeRow {
   id: string;
   order_id: string;
@@ -85,6 +94,7 @@ export class OpsDisputeService {
     private readonly audit: Pick<AuditLog, 'record'>,
     private readonly orders: DisputeOrderActions,
     private readonly clock: () => Date = () => new Date(),
+    private readonly overdueNotifier?: OverdueDecisionNotifier,
   ) {}
 
   async listOpen(limit = 50, now: Date = this.clock()): Promise<OpsDisputeItem[]> {
@@ -150,6 +160,8 @@ export class OpsDisputeService {
     outcome: DisputeDecision;
     reasonCode: string;
     refundAmountMinor?: number;
+    evidenceIds?: readonly string[];
+    note?: string | null;
     traceId?: string | null;
     now?: Date;
   }): Promise<OpsDisputeDetail> {
@@ -197,9 +209,20 @@ export class OpsDisputeService {
 
       await tx.query(
         `UPDATE money.disputes
-         SET status = 'DECIDED', outcome = $2, refund_amount_minor = $3, decided_at = $4
+         SET status = 'DECIDED', outcome = $2, refund_amount_minor = $3, decided_at = $4,
+             decision_reason_code = $5, decision_evidence_ids = $6::jsonb,
+             reviewer_id = $7, decision_note = $8
          WHERE id = $1`,
-        [row.id, input.outcome, refundAmount, now.toISOString()],
+        [
+          row.id,
+          input.outcome,
+          refundAmount,
+          now.toISOString(),
+          input.reasonCode,
+          JSON.stringify(input.evidenceIds ?? []),
+          input.reviewerId,
+          input.note?.trim() ?? null,
+        ],
       );
 
       await this.audit.record({
@@ -220,6 +243,54 @@ export class OpsDisputeService {
         events: [],
       };
     });
+  }
+
+  /**
+   * P2-036: once the five-working-day deadline passes, notify the lead once and
+   * stamp `overdue_alerted_at` so a restart does not page again.
+   */
+  async markOverdue(now: Date = this.clock()): Promise<number> {
+    const result = await this.database.query(
+      `SELECT d.id, d.opened_at, o.public_ref
+       FROM money.disputes d
+       JOIN money.orders o ON o.id = d.order_id
+       WHERE d.status = 'OPENED' AND d.overdue_alerted_at IS NULL`,
+    );
+    let alerted = 0;
+    for (const row of result.rows as Array<{
+      id: string;
+      opened_at: Date;
+      public_ref: string;
+    }>) {
+      if (!isDecisionOverdue(row.opened_at, now)) continue;
+      const updated = await this.database.query(
+        `UPDATE money.disputes SET overdue_alerted_at = $2
+         WHERE id = $1 AND overdue_alerted_at IS NULL
+         RETURNING id`,
+        [row.id, now.toISOString()],
+      );
+      if (!updated.rows[0]) continue;
+      alerted += 1;
+      await this.audit.record({
+        actor: { type: 'system' },
+        action: 'dispute.decision.overdue',
+        subject: { type: 'dispute', id: row.id },
+        outcome: 'failure',
+        summary: 'Decision deadline passed; lead alerted',
+        traceId: null,
+      });
+      if (this.overdueNotifier) {
+        await this.overdueNotifier
+          .alert({
+            disputeId: row.id,
+            orderPublicRef: row.public_ref,
+            deadline: decisionDeadline(row.opened_at),
+            ageMs: Math.max(0, now.getTime() - row.opened_at.getTime()),
+          })
+          .catch(() => undefined);
+      }
+    }
+    return alerted;
   }
 
   private async lock(tx: OpsDisputeTransaction, disputeId: string): Promise<DisputeRow> {

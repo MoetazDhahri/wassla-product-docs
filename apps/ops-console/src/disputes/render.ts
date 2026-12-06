@@ -2,6 +2,7 @@ import { can } from '@wassla/auth';
 import { renderOpsShell } from '../layout.js';
 import type { OpsSession } from '../session.js';
 import type { OpsEnvironment } from '../simulation.js';
+import { proposeDecision } from './decision-table.js';
 import type { OpsDisputeService } from './service.js';
 import {
   DISPUTE_DECISION_LABELS,
@@ -28,6 +29,7 @@ function age(ms: number): string {
 }
 
 function decisionForm(dispute: OpsDisputeDetail): string {
+  const proposal = proposeDecision(dispute.reason);
   const reasons = DISPUTE_DECISION_REASONS.map(
     (code) =>
       `<option value="${code}">${escapeHtml(`${code} — ${DISPUTE_DECISION_LABELS[code]}`)}</option>`,
@@ -38,7 +40,10 @@ function decisionForm(dispute: OpsDisputeDetail): string {
 
   return `<div class="card">
     <h2>Record decision</h2>
-    <p class="muted">The decision calls P1's release or refund flow and is audited.</p>
+    <p class="muted">Default for ${escapeHtml(dispute.reason)}: <strong>${escapeHtml(
+      proposal.defaultOutcome,
+    )}</strong>. Required evidence: ${proposal.requiredEvidence.map(escapeHtml).join(', ')}.</p>
+    <p class="muted">${escapeHtml(proposal.note)}</p>
     <form method="post" action="/ops/disputes/${escapeHtml(dispute.id)}/decide">
       <input type="hidden" name="dispute_id" value="${escapeHtml(dispute.id)}">
       <label for="outcome">Outcome</label>
@@ -47,6 +52,10 @@ function decisionForm(dispute: OpsDisputeDetail): string {
       <input id="partial" name="refund_amount_minor" inputmode="numeric">
       <label for="decision-reason">Reason code</label>
       <select id="decision-reason" name="reason_code">${reasons}</select>
+      <label for="evidence">Evidence ids (comma separated)</label>
+      <input id="evidence" name="evidence_ids">
+      <label for="decision-note">Decision note</label>
+      <textarea id="decision-note" name="note" rows="2"></textarea>
       <button type="submit">Record decision</button>
     </form>
   </div>`;
@@ -165,6 +174,10 @@ export async function handleDisputeDecision(input: {
     return { ok: false, message: 'Choose a valid outcome.' };
   }
   const partial = input.form.refund_amount_minor;
+  const evidenceIds = (input.form.evidence_ids ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
   try {
     await input.service.decide({
       disputeId,
@@ -172,6 +185,8 @@ export async function handleDisputeDecision(input: {
       role: input.session.role,
       outcome: outcome as (typeof DISPUTE_DECISIONS)[number],
       reasonCode,
+      evidenceIds,
+      note: input.form.note ?? null,
       ...(partial === undefined || partial.trim() === ''
         ? {}
         : { refundAmountMinor: Number(partial) }),
