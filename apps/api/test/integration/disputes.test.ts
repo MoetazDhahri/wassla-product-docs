@@ -19,6 +19,7 @@ describe.skipIf(!hasDatabase)('minimal dispute backend', () => {
   let appPool: Pool;
   let orders: OrderService;
   let disputes: DisputeService;
+  const notifications: Array<{ disputeId: string; sellerId: string; dueAt: Date }> = [];
 
   beforeAll(async () => {
     adminPool = createDatabasePool(migrationDatabaseUrl(), {
@@ -40,7 +41,11 @@ describe.skipIf(!hasDatabase)('minimal dispute backend', () => {
       new SandboxPartnerAdapter(),
       new TimerStore(appPool),
     );
-    disputes = new DisputeService(appPool, orders, () => NOW);
+    disputes = new DisputeService(appPool, orders, () => NOW, {
+      disputeOpened: async (input) => {
+        notifications.push(input);
+      },
+    });
   });
 
   beforeEach(async () => {
@@ -84,6 +89,12 @@ describe.skipIf(!hasDatabase)('minimal dispute backend', () => {
       reason: 'BROKEN',
       status: 'OPENED',
       description: 'The bottle arrived cracked.',
+    });
+    expect(dispute.responseDueAt?.toISOString()).toBe('2026-12-08T10:00:00.000Z');
+    expect(notifications.at(-1)).toMatchObject({
+      disputeId: dispute.id,
+      sellerId: SELLER,
+      dueAt: new Date('2026-12-08T10:00:00.000Z'),
     });
 
     const order = await adminPool.query(`SELECT state FROM money.orders WHERE id = $1`, [orderId]);
@@ -154,6 +165,68 @@ describe.skipIf(!hasDatabase)('minimal dispute backend', () => {
         buyerContact: 'claire@example.com',
       }),
     ).rejects.toMatchObject({ code: 'invalid_state', status: 409 });
+  });
+
+  it('collects evidence from both sides and marks a seller who misses 72 hours', async () => {
+    const orderId = await createOrder();
+    const dispute = await disputes.open({
+      orderId,
+      reason: 'NOT_AS_DESCRIBED',
+      description: 'Wrong colour.',
+      buyerContact: 'claire@example.com',
+    });
+
+    const buyerEvidence = await disputes.addEvidence({
+      disputeId: dispute.id,
+      authorType: 'BUYER',
+      note: 'Photo of the delivered item',
+      fileIds: ['file-buyer-1'],
+    });
+    expect(buyerEvidence).toMatchObject({
+      authorType: 'BUYER',
+      note: 'Photo of the delivered item',
+      fileIds: ['file-buyer-1'],
+    });
+
+    await disputes.addEvidence({
+      disputeId: dispute.id,
+      authorType: 'SELLER',
+      authorId: randomUUID(),
+      note: 'The colour is the one advertised.',
+    });
+    const responded = (await disputes.listOpen()).find((item) => item.id === dispute.id);
+    expect(responded?.sellerRespondedAt).not.toBeNull();
+    expect(responded?.noResponse).toBe(false);
+
+    const unansweredOrder = await createOrder();
+    const unanswered = await disputes.open({
+      orderId: unansweredOrder,
+      reason: 'NOT_RECEIVED',
+      description: 'Nothing arrived.',
+      buyerContact: 'claire@example.com',
+    });
+    const aftermath = new Date(NOW.getTime() + 73 * 60 * 60 * 1_000);
+    expect(await disputes.markNoResponse(aftermath)).toBeGreaterThanOrEqual(1);
+    const late = (await disputes.listOpen()).find((item) => item.id === unanswered.id);
+    expect(late?.noResponse).toBe(true);
+
+    const audit = await adminPool.query(
+      `SELECT action FROM audit.entries
+       WHERE subject_id = $1 AND action = 'dispute.seller.no_response'`,
+      [unanswered.id],
+    );
+    expect(audit.rows[0]).toMatchObject({ action: 'dispute.seller.no_response' });
+
+    await adminPool.query(`UPDATE money.disputes SET status = 'DECIDED' WHERE id = $1`, [
+      dispute.id,
+    ]);
+    await expect(
+      disputes.addEvidence({
+        disputeId: dispute.id,
+        authorType: 'OPS',
+        note: 'Late evidence',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_state' });
   });
 
   it('validates the reason, description and contact before any write', async () => {

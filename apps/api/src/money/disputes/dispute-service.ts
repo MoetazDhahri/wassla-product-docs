@@ -46,7 +46,34 @@ export interface DisputeView {
   description: string | null;
   openedAt: Date;
   decidedAt: Date | null;
+  responseDueAt: Date | null;
+  sellerRespondedAt: Date | null;
+  noResponse: boolean;
 }
+
+export type DisputeEvidenceAuthor = 'BUYER' | 'SELLER' | 'OPS';
+
+export interface DisputeEvidence {
+  id: string;
+  disputeId: string;
+  authorType: DisputeEvidenceAuthor;
+  authorId: string | null;
+  note: string | null;
+  fileIds: readonly string[];
+  createdAt: Date;
+}
+
+export interface DisputeNotifier {
+  disputeOpened(input: {
+    disputeId: string;
+    sellerId: string;
+    orderId: string;
+    dueAt: Date;
+  }): Promise<void>;
+}
+
+/** BR-DSP-02: the seller has 72 hours (simulated when the clock is accelerated). */
+export const SELLER_RESPONSE_WINDOW_MS = 72 * 60 * 60 * 1_000;
 
 const MAX_DESCRIPTION = 2_000;
 const MAX_CONTACT = 255;
@@ -61,6 +88,7 @@ export class DisputeService {
     private readonly pool: Pool,
     private readonly orders: Pick<OrderService, 'markDisputed'>,
     private readonly clock: () => Date = () => new Date(),
+    private readonly notifier?: DisputeNotifier,
   ) {}
 
   async open(input: OpenDisputeInput): Promise<DisputeView> {
@@ -81,7 +109,7 @@ export class DisputeService {
       throw new DisputeError('validation_failed', 'A contact is required.', 400);
     }
 
-    return withTransaction(this.pool, async (client) => {
+    const view: DisputeView = await withTransaction(this.pool, async (client) => {
       const orderResult = await client.query(
         `SELECT id, public_ref, seller_id, state
          FROM money.orders
@@ -111,11 +139,21 @@ export class DisputeService {
 
       const disputeId = randomUUID();
       const openedAt = input.now ?? this.clock();
+      const responseDueAt = new Date(openedAt.getTime() + SELLER_RESPONSE_WINDOW_MS);
       await client.query(
         `INSERT INTO money.disputes
-           (id, order_id, reason, status, opened_at, description, buyer_contact)
-         VALUES ($1, $2, $3, 'OPENED', $4, $5, $6)`,
-        [disputeId, input.orderId, reason, openedAt.toISOString(), description, buyerContact],
+           (id, order_id, reason, status, opened_at, description, buyer_contact,
+            response_due_at)
+         VALUES ($1, $2, $3, 'OPENED', $4, $5, $6, $7)`,
+        [
+          disputeId,
+          input.orderId,
+          reason,
+          openedAt.toISOString(),
+          description,
+          buyerContact,
+          responseDueAt.toISOString(),
+        ],
       );
 
       await new AuditLog({
@@ -140,15 +178,152 @@ export class DisputeService {
         description,
         openedAt,
         decidedAt: null,
+        responseDueAt,
+        sellerRespondedAt: null,
+        noResponse: false,
       };
     });
+
+    if (this.notifier) {
+      await this.notifier
+        .disputeOpened({
+          disputeId: view.id,
+          sellerId: view.sellerId,
+          orderId: view.orderId,
+          dueAt: view.responseDueAt ?? new Date(),
+        })
+        .catch(() => undefined);
+    }
+
+    return view;
+  }
+
+  /** Both sides can add notes and photo ids until the case is decided. */
+  async addEvidence(input: {
+    disputeId: string;
+    authorType: DisputeEvidenceAuthor;
+    authorId?: string | null;
+    note?: string | null;
+    fileIds?: readonly string[];
+    traceId?: string | null;
+  }): Promise<DisputeEvidence> {
+    const note = input.note?.trim() ?? null;
+    const fileIds = [...(input.fileIds ?? [])];
+    if ((note === null || note.length === 0) && fileIds.length === 0) {
+      throw new DisputeError('validation_failed', 'Add a note or at least one file.', 400);
+    }
+    if (note !== null && note.length > MAX_DESCRIPTION) {
+      throw new DisputeError('validation_failed', 'The note is too long.', 400);
+    }
+    if (fileIds.length > 10) {
+      throw new DisputeError('validation_failed', 'At most 10 files per entry.', 400);
+    }
+
+    return withTransaction(this.pool, async (client) => {
+      const disputeResult = await client.query(
+        `SELECT id, status FROM money.disputes WHERE id = $1 FOR UPDATE`,
+        [input.disputeId],
+      );
+      const dispute = disputeResult.rows[0] as
+        { id: string; status: 'OPENED' | 'DECIDED' } | undefined;
+      if (!dispute) throw new DisputeError('not_found', 'Dispute not found.', 404);
+      if (dispute.status !== 'OPENED') {
+        throw new DisputeError('invalid_state', 'The dispute is already decided.', 409);
+      }
+
+      const evidenceId = randomUUID();
+      const createdAt = this.clock();
+      await client.query(
+        `INSERT INTO money.dispute_evidence
+           (id, dispute_id, author_type, author_id, note, file_ids, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+        [
+          evidenceId,
+          input.disputeId,
+          input.authorType,
+          input.authorId ?? null,
+          note,
+          JSON.stringify(fileIds),
+          createdAt.toISOString(),
+        ],
+      );
+
+      if (input.authorType === 'SELLER') {
+        await client.query(
+          `UPDATE money.disputes
+           SET seller_responded_at = COALESCE(seller_responded_at, $2),
+               seller_no_response_at = NULL
+           WHERE id = $1`,
+          [input.disputeId, createdAt.toISOString()],
+        );
+      }
+
+      await new AuditLog({
+        query: (text: string, values?: readonly unknown[]) =>
+          client.query(text, values ? [...values] : undefined),
+      }).record({
+        actor: {
+          type:
+            input.authorType === 'SELLER'
+              ? 'seller'
+              : input.authorType === 'BUYER'
+                ? 'buyer'
+                : 'staff',
+          ...(input.authorId ? { id: input.authorId } : {}),
+        },
+        action: 'dispute.evidence.added',
+        subject: { type: 'dispute', id: input.disputeId },
+        outcome: 'success',
+        summary: `Evidence added by ${input.authorType}`,
+        traceId: input.traceId ?? null,
+      });
+
+      return {
+        id: evidenceId,
+        disputeId: input.disputeId,
+        authorType: input.authorType,
+        authorId: input.authorId ?? null,
+        note,
+        fileIds,
+        createdAt,
+      };
+    });
+  }
+
+  /** Marks sellers who missed the 72-hour window; safe to run repeatedly. */
+  async markNoResponse(now: Date = this.clock()): Promise<number> {
+    const result = await this.pool.query(
+      `UPDATE money.disputes
+       SET seller_no_response_at = $1
+       WHERE status = 'OPENED'
+         AND response_due_at IS NOT NULL
+         AND response_due_at <= $1
+         AND seller_responded_at IS NULL
+         AND seller_no_response_at IS NULL
+       RETURNING id, order_id`,
+      [now.toISOString()],
+    );
+    for (const row of result.rows as Array<{ id: string; order_id: string }>) {
+      await new AuditLog({
+        query: (text, values) => this.pool.query(text, values ? [...values] : undefined),
+      }).record({
+        actor: { type: 'system' },
+        action: 'dispute.seller.no_response',
+        subject: { type: 'dispute', id: row.id },
+        outcome: 'failure',
+        summary: 'Seller did not respond within 72 hours',
+        traceId: null,
+      });
+    }
+    return result.rows.length;
   }
 
   /** The Ops queue reads this immediately; oldest first. */
   async listOpen(limit = 50): Promise<DisputeView[]> {
     const result = await this.pool.query(
       `SELECT d.id, d.order_id, d.reason, d.status, d.description, d.opened_at,
-              d.decided_at, o.public_ref, o.seller_id
+              d.decided_at, d.response_due_at, d.seller_responded_at,
+              d.seller_no_response_at, o.public_ref, o.seller_id
        FROM money.disputes d
        JOIN money.orders o ON o.id = d.order_id
        WHERE d.status = 'OPENED'
@@ -165,6 +340,9 @@ export class DisputeService {
         description: string | null;
         opened_at: Date;
         decided_at: Date | null;
+        response_due_at: Date | null;
+        seller_responded_at: Date | null;
+        seller_no_response_at: Date | null;
         public_ref: string;
         seller_id: string;
       }>
@@ -178,6 +356,9 @@ export class DisputeService {
       description: row.description,
       openedAt: row.opened_at,
       decidedAt: row.decided_at,
+      responseDueAt: row.response_due_at,
+      sellerRespondedAt: row.seller_responded_at,
+      noResponse: row.seller_no_response_at !== null,
     }));
   }
 }
