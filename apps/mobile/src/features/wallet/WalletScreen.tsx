@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { View } from 'react-native';
-import { Button, Screen, Text, color, radius, space } from '@wassla/ui';
+import { Button, Screen, Text, color, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -10,7 +12,7 @@ import { useResource } from '../../lib/useResource';
 import { ConvertSheet } from './ConvertSheet';
 import { rememberEntries } from './receipt-cache';
 import { useStepUp, type BiometricVerifier } from './StepUp';
-import { Alert, Card, ErrorWithRetry, Loading, Row } from './ui-bits';
+import { Alert, Card, ErrorWithRetry, Loading } from './ui-bits';
 import { WalletEntryRow } from './WalletEntryRow';
 import {
   fetchWallet,
@@ -73,7 +75,7 @@ export function WalletScreen({
   const level = session?.seller.kyc_level ?? 'L0';
 
   return (
-    <Screen>
+    <Screen background={color.actionSubtle}>
       <Text variant="title-l">{t('wallet.title')}</Text>
 
       {wallet.state.kind === 'loading' ? (
@@ -197,48 +199,83 @@ function BalanceCard({ balance }: { balance: WalletBalance }) {
   const { t, lang } = useI18n();
   const money = (minor: number) => formatMoney(minor, balance.currency, lang);
   return (
-    <View
+    <LinearGradient
       testID={`balance-${balance.currency}`}
+      colors={[color.heroStart, color.heroEnd, color.heroDeep]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={{
-        gap: space.s3,
-        padding: space.s4,
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        borderColor: color.borderSubtle,
-        backgroundColor: color.surfaceRaised,
+        gap: space.s4,
+        padding: space.s5,
+        borderRadius: 30,
+        overflow: 'hidden' as const,
       }}
     >
-      <Text variant="heading">{t(`wallet.currency.${balance.currency}` as MessageKey)}</Text>
-      <View style={{ gap: space.s1 }}>
-        <Text tone="secondary">{t('wallet.balance.available')}</Text>
-        <Text variant="money-display" testID={`balance-available-${balance.currency}`}>
-          {money(balance.available_minor)}
+      <View
+        pointerEvents="none"
+        className="absolute -right-8 -top-12 h-40 w-40 rounded-full bg-white/10"
+      />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
+          <Ionicons name="wallet-outline" size={16} color={color.onAction} />
+          <Text variant="label" tone="onAction" style={{ opacity: 0.78 }}>
+            {t(`wallet.currency.${balance.currency}` as MessageKey)}
+          </Text>
+        </View>
+        <Text variant="caption" tone="onAction" style={{ opacity: 0.7 }}>
+          {t('wallet.balance.available')}
         </Text>
       </View>
-      <Row
-        label={t('wallet.balance.held')}
-        value={money(balance.held_minor)}
-        testID={`balance-held-${balance.currency}`}
-      />
-      <Row
-        label={t('wallet.balance.pendingOut')}
-        value={money(balance.pending_out_minor)}
-        testID={`balance-pending-${balance.currency}`}
-      />
-      {balance.reserved_minor > 0 ? (
-        <Row
-          label={t('wallet.balance.reserved')}
-          value={money(balance.reserved_minor)}
-          testID={`balance-reserved-${balance.currency}`}
+      <Text
+        variant="money-display"
+        tone="onAction"
+        testID={`balance-available-${balance.currency}`}
+        style={{ letterSpacing: -1 }}
+      >
+        {money(balance.available_minor)}
+      </Text>
+      <View style={{ gap: space.s2 }}>
+        <HeroRow
+          label={t('wallet.balance.held')}
+          value={money(balance.held_minor)}
+          testID={`balance-held-${balance.currency}`}
         />
-      ) : null}
-      {balance.on_card_minor > 0 ? (
-        <Row
-          label={t('wallet.balance.onCard')}
-          value={money(balance.on_card_minor)}
-          testID={`balance-on-card-${balance.currency}`}
+        <HeroRow
+          label={t('wallet.balance.pendingOut')}
+          value={money(balance.pending_out_minor)}
+          testID={`balance-pending-${balance.currency}`}
         />
-      ) : null}
+        {balance.reserved_minor > 0 ? (
+          <HeroRow
+            label={t('wallet.balance.reserved')}
+            value={money(balance.reserved_minor)}
+            testID={`balance-reserved-${balance.currency}`}
+          />
+        ) : null}
+        {balance.on_card_minor > 0 ? (
+          <HeroRow
+            label={t('wallet.balance.onCard')}
+            value={money(balance.on_card_minor)}
+            testID={`balance-on-card-${balance.currency}`}
+          />
+        ) : null}
+      </View>
+    </LinearGradient>
+  );
+}
+
+function HeroRow({ label, value, testID }: { label: string; value: string; testID: string }) {
+  return (
+    <View
+      testID={testID}
+      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}
+    >
+      <Text variant="caption" tone="onAction" style={{ opacity: 0.72 }}>
+        {label}
+      </Text>
+      <Text variant="label" tone="onAction">
+        {value}
+      </Text>
     </View>
   );
 }

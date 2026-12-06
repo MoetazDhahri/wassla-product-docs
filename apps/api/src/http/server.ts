@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AppLogger, ErrorTracker, Tracing } from '@wassla/observability';
 import { DomainError } from '@wassla/domain';
-import { SessionError, type SessionsService } from '@wassla/auth';
+import { OtpError, SessionError, type OtpService, type SessionsService } from '@wassla/auth';
 import { KycError, type KycService, type SellerLimits } from '@wassla/kyc';
 import type { CrowdfundingService } from '../money/crowdfunding/crowdfunding-service.js';
 import type { OrderService, Order } from '../money/orders/order-service.js';
@@ -36,7 +36,16 @@ export interface ApiRuntimeOptions {
   errorTracker: ErrorTracker;
   /** Enables the telemetry probe route used by the unit test only. */
   enableTestRoutes?: boolean;
-  auth?: { sessions: SessionsService };
+  auth?: {
+    sessions: SessionsService;
+    otp?: OtpService;
+    seller?: (userId: string) => Promise<{
+      id: string;
+      display_name: string;
+      kyc_level: 'L0' | 'L1' | 'L2' | 'L3';
+      language: 'ar-TN' | 'fr' | 'en';
+    }>;
+  };
   profile?: {
     service: ProfileService;
   };
@@ -89,6 +98,8 @@ export const API_ROUTE_NAMES = [
   'meta.health',
   'meta.environment',
   'telemetry.error',
+  'auth.otp.request',
+  'auth.otp.verify',
   'profile.get',
   'profile.update',
   'profile.limits',
@@ -484,6 +495,51 @@ function matchRoute(
     return route('telemetry.error', () => {
       throw new Error('telemetry probe for +21620000000 and document 12345678');
     });
+  }
+
+  const auth = options.auth;
+  if (auth?.otp !== undefined && auth.seller !== undefined) {
+    const otp = auth.otp;
+    const sellerFor = auth.seller;
+    if (method === 'POST' && path === '/v1/auth/otp/request') {
+      return route('auth.otp.request', async ({ body }) => {
+        const challenge = await otp.requestOtp({
+          phoneNumber: requireString(body, 'phone_number'),
+          deviceId: optionalString(body, 'device_id') ?? null,
+        });
+        return {
+          status: 201,
+          body: {
+            challenge_id: challenge.challengeId,
+            expires_at: challenge.expiresAt.toISOString(),
+            resend_after_seconds: challenge.resendAfterSeconds,
+          },
+        };
+      });
+    }
+
+    if (method === 'POST' && path === '/v1/auth/otp/verify') {
+      return route('auth.otp.verify', async ({ body }) => {
+        const verified = await otp.verifyOtp({
+          challengeId: requireString(body, 'challenge_id'),
+          code: requireString(body, 'code'),
+        });
+        const [tokens, seller] = await Promise.all([
+          auth.sessions.issueForUser(verified.userId),
+          sellerFor(verified.userId),
+        ]);
+        return {
+          status: 200,
+          body: {
+            access_token: tokens.accessToken,
+            refresh_token: tokens.refreshToken,
+            token_type: 'Bearer',
+            expires_in: tokens.expiresIn,
+            seller,
+          },
+        };
+      });
+    }
   }
 
   const profile = options.profile;
@@ -902,6 +958,17 @@ function errorResponse(error: unknown): {
   if (error instanceof SessionError) {
     return { status: error.status, code: error.code, detail: error.message };
   }
+  if (error instanceof OtpError) {
+    return {
+      status: error.status,
+      code: error.code,
+      detail: error.message,
+      key:
+        error.code === 'rate_limited' || error.code === 'otp_locked'
+          ? 'error.rate_limited'
+          : 'error.validation_failed',
+    };
+  }
   if (error instanceof ProfileError) {
     return { status: error.status, code: error.code, detail: error.message };
   }
@@ -953,6 +1020,25 @@ export function createRequestHandler(
     const startedAt = performance.now();
     const method = request.method ?? 'GET';
     const url = new URL(request.url ?? '/', 'http://localhost');
+    const origin = request.headers.origin;
+
+    if (
+      origin !== undefined &&
+      (options.environment === 'local' || options.environment === 'sandbox')
+    ) {
+      response.setHeader('access-control-allow-origin', origin);
+      response.setHeader('vary', 'Origin');
+      response.setHeader(
+        'access-control-allow-headers',
+        'accept-language, authorization, content-type, idempotency-key',
+      );
+      response.setHeader('access-control-allow-methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    }
+    if (method === 'OPTIONS') {
+      response.statusCode = 204;
+      response.end();
+      return;
+    }
 
     void options.tracing
       .startActiveSpan(

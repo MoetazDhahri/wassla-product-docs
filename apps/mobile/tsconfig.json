@@ -13,5 +13,5 @@
     "sourceMap": false,
     "types": ["node"]
   },
-  "include": ["src", "app", "test", "vitest.config.ts"]
+  "include": ["src", "app", "test", "nativewind-env.d.ts", "vitest.config.ts"]
 }

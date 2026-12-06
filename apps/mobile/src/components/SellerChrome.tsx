@@ -18,8 +18,9 @@ export function SellerChrome({ children }: { children: ReactNode }) {
   // The badge reloads when the seller moves between screens, so it stays close to the truth.
   const unread = useUnreadCount(pathname);
   if (!session || hidesSellerChrome(pathname)) return <>{children}</>;
+  const background = pathname === '/' ? color.actionSubtle : color.canvas;
   return (
-    <View style={{ flex: 1, backgroundColor: color.canvas }}>
+    <View style={{ flex: 1, backgroundColor: background }}>
       <TopBar
         unread={unread}
         onNotifications={() => router.push('/notifications')}

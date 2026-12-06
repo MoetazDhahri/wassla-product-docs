@@ -14,6 +14,7 @@ export type { ButtonProps, ButtonVariant } from './Button.js';
 export { TextField } from './TextField.js';
 export type { TextFieldProps } from './TextField.js';
 export { Screen } from './Screen.js';
+export { Skeleton } from './Skeleton.js';
 export { Checkbox } from './Checkbox.js';
 export type { CheckboxProps } from './Checkbox.js';
 export { Toggle } from './Toggle.js';
@@ -22,5 +23,15 @@ export { ChipTabs } from './ChipTabs.js';
 export type { ChipTabItem, ChipTabsProps } from './ChipTabs.js';
 export { StatusChip } from './StatusChip.js';
 export type { StatusChipProps } from './StatusChip.js';
-export { color, chipColor, space, radius, size, isRtl, fontFamily, textMetrics } from './theme.js';
+export {
+  color,
+  chipColor,
+  space,
+  radius,
+  size,
+  isRtl,
+  fontFamily,
+  fontFamilyFor,
+  textMetrics,
+} from './theme.js';
 export type { ChipTone, Lang, TextVariant } from './theme.js';

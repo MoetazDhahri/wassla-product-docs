@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 import { Text, color, radius, size, space } from '@wassla/ui';
 import { useI18n } from '../i18n/I18nProvider';
@@ -28,19 +29,19 @@ export function hidesSellerChrome(pathname: string): boolean {
   return ['/p', '/o', '/c'].some((root) => pathname === root || pathname.startsWith(`${root}/`));
 }
 
-const GLYPH: Record<TabKey, string> = {
-  home: '⌂',
-  orders: '☰',
-  newLink: '＋',
-  wallet: '▣',
-  assistant: '✦',
+const ICON: Record<TabKey, keyof typeof Ionicons.glyphMap> = {
+  home: 'home-outline',
+  orders: 'receipt-outline',
+  newLink: 'add',
+  wallet: 'wallet-outline',
+  assistant: 'sparkles-outline',
 };
 
 const ORDER: readonly TabKey[] = ['home', 'orders', 'newLink', 'wallet', 'assistant'];
 
 /**
- * The seller's bottom bar. Five targets of at least 48dp, each with a glyph and a word.
- * The centre one, "New link", is raised because it is the seller's main job.
+ * The seller's floating bottom bar. Five labelled targets of at least 48dp; the
+ * centre "+" is the seller's main job.
  */
 export function TabBar({
   active,
@@ -55,16 +56,7 @@ export function TabBar({
       testID="tab-bar"
       accessibilityRole="tablist"
       accessibilityLabel={t('chrome.tabs.label')}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'flex-end',
-        justifyContent: 'space-around',
-        backgroundColor: color.surfaceRaised,
-        borderTopWidth: 1,
-        borderTopColor: color.borderSubtle,
-        paddingTop: space.s1,
-        paddingBottom: space.s2,
-      }}
+      style={styles.bar}
     >
       {ORDER.map((tab) => {
         const selected = tab === active;
@@ -79,36 +71,22 @@ export function TabBar({
             accessibilityState={{ selected }}
             aria-selected={selected}
             onPress={() => onSelect(tab)}
-            style={{
-              flex: 1,
-              minHeight: size.targetMin,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 2,
-            }}
+            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
           >
             {raised ? (
-              <View
-                style={{
-                  width: 56,
-                  height: 56,
-                  marginTop: -space.s5,
-                  borderRadius: radius.full,
-                  backgroundColor: color.actionPrimary,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text variant="title-l" tone="onAction">
-                  {GLYPH[tab]}
-                </Text>
+              <View style={styles.raisedIcon}>
+                <Ionicons name={ICON[tab]} size={22} color={color.onAction} />
               </View>
             ) : (
-              <Text variant="heading" tone={selected ? 'primary' : 'muted'}>
-                {GLYPH[tab]}
-              </Text>
+              <View style={[styles.iconWrap, selected && styles.iconWrapActive]}>
+                <Ionicons
+                  name={ICON[tab]}
+                  size={20}
+                  color={selected ? color.actionPrimary : color.textMuted}
+                />
+              </View>
             )}
-            <Text variant="label" tone={selected ? 'primary' : 'secondary'}>
+            <Text variant="caption" tone={selected ? 'primary' : 'secondary'} numberOfLines={1}>
               {label}
             </Text>
           </Pressable>
@@ -117,3 +95,52 @@ export function TabBar({
     </View>
   );
 }
+
+const styles = {
+  bar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-around' as const,
+    marginHorizontal: space.s5,
+    marginBottom: space.s4,
+    paddingHorizontal: space.s2,
+    paddingVertical: space.s2,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: color.borderSubtle,
+    backgroundColor: color.surfaceRaised,
+    shadowColor: color.textPrimary,
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  tab: {
+    flex: 1,
+    minHeight: size.targetMin,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 2,
+  },
+  iconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  iconWrapActive: {
+    backgroundColor: color.actionSubtle,
+  },
+  raisedIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: color.actionPrimary,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+} as const;

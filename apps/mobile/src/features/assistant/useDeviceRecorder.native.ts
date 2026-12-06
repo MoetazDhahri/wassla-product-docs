@@ -13,6 +13,11 @@ export function useDeviceAudioRecorder(): AudioRecorder {
         const permission = await AudioModule.requestRecordingPermissionsAsync();
         if (!permission.granted) return 'denied';
         try {
+          await AudioModule.setAudioModeAsync({
+            allowsRecording: true,
+            playsInSilentMode: true,
+            interruptionMode: 'doNotMix',
+          });
           await recorder.prepareToRecordAsync();
           recorder.record();
           return 'recording';
