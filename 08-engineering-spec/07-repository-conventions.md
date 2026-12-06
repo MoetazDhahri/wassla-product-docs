@@ -219,6 +219,13 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-028` | Alert contract in `@wassla/observability`: reconciliation mismatch (S1), stuck `CONFIRMED` order (15 min), queue lag (30 s) and failed webhook; correlation id and runbook on every alert; fire-once/clear-once gate; on-call rota and response runbook; unit tests |
 | `P2-037` | Dispute appeal: one appeal per side within 48 hours, a late or duplicate appeal refused, the appeal reviewer must differ from the first decider (403 otherwise), and both request/assignment audited; integration tests |
 | `P2-042` | AI helper panels: dispute evidence summary and KYC pre-check labelled AI-generated, read-only escaped data, accept/edit/ignore audited, no pre-fill of the decision, and the case opens normally when the model is unavailable; unit tests |
+| `P2-032` | Security baseline checklist across authentication, authorization, validation, secrets, logs, storage, encryption, backups and dependencies, with findings and owners |
+| `P2-048` | Security review: threat-by-threat controls, residual risk and the field-encryption finding that must close before M2 exit |
+| `P2-049` | Privacy review: data inventory, retention proposal, minimisation/access/DSR controls and open legal questions |
+| `P2-052` | Environment freeze and rotation: named deployers, rotation order, health/banner checks and rotation log |
+| `P2-054` | Trust acceptance-test run log: AT3/5/10/11/13/22/25/27/29 evidence, run rules, defect table and real-phone pending state |
+| `P2-055` | Failure drill playbook: partner down, network loss, stuck queue and bad deploy, with owners, targets and recovery log |
+| `P2-056` | Documentation upkeep: evidence table, review documents, proposed catalog deviations and carried-forward questions |
 | `P2-044` | Ops wallet and reconciliation: mismatches show amount/date/account, the withdrawal freeze state is visible, support roles are read-only, unfreezing needs the admin role, a reason and a second different admin, and reads/requests/approvals are audited; unit tests |
 
 ## 8. Deliberate limits of this slice
