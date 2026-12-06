@@ -43,10 +43,13 @@ const LANGUAGES: { key: Lang; label: string }[] = [
 export function SettingsScreen({
   onNavigate,
   onOpenNotifications,
+  onOpenDisputes,
 }: {
   onNavigate?: (section: Section) => void;
   /** Opens the in-app inbox; the route owns navigation, the screen stays dumb. */
   onOpenNotifications?: () => void;
+  /** Opens the seller's dispute list. */
+  onOpenDisputes?: () => void;
 }) {
   const client = useApi();
   const { t, setLang } = useI18n();
@@ -153,6 +156,7 @@ export function SettingsScreen({
           onLanguage={(language) => void chooseLanguage(language)}
           onToggle={(channel, next) => toggle(ready, channel, next)}
           onOpenNotifications={onOpenNotifications}
+          onOpenDisputes={onOpenDisputes}
         />
       ) : null}
 
@@ -194,6 +198,7 @@ function ProfileSections({
   onLanguage,
   onToggle,
   onOpenNotifications,
+  onOpenDisputes,
 }: {
   profile: SellerProfile;
   name: string;
@@ -204,6 +209,7 @@ function ProfileSections({
   onLanguage: (language: Lang) => void;
   onToggle: (channel: keyof NotificationPreferences, next: boolean) => void;
   onOpenNotifications?: (() => void) | undefined;
+  onOpenDisputes?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const prefs = profile.notification_preferences;
@@ -280,6 +286,18 @@ function ProfileSections({
           />
         )}
       </Card>
+
+      {onOpenDisputes === undefined ? null : (
+        <Card title={t('disputes.title')} testID="disputes-card">
+          <Text tone="secondary">{t('disputes.empty.body')}</Text>
+          <Button
+            label={t('settings.disputes.open')}
+            variant="secondary"
+            onPress={onOpenDisputes}
+            testID="open-disputes"
+          />
+        </Card>
+      )}
     </>
   );
 }

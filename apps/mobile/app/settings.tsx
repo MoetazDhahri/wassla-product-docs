@@ -10,6 +10,7 @@ export default function Settings() {
       <SettingsScreen
         onNavigate={(section) => router.replace(sectionPath(section))}
         onOpenNotifications={() => router.push('/notifications')}
+        onOpenDisputes={() => router.push('/disputes')}
       />
     </AuthGate>
   );
