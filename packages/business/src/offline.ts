@@ -1,4 +1,5 @@
-import { BooksError, BooksService } from './books.ts';
+import { BooksError } from './books.ts';
+import type { BooksService } from './books.ts';
 import { isCategoryFor } from './categories.ts';
 import type { BookEntry, CreateManualEntryInput } from './types.ts';
 

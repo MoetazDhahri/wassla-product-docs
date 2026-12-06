@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bhsNotEnoughData, computeBhs, computeFrs, improvementPlan } from '../src/scores.ts';
+import { bhsNotEnoughData, computeBhs, improvementPlan } from '../src/scores.ts';
 import { HAMDI_BHS_INPUT, hamdiScores } from '../src/seed.ts';
 
 test('the BHS worked example gives 80.87 and rounds to 81 Excellent', () => {
