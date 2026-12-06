@@ -192,3 +192,12 @@ export {
   type RiskEvent,
 } from './risk/types.js';
 export { handleRiskDecision, renderRiskDetailPage, renderRiskQueuePage } from './risk/render.js';
+export { OpsAiHelperService, AiHelperError } from './ai/service.js';
+export { renderAiHelperPanel } from './ai/render.js';
+export {
+  AI_HELPER_CHOICES,
+  type AiHelperChoice,
+  type AiHelperKind,
+  type AiHelperSource,
+  type AiRecommendation,
+} from './ai/types.js';
