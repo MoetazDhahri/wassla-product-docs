@@ -26,6 +26,15 @@ export const EVENT_TEMPLATES: Readonly<Record<string, readonly string[]>> = {
   'order.delivery.signalled': ['order.delivered.buyer'],
   'order.confirmed': ['order.confirmed.seller'],
   'order.released': ['order.released.seller', 'order.released.buyer'],
+  'wallet.topup': ['wallet.topup.seller'],
+  'wallet.withdrawal.requested': ['wallet.withdrawal.requested.seller'],
+  'wallet.withdrawal.paid': ['wallet.withdrawal.paid.seller'],
+  'wallet.withdrawal.failed': ['wallet.withdrawal.failed.seller'],
+  'wallet.dormant': ['wallet.dormant.seller'],
+  'chargeback.opened': ['chargeback.opened.seller'],
+  'dispute.reply.deadline': ['dispute.reply.deadline.seller'],
+  'dispute.appeal.deadline': ['dispute.appeal.deadline.seller'],
+  'passport.ready': ['passport.ready.seller'],
 };
 
 /** Template keys for an event; empty when the event sends nothing. */

@@ -77,6 +77,22 @@ tags:
     description: The seller's in-app inbox and device push tokens.
   - name: money
     description: Fee and FX preview, and the seller money read models.
+  - name: books
+    description: Seller bookkeeping entries, summaries and offline sync.
+  - name: inventory
+    description: Products, stock movements and customer ledgers.
+  - name: passport
+    description: Passport eligibility, generation and verification.
+  - name: consent
+    description: Consent-based Passport sharing with step-up.
+  - name: scores
+    description: Business Health and Financing Readiness scores.
+  - name: exports
+    description: Private monthly statements and exports.
+  - name: voice
+    description: Speech-to-text and voice parsing.
+  - name: assistant
+    description: Assistant proposal and confirmation contract.
 security:
   - sellerAuth: []
 paths:
@@ -2570,6 +2586,336 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/books/entries:
+    get:
+      tags: [books]
+      operationId: listBookEntries
+      summary: List the seller's Books entries
+      parameters:
+        - in: query
+          name: currency
+          schema:
+            $ref: '#/components/schemas/Currency'
+      responses:
+        '200':
+          description: Entries newest first.
+          content:
+            application/json:
+              example:
+                items:
+                  - id: 2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                    type: income
+                    category: INC-PROD
+                    amount_minor: 8000
+                    currency: EUR
+                    occurred_at: '2026-03-01T10:00:00Z'
+                    grade: 3
+                    source: order
+                    status: saved
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [books]
+      operationId: createBookEntry
+      summary: Create a manual or voice Books entry
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The entry was saved at the computed grade.
+          content:
+            application/json:
+              example:
+                id: 2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                type: expense
+                category: EXP-PACK
+                amount_minor: 12000
+                currency: TND
+                occurred_at: '2026-03-02T10:00:00Z'
+                grade: 2
+                source: manual
+                status: saved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/books/summary:
+    get:
+      tags: [books]
+      operationId: getBooksSummary
+      summary: Monthly Books totals and grade split
+      parameters:
+        - in: query
+          name: month
+          required: true
+          schema:
+            type: string
+            example: '2026-03'
+      responses:
+        '200':
+          description: Totals for the requested month.
+          content:
+            application/json:
+              example:
+                currency: TND
+                income_minor: 100000
+                expenses_minor: 20000
+                net_minor: 80000
+                entry_count: 2
+                by_grade:
+                  grade1: 1
+                  grade2: 1
+                  grade3: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/books/offline-sync:
+    post:
+      tags: [books]
+      operationId: syncOfflineBooks
+      summary: Sync offline Books entries idempotently
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Accepted and rejected entries.
+          content:
+            application/json:
+              example:
+                accepted:
+                  - client_id: client-1
+                    id: 2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                rejected: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/inventory/products:
+    get:
+      tags: [inventory]
+      operationId: listInventoryProducts
+      summary: List products, stock and low-stock flags
+      responses:
+        '200':
+          description: Products for the signed-in seller.
+          content:
+            application/json:
+              example:
+                items:
+                  - id: 7a1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                    name: Olive oil
+                    unit: litre
+                    price_minor: 7000
+                    currency: EUR
+                    stock: 10
+                    low_stock: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/inventory/stock-movements:
+    post:
+      tags: [inventory]
+      operationId: createStockMovement
+      summary: Record a stock movement with a reason
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The movement was recorded.
+          content:
+            application/json:
+              example:
+                id: 9b1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                product_id: 7a1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                quantity: 2
+                reason: purchase
+                warning: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/passport:
+    post:
+      tags: [passport]
+      operationId: issuePassport
+      summary: Issue a Passport from the seller's own data
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The Passport snapshot and verification hash.
+          content:
+            application/json:
+              example:
+                id: 1c1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                version: 1
+                status: valid
+                fixed_sentence: Document issued by Wassla from the seller's own data; not an official document.
+                hash: 4f2b9a7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a
+        '409':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/consents:
+    post:
+      tags: [consent]
+      operationId: createConsent
+      summary: Share selected Passport fields after step-up
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Consent created for 30 days.
+          content:
+            application/json:
+              example:
+                id: 5d1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                recipient: Partner bank
+                fields: [identity, scores]
+                expires_at: '2026-04-14T12:00:00Z'
+                status: active
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/scores:
+    get:
+      tags: [scores]
+      operationId: getScores
+      summary: Read BHS and FRS with levels and partial flags
+      responses:
+        '200':
+          description: Current score run.
+          content:
+            application/json:
+              example:
+                bhs:
+                  available: true
+                  partial: false
+                  score: 81
+                  level: Excellent
+                frs:
+                  available: true
+                  partial: false
+                  score: 69
+                  level: Strong
+                fixed_sentence: Readiness indicator, not a financing decision.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/exports/statements:
+    post:
+      tags: [exports]
+      operationId: createMonthlyStatement
+      summary: Build a private monthly statement export
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Statement metadata and a signed 10-minute link.
+          content:
+            application/json:
+              example:
+                month: '2026-03'
+                totals:
+                  income_minor: 100000
+                  expenses_minor: 20000
+                  net_minor: 80000
+                expires_at: '2026-03-15T12:10:00Z'
+                private: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/voice/transcribe:
+    post:
+      tags: [voice]
+      operationId: transcribeVoice
+      summary: Transcribe a short clip and return the parsed draft
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Transcript and parsed fields.
+          content:
+            application/json:
+              example:
+                transcript: ?????? ???? link ????? ??? ??? ????? ?????? ???? ?? ???? ???? ????? ??????.
+                intent: create_link
+                amount_minor: 7000
+                currency: EUR
+                missing: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/assistant/messages:
+    post:
+      tags: [assistant]
+      operationId: sendAssistantMessage
+      summary: Send a message and receive a proposal, never an executed write
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: A read answer or a proposal awaiting confirmation.
+          content:
+            application/json:
+              example:
+                kind: proposal
+                tool: create_link_draft
+                fields:
+                  product: olive oil
+                  amount_minor: 7000
+                  shipping_minor: 1000
+                  country: France
+                confirmed: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   securitySchemes:
     sellerAuth:

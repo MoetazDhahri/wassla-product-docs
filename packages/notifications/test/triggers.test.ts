@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   EVENT_TEMPLATES,
   MissingParameterError,
+  assertCatalogComplete,
   buildTriggeredNotifications,
   createTemplateRegistry,
   templateKeysForEvent,
@@ -35,7 +36,7 @@ const shippedContext = { orderRef: 'WS-1', trackingRef: 'TN-123', deliveryWindow
 const deliveredContext = { orderRef: 'WS-1', confirmWindow: '5 days' };
 const confirmedContext = { orderRef: 'WS-1', releaseTiming: 'Released in 24 hours' };
 
-function build(event: OrderEvent, context: Record<string, string | number>) {
+function build(event: OrderEvent | string, context: Record<string, string | number>) {
   return buildTriggeredNotifications({
     registry,
     event,
@@ -162,4 +163,24 @@ test('the mapping only names templates that exist in the catalog', () => {
       assert.equal(registry.has(key), true, `${key} must exist in the catalog`);
     }
   }
+});
+
+test('the Should ledger, dispute and Passport events are complete', () => {
+  assertCatalogComplete(registry);
+  for (const event of [
+    'wallet.topup',
+    'wallet.withdrawal.requested',
+    'wallet.withdrawal.paid',
+    'wallet.withdrawal.failed',
+    'wallet.dormant',
+    'chargeback.opened',
+    'dispute.reply.deadline',
+    'dispute.appeal.deadline',
+    'passport.ready',
+  ]) {
+    assert.ok(templateKeysForEvent(event).length > 0, event);
+  }
+  const dormant = build('wallet.dormant', { durationDays: 90, nextStep: 'Use or withdraw.' });
+  assert.match(dormant[0]?.body ?? '', /90/);
+  assert.doesNotMatch(dormant[0]?.body ?? '', /balance|solde/i);
 });
