@@ -1074,10 +1074,22 @@ export interface components {
             risk_reasons?: string[];
             /** Format: date-time */
             paid_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Last day the seller can ship before the buyer may cancel: five days
+             *     after payment (`BR-ORD-03`). Null until the order is paid.
+             */
+            ship_by?: string | null;
             /** Format: date-time */
             shipped_at?: string | null;
             /** Format: date-time */
             delivered_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Last day the buyer can confirm or report a problem: five days after
+             *     delivery is signalled (`BR-ORD-04`). Null before delivery.
+             */
+            confirm_deadline?: string | null;
             /** Format: date-time */
             confirmed_at?: string | null;
             /** Format: date-time */
