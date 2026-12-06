@@ -171,6 +171,9 @@ jobs:
       - name: Ops order queue integration (filters, timeline, audit, 1k orders)
         run: pnpm --filter @wassla/ops-console test:integration
 
+      - name: Support tickets integration (filter, owner access, Ops reply/close)
+        run: pnpm --filter @wassla/support test:integration
+
   # GitHub Advanced Security is required for dependency review. The repository
   # is private and GHAS is not enabled yet, so this job is opt-in through the
   # repository variable ENABLE_DEPENDENCY_REVIEW=true. P2-051 owns enabling it.

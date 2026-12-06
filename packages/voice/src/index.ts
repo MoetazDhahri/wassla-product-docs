@@ -3,6 +3,7 @@ export * from "./normalizer.ts";
 export * from "./parser.ts";
 export * from "./provider.ts";
 export * from "./elevenLabsProvider.ts";
+export * from "./azureProvider.ts";
 export * from "./pipeline.ts";
 export * from "./benchmark.ts";
 export * from "./voicePersonas.ts";

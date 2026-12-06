@@ -14,7 +14,7 @@ const CURRENCY_WORDS: ReadonlyArray<readonly [RegExp, Currency]> = [
 ];
 
 const PRODUCTS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?:olive oil|huile d'olive|zit zeytoun|zit zaytoun|زيت زيتون)/i, "olive oil"],
+  [/(?:olive oil|huile d'olive|zit[e]?\s+(?:zeytoun|zaytoun|zaitoun|\p{Script=Arabic}+)|زيت زيتون)/iu, "olive oil"],
   [/(?:dates?|tmar|tamr|دقلة|تمر)/i, "dates"],
   [/(?:harissa|هريسة)/i, "harissa"],
   [/(?:honey|عسل)/i, "honey"],

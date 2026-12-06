@@ -214,12 +214,25 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-025` | Ops seller management: lookup with masked phone, internal notes, suspend/restore with a reason, every action audited, suspended sellers blocked from links while open orders continue, and a sandbox panel visible only when simulation is on and the role allows it; unit and integration tests |
 | `P2-046` | Business accounts: owner/operator/viewer members, viewer cannot create links or withdraw, member management and withdrawals owner-only, limits stay on the account KYC level, and invite/role/removal audits; unit and integration tests |
 | `P2-031` | Ops console language and accessibility: English/French resources for shell, login and navigation, document `lang`, skip link and focus-visible outlines, contrast targets, and Africa/Tunis dates with the UTC value on hover; unit tests |
+| `P2-047` | Help and ticketing: user/language/screen context, PII-safe text, owner-only reads, Ops reply/close with notification ports, append-only audit, and a simple Ops inbox; unit and integration tests |
 | `P2-035` | Dispute evidence and seller response: 72-hour seller window, buyer/seller/Ops notes and file ids until decision, seller response stamping, no-response marking and audit, and a notifier port; integration tests |
 | `P2-036` | Dispute decision table: default outcome and required evidence per buyer reason, decision reason/evidence/reviewer/note stored, overdue cases alerted once to the lead and audited; unit and integration tests |
 | `P2-034` | Ops risk screens: flagged-order queue with the fired rules, audited case view, clear/block with a reason code and `risk:write`, P1 clear/block call in the same transaction, `risk.case.*` audit and average time-to-open; unit and integration tests |
 | `P2-028` | Alert contract in `@wassla/observability`: reconciliation mismatch (S1), stuck `CONFIRMED` order (15 min), queue lag (30 s) and failed webhook; correlation id and runbook on every alert; fire-once/clear-once gate; on-call rota and response runbook; unit tests |
 | `P2-037` | Dispute appeal: one appeal per side within 48 hours, a late or duplicate appeal refused, the appeal reviewer must differ from the first decider (403 otherwise), and both request/assignment audited; integration tests |
 | `P2-042` | AI helper panels: dispute evidence summary and KYC pre-check labelled AI-generated, read-only escaped data, accept/edit/ignore audited, no pre-fill of the decision, and the case opens normally when the model is unavailable; unit tests |
+| `P2-053` | Ops demo seed: five staff phones matching the sandbox gateway (`+21650000001`–`05`), the demo seller, an open KYC case, a money dispute in the Ops queue and a legacy dispute, all idempotent and synthetic; seed integration assertions |
+| `P2-050` | Timer and queue resilience: concurrent claim fires once, a killed worker rolls back and retries, three failures park the timer, and no event survives a rollback; local integration results and the staging drill runbook |
+| `P2-032` | Security baseline checklist across authentication, authorization, validation, secrets, logs, storage, encryption, backups and dependencies, with findings and owners |
+| `P2-048` | Security review: threat-by-threat controls, residual risk and the field-encryption finding that must close before M2 exit |
+| `P2-049` | Privacy review: data inventory, retention proposal, minimisation/access/DSR controls and open legal questions |
+| `P2-052` | Environment freeze and rotation: named deployers, rotation order, health/banner checks and rotation log |
+| `P2-054` | Trust acceptance-test run log: AT3/5/10/11/13/22/25/27/29 evidence, run rules, defect table and real-phone pending state |
+| `P2-055` | Failure drill playbook: partner down, network loss, stuck queue and bad deploy, with owners, targets and recovery log |
+| `P2-056` | Documentation upkeep: evidence table, review documents, proposed catalog deviations and carried-forward questions |
+| `P2-044` | Ops wallet and reconciliation: mismatches show amount/date/account, the withdrawal freeze state is visible, support roles are read-only, unfreezing needs the admin role, a reason and a second different admin, and reads/requests/approvals are audited; unit tests |
+| `P2-039` | Chargeback queue: order/amount/status with the attached buyer confirmation log, the seller receivable and withdrawal-block state (`BR-CHB-03`), an exported evidence pack, and audited queue/detail/export reads; unit tests |
+| `P2-038` | Seller review and buyer block: seller review at 3 lost disputes or >10% over >10 orders, buyer block after 3 contradicted not-received disputes, `risk.cases` visibility, plain-language explanations, reputation delta and audit; unit and integration tests |
 
 ## 8. Deliberate limits of this slice
 

@@ -210,3 +210,26 @@ export {
   type AiHelperSource,
   type AiRecommendation,
 } from './ai/types.js';
+export {
+  OpsWalletService,
+  WalletOpsError,
+  type FrozenAccount,
+  type ReconciliationMismatch,
+  type ReconciliationSource,
+  type ReconciliationState,
+  type UnfreezeRequest,
+  type WalletSnapshot,
+} from './wallet/service.js';
+export { renderWalletPage } from './wallet/render.js';
+export { ChargebackOpsError, ChargebackService, type EvidencePack } from './chargebacks/service.js';
+export { renderChargebackDetailPage, renderChargebackQueuePage } from './chargebacks/render.js';
+export {
+  CHARGEBACK_STATUS_LABELS,
+  type Chargeback,
+  type ChargebackDetail,
+  type ChargebackSource,
+  type ChargebackStatus,
+  type ConfirmationLogEntry,
+  type SellerReceivable,
+} from './chargebacks/types.js';
+export { handleSupportAction, renderSupportInbox, renderSupportTicket } from './support/render.js';

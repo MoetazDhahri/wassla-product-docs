@@ -61,6 +61,8 @@ tags:
     description: OTP sign-in, token refresh, logout and step-up.
   - name: profile
     description: The signed-in seller, limits and preferences.
+  - name: kyc
+    description: Seller identity documents, upload intents and verification.
   - name: links
     description: Payment links created by a seller.
   - name: orders
@@ -71,6 +73,8 @@ tags:
     description: Staff-only queues, cases and sandbox controls.
   - name: internal
     description: Server-to-server limit and risk contracts. Never exposed to seller or buyer clients.
+  - name: notifications
+    description: The seller's in-app inbox and device push tokens.
   - name: money
     description: Fee and FX preview, and the seller money read models.
 security:
@@ -385,6 +389,128 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: The seller's in-app notifications
+      description: |
+        Newest first. The title and body are rendered in the language of the
+        `Accept-Language` header, from the notification templates in
+        `packages/notifications`.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of notifications and the unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                    template_key: order.held.seller
+                    notification_id: NT-O03
+                    priority: critical
+                    title: Payment received
+                    body: "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026."
+                    deep_link: wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    read_at: null
+                    created_at: '2026-12-05T18:10:00Z'
+                next_cursor: null
+                unread_count: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/notifications/{id}/read:
+    post:
+      tags: [notifications]
+      operationId: markNotificationRead
+      summary: Mark one notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The notification is read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                template_key: order.held.seller
+                notification_id: NT-O03
+                priority: critical
+                title: Payment received
+                body: "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026."
+                deep_link: wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                read_at: '2026-12-05T18:12:00Z'
+                created_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/me/devices/{id}/push-token:
+    put:
+      tags: [notifications]
+      operationId: registerPushToken
+      summary: Register or update a device push token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The device id the app generated for this installation.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushToken'
+            example:
+              token: fcm-example-token
+              platform: ANDROID
+      responses:
+        '200':
+          description: The token is registered for that device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushRegistration'
+              example:
+                device_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a902
+                platform: ANDROID
+                registered_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/limits:
     get:
       tags: [profile]
@@ -407,6 +533,95 @@ paths:
                 resets_at: '2027-01-01T00:00:00+01:00'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/kyc/documents/upload-intents:
+    post:
+      tags: [kyc]
+      operationId: createKycDocumentUploadIntent
+      summary: Get a signed upload target for an identity document
+      description: |
+        The seller puts the bytes at `upload_url`, then registers the document
+        with `POST /v1/kyc/documents`. The target expires after ten minutes and
+        accepts only the content type named in the intent (`BR-SEC-04`).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadIntentRequest'
+            example:
+              kind: ID_FRONT
+              content_type: image/jpeg
+              byte_size: 184320
+      responses:
+        '201':
+          description: A signed target for one document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadIntent'
+              example:
+                document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a801
+                kind: ID_FRONT
+                upload_url: https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a801?signature=abc
+                method: PUT
+                headers:
+                  Content-Type: image/jpeg
+                expires_at: '2026-12-05T18:20:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/kyc/documents:
+    post:
+      tags: [kyc]
+      operationId: registerKycDocument
+      summary: Register an uploaded identity document
+      description: |
+        Confirms that the object behind a document id exists, records its size
+        and checksum, and queues the malware scan. A document starts
+        `QUARANTINED` and is not served until the scan clears it.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDocumentRequest'
+            example:
+              document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a801
+      responses:
+        '201':
+          description: The document is registered and queued for scanning.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredDocument'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a801
+                kind: ID_FRONT
+                scan_status: QUARANTINED
+                byte_size: 184320
+                checksum_sha256: 9f2c1e7a5b4d8c0f6a3e2d1b9c8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a
+                created_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/links:
@@ -845,6 +1060,137 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/disputes:
+    get:
+      tags: [disputes]
+      operationId: listMyDisputes
+      summary: The seller's own disputes
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: state
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DisputeState'
+        - name: order_id
+          in: query
+          required: false
+          description: Only the dispute for one order.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Disputes, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputeList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                    order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    state: OPEN
+                    reason: NOT_RECEIVED
+                    opened_at: '2026-12-05T18:20:00Z'
+                    response_due_at: '2026-12-08T18:20:00Z'
+                    decision_deadline: '2026-12-12T18:20:00Z'
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/disputes/{id}:
+    get:
+      tags: [disputes]
+      operationId: getDispute
+      summary: One dispute with the buyer's report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The dispute, including the buyer's own words.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: OPEN
+                reason: NOT_RECEIVED
+                opened_at: '2026-12-05T18:20:00Z'
+                response_due_at: '2026-12-08T18:20:00Z'
+                decision_deadline: '2026-12-12T18:20:00Z'
+                text: The parcel never arrived.
+                seller_response: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/disputes/{id}/response:
+    post:
+      tags: [disputes]
+      operationId: respondToDispute
+      summary: Reply to the buyer's report
+      description: |
+        The seller has 72 hours from the report (`BR-DSP-02`). A response moves
+        the dispute to `SELLER_RESPONDED` and stops the seller clock.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputeResponseRequest'
+            example:
+              text: I shipped on 6 December with Aramex, tracking TN123456789.
+      responses:
+        '200':
+          description: The response is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: SELLER_RESPONDED
+                reason: NOT_RECEIVED
+                opened_at: '2026-12-05T18:20:00Z'
+                response_due_at: '2026-12-08T18:20:00Z'
+                decision_deadline: '2026-12-12T18:20:00Z'
+                text: The parcel never arrived.
+                seller_response: I shipped on 6 December with Aramex, tracking TN123456789.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/orders:
     get:
       tags: [orders]
@@ -1075,6 +1421,51 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/shipment/upload-intents:
+    post:
+      tags: [orders]
+      operationId: createShipmentUploadIntents
+      summary: Get signed upload targets for the parcel and receipt photos
+      description: |
+        Both photos are required before an order can be marked shipped
+        (`BR-ORD-11`). Use the returned `document_id` values as `parcelPhotoId`
+        and `receiptPhotoId` when calling `POST /v1/orders/{id}/ship`.
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: One signed target per required photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentUploadIntents'
+              example:
+                intents:
+                  - photo: PARCEL
+                    document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a811
+                    upload_url: https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a811?signature=abc
+                    method: PUT
+                    headers:
+                      Content-Type: image/jpeg
+                    expires_at: '2026-12-05T18:20:00Z'
+                  - photo: RECEIPT
+                    document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a812
+                    upload_url: https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a812?signature=def
+                    method: PUT
+                    headers:
+                      Content-Type: image/jpeg
+                    expires_at: '2026-12-05T18:20:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/orders/{id}/ship:
@@ -2431,6 +2822,87 @@ components:
     LinkStatus:
       type: string
       enum: [ACTIVE, PAUSED, DISABLED, EXPIRED, SOLD_OUT]
+    NotificationPriority:
+      type: string
+      enum: [critical, action, informational, marketing]
+    Notification:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - template_key
+        - notification_id
+        - priority
+        - title
+        - body
+        - deep_link
+        - read_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        template_key:
+          type: string
+          description: The key in packages/notifications/data/templates.json.
+        notification_id:
+          type: string
+          description: The NT-* identifier from the notifications catalog.
+        priority:
+          $ref: '#/components/schemas/NotificationPriority'
+        title:
+          type: string
+        body:
+          type: string
+        deep_link:
+          type: [string, 'null']
+          description: Where the app should navigate, for example wassla://orders/{id}.
+        read_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [items, unread_count]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        next_cursor:
+          type: [string, 'null']
+        unread_count:
+          type: integer
+          minimum: 0
+    PushPlatform:
+      type: string
+      enum: [IOS, ANDROID, WEB]
+    PushToken:
+      type: object
+      additionalProperties: false
+      required: [token, platform]
+      properties:
+        token:
+          type: string
+          minLength: 1
+        platform:
+          $ref: '#/components/schemas/PushPlatform'
+    PushRegistration:
+      type: object
+      additionalProperties: false
+      required: [device_id, platform, registered_at]
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        platform:
+          $ref: '#/components/schemas/PushPlatform'
+        registered_at:
+          type: string
+          format: date-time
     Problem:
       type: object
       additionalProperties: false
@@ -3120,6 +3592,20 @@ components:
         decision_deadline:
           type: string
           format: date-time
+        text:
+          type: string
+          description: The buyer's report, in their own words. Detail only.
+        seller_response:
+          type: [string, 'null']
+    DisputeResponseRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
     DisputeList:
       type: object
       additionalProperties: false
@@ -3409,6 +3895,116 @@ components:
         receiptPhotoId:
           type: string
           minLength: 1
+    DocumentKind:
+      type: string
+      enum: [ID_FRONT, ID_BACK, SELFIE, RIB, COMPANY_DOCUMENT, ACTIVITY_PROOF]
+    DocumentContentType:
+      type: string
+      enum: [image/jpeg, image/png, application/pdf]
+    DocumentScanStatus:
+      type: string
+      enum: [QUARANTINED, CLEAN, REJECTED]
+    DocumentUploadIntentRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, content_type, byte_size]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        content_type:
+          $ref: '#/components/schemas/DocumentContentType'
+        byte_size:
+          type: integer
+          minimum: 1
+    DocumentUploadIntent:
+      type: object
+      additionalProperties: false
+      required: [document_id, kind, upload_url, method, headers, expires_at]
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        upload_url:
+          type: string
+          format: uri
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+    RegisterDocumentRequest:
+      type: object
+      additionalProperties: false
+      required: [document_id]
+      properties:
+        document_id:
+          type: string
+          format: uuid
+    RegisteredDocument:
+      type: object
+      additionalProperties: false
+      required: [id, kind, scan_status, byte_size, checksum_sha256, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        scan_status:
+          $ref: '#/components/schemas/DocumentScanStatus'
+        byte_size:
+          type: integer
+          minimum: 1
+        checksum_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        created_at:
+          type: string
+          format: date-time
+    ShipmentPhoto:
+      type: string
+      enum: [PARCEL, RECEIPT]
+    ShipmentUploadIntent:
+      type: object
+      additionalProperties: false
+      required: [photo, document_id, upload_url, method, headers, expires_at]
+      properties:
+        photo:
+          $ref: '#/components/schemas/ShipmentPhoto'
+        document_id:
+          type: string
+          format: uuid
+        upload_url:
+          type: string
+          format: uri
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+    ShipmentUploadIntents:
+      type: object
+      additionalProperties: false
+      required: [intents]
+      properties:
+        intents:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/ShipmentUploadIntent'
     DeliverySignal:
       type: object
       additionalProperties: false

@@ -8,6 +8,7 @@ export interface ElevenLabsSpeechOptions {
   languageCode?: string;
   mimeType?: string;
   fileName?: string;
+  enableLogging?: boolean;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
@@ -25,6 +26,7 @@ export class ElevenLabsSpeechProvider implements SpeechProvider {
   private readonly languageCode?: string;
   private readonly mimeType: string;
   private readonly fileName: string;
+  private readonly enableLogging: boolean;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
@@ -36,6 +38,7 @@ export class ElevenLabsSpeechProvider implements SpeechProvider {
     this.languageCode = options.languageCode;
     this.mimeType = options.mimeType ?? "audio/wav";
     this.fileName = options.fileName ?? "audio.wav";
+    this.enableLogging = options.enableLogging ?? false;
     this.timeoutMs = options.timeoutMs ?? 20_000;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
@@ -59,7 +62,7 @@ export class ElevenLabsSpeechProvider implements SpeechProvider {
 
     try {
       const response = await this.fetchImpl(
-        `${this.baseUrl}/v1/speech-to-text?enable_logging=false`,
+        `${this.baseUrl}/v1/speech-to-text?enable_logging=${this.enableLogging}`,
         {
           method: "POST",
           headers: {

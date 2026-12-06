@@ -95,6 +95,27 @@ test("parses Latin-script Darija sale and expense phrases", () => {
   assert.equal(expense.category, "Packaging");
 });
 
+test("parses a mixed Latin and Arabic STT transcript", () => {
+  const parsed = parseUtterance(
+    "Link 5 liters zit زيتون 70 euro W 10 euro livraison à ال France.",
+    { now }
+  );
+  assert.equal(parsed.intent, "create_link");
+  assert.equal(parsed.amountMinor, 7000);
+  assert.equal(parsed.quantity, 5);
+  assert.equal(parsed.product, "olive oil");
+  assert.equal(parsed.shippingMinor, 1000);
+  assert.equal(parsed.country, "France");
+  assert.equal(parsed.missing.length, 0);
+
+  const variant = parseUtterance(
+    "Link 5 litres, zite zaitoun B 70 euro W 10 euro livraison el France.",
+    { now }
+  );
+  assert.equal(variant.product, "olive oil");
+  assert.equal(variant.missing.length, 0);
+});
+
 test("parses an order status request", () => {
   const parsed = parseUtterance("where is order W-1042", { now });
   assert.equal(parsed.intent, "check_order");

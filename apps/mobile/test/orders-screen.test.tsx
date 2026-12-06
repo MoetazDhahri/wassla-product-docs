@@ -6,6 +6,7 @@ import { ApiProvider } from '../src/api/ApiProvider';
 import { SessionProvider, useSession } from '../src/auth/SessionProvider';
 import { OrderDetailScreen } from '../src/features/orders/OrderDetailScreen';
 import { OrdersScreen } from '../src/features/orders/OrdersScreen';
+import { orderNextKey } from '../src/features/orders/look';
 import { I18nProvider } from '../src/i18n/I18nProvider';
 import { EnvironmentProvider } from '../src/api/EnvironmentProvider';
 
@@ -283,12 +284,25 @@ describe('OrderDetailScreen', () => {
     });
   }
 
+  function detailFetchFor(overrides: Record<string, unknown>) {
+    const item = order(1, overrides);
+    return vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path.endsWith('/events')) return json({ items: EVENTS, next_cursor: null });
+      return json(item);
+    });
+  }
+
   it('shows the order and its history oldest first, with who did what', async () => {
     const fetchMock = detailFetch();
     mount(fetchMock, <OrderDetailScreen orderId={ORDER.id} onBack={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByText('Order WSL-0001')).toBeTruthy());
     expect(screen.getByTestId('order-state').textContent).toContain('Paid, held safely');
+    // The next action sits at the top of the screen, right under the chip.
+    expect(screen.getByTestId('order-next').textContent).toContain(
+      'Ship the order and add the tracking number.',
+    );
     const summary = screen.getByTestId('order-summary').textContent ?? '';
     expect(summary).toContain('€80.00');
     // 18:10 UTC is 19:10 in Tunisia.
@@ -305,6 +319,34 @@ describe('OrderDetailScreen', () => {
       (call) => new URL((call[0] as Request).url).pathname,
     );
     expect(paths.sort()).toEqual([`/v1/orders/${ORDER.id}`, `/v1/orders/${ORDER.id}/events`]);
+  });
+
+  it('names the ship-by deadline when the order carries one', async () => {
+    const fetchMock = detailFetchFor({
+      state: 'PAID_HELD',
+      paid_at: '2026-12-05T18:10:00Z',
+      ship_by: '2026-12-10T18:10:00Z',
+    });
+    mount(fetchMock, <OrderDetailScreen orderId={ORDER.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('order-next')).toBeTruthy());
+    expect(screen.getByTestId('order-next').textContent).toBe(
+      'Your money is safe. Ship by 10 Dec 2026.',
+    );
+  });
+
+  it('names the buyer confirmation deadline when delivery is signalled', async () => {
+    const fetchMock = detailFetchFor({
+      state: 'DELIVERED_PENDING',
+      delivered_at: '2026-12-05T18:10:00Z',
+      confirm_deadline: '2026-12-10T18:10:00Z',
+    });
+    mount(fetchMock, <OrderDetailScreen orderId={ORDER.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('order-next')).toBeTruthy());
+    expect(screen.getByTestId('order-next').textContent).toBe(
+      'The buyer has until 10 Dec 2026 to confirm or report a problem.',
+    );
   });
 
   it('shows the fee and net on a released order, and says the fee is pending before', async () => {
@@ -348,6 +390,37 @@ describe('OrderDetailScreen', () => {
     // 07 Dec 09:00 UTC is 10:00 in Tunisia.
     expect(screen.getByTestId('receipt-released').textContent).toContain('10:00');
     expect(screen.queryByTestId('receipt-fee-pending')).toBeNull();
+    // The money line repeats the fee, so the seller sees it without scrolling.
+    expect(screen.getByTestId('order-next').textContent).toContain('€3.20');
+  });
+
+  it('never prints a zero fee in the released money line', async () => {
+    const fetchMock = detailFetchFor({ state: 'RELEASED', fee_minor: null, net_minor: null });
+    mount(fetchMock, <OrderDetailScreen orderId={ORDER.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('order-next')).toBeTruthy());
+    expect(screen.getByTestId('order-next').textContent).toBe('The money is in your wallet.');
+  });
+
+  it('has a next line for every state the contract can return', () => {
+    const states = [
+      'CREATED',
+      'AWAITING_PAYMENT',
+      'PAID_HELD',
+      'SHIPPED',
+      'DELIVERED_PENDING',
+      'CONFIRMED',
+      'RELEASED',
+      'DISPUTED',
+      'REFUNDED',
+      'CANCELLED',
+      'EXPIRED',
+    ];
+    for (const state of states) {
+      expect(orderNextKey(state), state).toBeTypeOf('string');
+    }
+    // A state the app does not know yet shows no money line rather than a guess.
+    expect(orderNextKey('UNKNOWN_STATE')).toBeUndefined();
   });
 
   it('shows the refund lines and no fee on a fully refunded order', async () => {
@@ -368,11 +441,17 @@ describe('OrderDetailScreen', () => {
     expect(screen.getByTestId('receipt-refunded').textContent).toContain('€80.00');
     expect(screen.getByTestId('receipt-no-fee').textContent).toContain('No fee');
     expect(screen.queryByTestId('receipt-fee-pending')).toBeNull();
+    // The money line reuses the receipt sentence, so the two cannot drift.
+    expect(screen.getByTestId('order-next').textContent).toBe(
+      'The full amount went back to the buyer. No fee.',
+    );
   });
 
   it('shows the refund, the fee on the released part and the net after a partial refund', async () => {
+    // The contract has no PARTIALLY_REFUNDED state: a partial refund is
+    // REFUNDED with less than the total returned.
     const partial = order(1, {
-      state: 'PARTIALLY_REFUNDED',
+      state: 'REFUNDED',
       refunded_minor: 2000,
       fee_minor: 240,
       net_minor: 5760,
@@ -390,6 +469,24 @@ describe('OrderDetailScreen', () => {
     expect(receipt).toContain('€2.40');
     expect(receipt).toContain('€57.60');
     expect(screen.queryByTestId('receipt-no-fee')).toBeNull();
+    // The money line must not say the full amount went back.
+    const next = screen.getByTestId('order-next').textContent ?? '';
+    expect(next).toContain('€20.00 went back to the buyer.');
+    expect(next).toContain('€57.60 is yours.');
+    expect(next).not.toContain('full amount');
+  });
+
+  it('does not claim an amount in the money line when a partial refund has no net yet', async () => {
+    const fetchMock = detailFetchFor({
+      state: 'REFUNDED',
+      refunded_minor: 2000,
+      fee_minor: null,
+      net_minor: null,
+    });
+    mount(fetchMock, <OrderDetailScreen orderId={ORDER.id} onBack={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('order-next')).toBeTruthy());
+    expect(screen.getByTestId('order-next').textContent).toBe('€20.00 went back to the buyer.');
   });
 
   it('shows the Simulation banner on a detail screen inside a simulation environment', async () => {
