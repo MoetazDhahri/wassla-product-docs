@@ -180,9 +180,10 @@ parses each transcript with the same parser and applies the gate.
 - Enterprise zero-retention for STT. On 2026-12-06 `enable_logging=false` returned
   HTTP 403; `enable_logging=true` transcribed a public sample in 827 ms. Do not
   send seller audio until the plan is fixed.
-- A Darija TTS voice on the Free plan. The Voice Library IDs returned HTTP 402;
-  premade Sarah/Adam work but are English voices. The synthetic Darija smoke
-  produced poor STT text, so it is not demo or acceptance evidence.
+- A Darija-native Voice Library voice on the Free plan. Those IDs return HTTP 402;
+  premade Sarah/Adam work. With **Arabic-script Darija** the free TTS → Scribe →
+  parser smoke now matches the expected link draft exactly. Latin transliteration
+  still sounds poor, and synthetic audio is not acceptance evidence.
 - The confirmation gate and assistant tools; those live in `@wassla/ai`.
 
 ## Open questions
