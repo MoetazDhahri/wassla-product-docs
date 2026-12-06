@@ -1,0 +1,33 @@
+{
+  "policy": "High and critical advisories fail CI unless listed here with an owner, a reason and an expiry date. Expired entries fail even if the advisory disappears.",
+  "exceptions": [
+    {
+      "id": "GHSA-r5fr-rjxr-66jc",
+      "module": "lodash",
+      "owner": "P2",
+      "reason": "Transitive build-time dependency of the Prism mock tooling; not shipped in the API runtime.",
+      "expires_at": "2027-06-30"
+    },
+    {
+      "id": "GHSA-7c78-jf6q-g5cm",
+      "module": "tmp",
+      "owner": "P2",
+      "reason": "Transitive dependency of the contract test tooling; no request path reaches it.",
+      "expires_at": "2027-06-30"
+    },
+    {
+      "id": "GHSA-qxc2-j82w-r537",
+      "module": "@faker-js/faker",
+      "owner": "P2",
+      "reason": "Transitive dependency of the Prism mock tooling; replaced when Prism updates.",
+      "expires_at": "2027-06-30"
+    },
+    {
+      "id": "GHSA-37g9-w4hg-h9qr",
+      "module": "ws",
+      "owner": "P2",
+      "reason": "Transitive dependency of the local contract tooling; not exposed by the API server.",
+      "expires_at": "2027-06-30"
+    }
+  ]
+}

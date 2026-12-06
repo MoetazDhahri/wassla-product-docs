@@ -34,8 +34,10 @@
     "db:setup": "pnpm build && pnpm db:migrate && pnpm db:seed",
     "test:integration": "pnpm --filter @wassla/api test:integration && pnpm --filter @wassla/audit test:integration && pnpm --filter @wassla/auth test:integration && pnpm --filter @wassla/kyc test:integration && pnpm --filter @wassla/storage test:integration && pnpm --filter @wassla/profile test:integration && pnpm --filter @wassla/ops-console test:integration",
     "secrets:scan": "node scripts/check-secrets.mjs",
+    "security:policy": "node --test scripts/audit-policy.test.mjs",
+    "security:audit": "node scripts/check-audit.mjs",
     "boundaries:check": "node scripts/check-import-boundaries.mjs",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm openapi:lint && pnpm openapi:examples && pnpm secrets:scan && pnpm boundaries:check"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm openapi:lint && pnpm openapi:examples && pnpm secrets:scan && pnpm security:policy && pnpm boundaries:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
