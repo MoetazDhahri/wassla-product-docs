@@ -1,0 +1,67 @@
+name: Deploy sandbox
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-sandbox
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the sandbox artifact
+    if: vars.SANDBOX_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-build
+          path: |
+            apps/api/dist
+            apps/checkout-web/dist
+            apps/ops-console/dist
+          retention-days: 14
+
+  deploy:
+    name: Deploy and health-check
+    needs: build
+    if: vars.SANDBOX_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: sandbox
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: sandbox-build
+          path: artifact
+      - name: Deploy, verify health and roll back on failure
+        env:
+          SANDBOX_DEPLOY_ENABLED: 'true'
+          SANDBOX_DEPLOY_HOOK: ${{ secrets.SANDBOX_DEPLOY_HOOK }}
+          SANDBOX_ROLLBACK_HOOK: ${{ secrets.SANDBOX_ROLLBACK_HOOK }}
+          SANDBOX_HEALTH_URL: ${{ vars.SANDBOX_HEALTH_URL }}
+          SANDBOX_ARTIFACT: artifact
+        run: node scripts/deploy-sandbox.mjs
+      - name: Record the deployment
+        if: success()
+        run: echo "Sandbox deployed $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

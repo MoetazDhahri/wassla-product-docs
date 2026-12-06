@@ -301,6 +301,16 @@ describe('LinkDetailScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('offers copy, WhatsApp, native share and a QR for the link', async () => {
+    await showLink(vi.fn(async () => json(LINK)));
+    await waitFor(() => expect(screen.getByTestId('link-facts')).toBeTruthy());
+    expect(screen.getByTestId('share-copy')).toBeTruthy();
+    expect(screen.getByTestId('share-whatsapp')).toBeTruthy();
+    expect(screen.getByTestId('share-more')).toBeTruthy();
+    expect(screen.getByTestId('share-qr')).toBeTruthy();
+    expect(screen.getByTestId('link-share-url').textContent).toContain(LINK.share_url);
+  });
+
   it('renders in Arabic with Western digits', async () => {
     mount(
       vi.fn(async () => json(LINK)),
@@ -312,5 +322,10 @@ describe('LinkDetailScreen', () => {
     expect(facts).toMatch(/70[.,]00/);
     expect(facts).not.toMatch(/[٠-٩]/);
     expect(screen.getByTestId('edit-link').textContent).toBe('بدّل الرابط');
+
+    // The URL stays left-to-right inside the Arabic page.
+    const url = screen.getByTestId('link-share-url');
+    expect(url.style.direction).toBe('ltr');
+    expect(url.style.unicodeBidi).toBe('isolate');
   });
 });

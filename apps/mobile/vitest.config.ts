@@ -21,8 +21,9 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['test/**/*.test.{ts,tsx}'],
     setupFiles: ['test/setup.ts'],
-    testTimeout: 15000,
     css: false,
+    // Keep the per-test budget above the async wait so the useful error wins.
+    testTimeout: 15_000,
     fileParallelism: false,
   },
 });

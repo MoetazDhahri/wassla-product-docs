@@ -3,15 +3,26 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Wassla internal ops console (Next.js). Foundation stub until P2-016.",
+  "description": "Wassla internal ops console shell with staff login, role navigation and the simulation banner.",
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run test/unit",
+    "test:integration": "vitest run test/integration"
   },
   "dependencies": {
     "@wassla/api-client": "workspace:*",
+    "@wassla/audit": "workspace:*",
+    "@wassla/auth": "workspace:*",
     "@wassla/design-tokens": "workspace:*",
-    "@wassla/ui": "workspace:*"
+    "@wassla/kyc": "workspace:*",
+    "@wassla/storage": "workspace:*",
+    "@wassla/support": "workspace:*",
+    "@wassla/ui": "workspace:*",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
   }
 }

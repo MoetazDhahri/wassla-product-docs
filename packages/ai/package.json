@@ -17,6 +17,8 @@
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
     "freeze": "node scripts/freeze-prompts.mjs",
+    "audit-freeze": "node scripts/audit-freeze.mjs",
+    "eval:live": "node --env-file=../../.env scripts/run-live-eval.mjs",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

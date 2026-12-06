@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   DisabledSpeechProvider,
@@ -25,6 +28,14 @@ test("normalizes Tunisian number words in Arabic script and Arabic-Indic digits"
   assert.match(normalizeTranscript("ألفين دينار"), /2000/);
   assert.match(normalizeTranscript("مية و خمسين دينار"), /150/);
   assert.match(normalizeTranscript("٨٠ أورو"), /80/);
+});
+
+test("normalizes relative dates used by the benchmark prompts", () => {
+  assert.equal(parseUtterance("record a sale today", { now }).date, "2026-01-10");
+  assert.equal(parseUtterance("record a sale this morning", { now }).date, "2026-01-10");
+  assert.equal(parseUtterance("record a sale yesterday", { now }).date, "2026-01-09");
+  assert.equal(parseUtterance("record a sale last week", { now }).date, "2026-01-03");
+  assert.equal(parseUtterance("record a sale last month", { now }).date, "2025-12-11");
 });
 
 test("converts decimal amounts to integer minor units", () => {
@@ -67,6 +78,66 @@ test("parses a link with quantity, shipping and country", () => {
   assert.equal(parsed.product, "olive oil");
   assert.equal(parsed.shippingMinor, 1000);
   assert.equal(parsed.country, "France");
+  assert.equal(parsed.missing.length, 0);
+});
+
+test("parses Latin-script Darija sale and expense phrases", () => {
+  const sale = parseUtterance("bict 5 litres zit zeytoun b 80 euro", { now });
+  assert.equal(sale.intent, "record_sale");
+  assert.equal(sale.amountMinor, 8000);
+  assert.equal(sale.currency, "EUR");
+  assert.equal(sale.quantity, 5);
+  assert.equal(sale.product, "olive oil");
+
+  const expense = parseUtterance("sajjel masrouf 40 euro packaging", { now });
+  assert.equal(expense.intent, "record_expense");
+  assert.equal(expense.amountMinor, 4000);
+  assert.equal(expense.category, "Packaging");
+});
+
+test("parses a mixed Latin and Arabic STT transcript", () => {
+  const parsed = parseUtterance(
+    "Link 5 liters zit زيتون 70 euro W 10 euro livraison à ال France.",
+    { now }
+  );
+  assert.equal(parsed.intent, "create_link");
+  assert.equal(parsed.amountMinor, 7000);
+  assert.equal(parsed.quantity, 5);
+  assert.equal(parsed.product, "olive oil");
+  assert.equal(parsed.shippingMinor, 1000);
+  assert.equal(parsed.country, "France");
+  assert.equal(parsed.missing.length, 0);
+
+  const variant = parseUtterance(
+    "Link 5 litres, zite zaitoun B 70 euro W 10 euro livraison el France.",
+    { now }
+  );
+  assert.equal(variant.product, "olive oil");
+  assert.equal(variant.missing.length, 0);
+});
+
+test("parses the Arabic-script transcript produced by ElevenLabs TTS and STT", () => {
+  const parsed = parseUtterance(
+    "سلامة، نعمله link لـ 5 لتر زيت زيتون بـ 70 يورو مع 10 يورو توصيل لفرنسا.",
+    { now }
+  );
+  assert.equal(parsed.intent, "create_link");
+  assert.equal(parsed.amountMinor, 7000);
+  assert.equal(parsed.currency, "EUR");
+  assert.equal(parsed.quantity, 5);
+  assert.equal(parsed.unit, "litre");
+  assert.equal(parsed.product, "olive oil");
+  assert.equal(parsed.shippingMinor, 1000);
+  assert.equal(parsed.country, "France");
+  assert.equal(parsed.missing.length, 0);
+});
+
+test("parses Arabic shipping with a French loan word", () => {
+  const parsed = parseUtterance(
+    "سلامة، نعملوا link لـ 5 لتر زيت زيتون بـ 70 يورو و10 يورو لـ livraison لفرنسا.",
+    { now }
+  );
+  assert.equal(parsed.shippingMinor, 1000);
   assert.equal(parsed.missing.length, 0);
 });
 
@@ -113,6 +184,25 @@ test("unknown input is explicit, not a guess", () => {
   assert.equal(parsed.intent, "unknown");
   assert.deepEqual(parsed.missing, ["intent"]);
   assert.equal(parsed.confidence, 0.2);
+});
+
+test("the demo sentence and typed fallback produce the same draft", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const demo = JSON.parse(
+    readFileSync(path.join(root, "data", "demo.json"), "utf8")
+  ) as {
+    spokenDarija: string;
+    typedFallback: string;
+    expected: Record<string, unknown>;
+  };
+
+  const spoken = parseUtterance(demo.spokenDarija, { now }) as unknown as Record<string, unknown>;
+  const typed = parseUtterance(demo.typedFallback, { now }) as unknown as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(demo.expected)) {
+    assert.equal(spoken[key], value, `spoken ${key}`);
+    assert.equal(typed[key], value, `typed ${key}`);
+  }
 });
 
 test("voice pipeline transcribes and parses", async () => {

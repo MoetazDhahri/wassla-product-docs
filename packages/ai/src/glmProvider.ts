@@ -1,5 +1,11 @@
-import { ModelRouter, ProviderUnavailableError, type ModelProvider } from "./provider.ts";
+import {
+  ModelRouter,
+  ProviderUnavailableError,
+  UnknownToolError,
+  type ModelProvider
+} from "./provider.ts";
 import { getTool } from "./toolRegistry.ts";
+import { getToolParameters } from "./toolSchemas.ts";
 import type { ModelRequest, ModelResponse, ToolName } from "./types.ts";
 
 export interface GlmProviderOptions {
@@ -68,11 +74,7 @@ export class GlmProvider implements ModelProvider {
       function: {
         name: tool.name,
         description: tool.description,
-        parameters: {
-          type: "object",
-          properties: {},
-          additionalProperties: true
-        }
+        parameters: getToolParameters(tool.name)
       }
     }));
 
@@ -129,7 +131,7 @@ export class GlmProvider implements ModelProvider {
       const toolCalls = (message?.tool_calls ?? []).map((call) => {
         const name = call.function?.name ?? "";
         if (!getTool(name)) {
-          throw new ProviderUnavailableError(`GLM returned unknown tool ${name}`);
+          throw new UnknownToolError(name);
         }
         let args: Record<string, unknown> = {};
         try {

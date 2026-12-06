@@ -7,7 +7,7 @@
  */
 export const buyerEn = {
   'buyer.lang.label': 'Language',
-  'buyer.sim.banner': 'Simulation. No real money moves and no real card is accepted.',
+  'buyer.sim.banner': 'Simulation. No real money moves in Simulation.',
   'buyer.footer.protected':
     'Your payment is held by our partner bank. Your card details never reach Wassla.',
   'buyer.loading': 'Loading…',
@@ -169,8 +169,7 @@ export type BuyerKey = keyof typeof buyerEn;
 
 export const buyerFr: Record<BuyerKey, string> = {
   'buyer.lang.label': 'Langue',
-  'buyer.sim.banner':
-    'Simulation. Aucun vrai argent ne bouge et aucune vraie carte n’est acceptée.',
+  'buyer.sim.banner': 'Simulation. Aucun argent réel n’est déplacé dans la Simulation.',
   'buyer.footer.protected':
     'Votre paiement est conservé par notre banque partenaire. Vos données de carte n’atteignent jamais Wassla.',
   'buyer.loading': 'Chargement…',
@@ -344,7 +343,7 @@ export const buyerFr: Record<BuyerKey, string> = {
 /** Every darija string is [CONFIRM]: a native Tunisian speaker must review it before release. */
 export const buyerArTN: Record<BuyerKey, string> = {
   'buyer.lang.label': 'اللغة',
-  'buyer.sim.banner': 'محاكاة. ما فمّاش فلوس حقيقية تتحرّك وما نقبلوش كارطة حقيقية.',
+  'buyer.sim.banner': 'محاكاة. ما تتحركش فلوس حقيقية في المحاكاة.',
   'buyer.footer.protected':
     'فلوسك يحفظهم البنك الشريك متاعنا. معلومات الكارطة متاعك عمرها ما توصل لـ Wassla.',
   'buyer.loading': 'تحميل…',

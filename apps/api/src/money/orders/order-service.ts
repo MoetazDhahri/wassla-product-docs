@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import {
   ConcurrencyConflictError,
   GuardFailedError,
+  LimitExceededError,
   Money,
   NotFoundError,
   PartnerOperationFailedError,
@@ -111,6 +112,14 @@ export interface CaptureInput {
   readonly currency: 'EUR' | 'TND';
 }
 
+export interface LimitGuard {
+  check(input: {
+    sellerId: string;
+    amountMinor: number;
+    currency: 'EUR' | 'TND';
+  }): Promise<{ allowed: boolean; reasonCode: string | null }>;
+}
+
 interface OrderChanges {
   readonly state: OrderState;
   readonly paidAt?: Date;
@@ -188,6 +197,7 @@ export class OrderService {
     private readonly adapter: PartnerAdapter,
     private readonly timers: TimerStore,
     private readonly risk?: RiskAssessor,
+    private readonly limits?: LimitGuard,
   ) {}
 
   async createOrder(input: CreateOrderInput, client?: PoolClient): Promise<Order> {
@@ -212,6 +222,7 @@ export class OrderService {
     if (total.minor < 1_000) {
       throw new ValidationError('the minimum order total is €10.00');
     }
+    await this.assertWithinLimits(input.sellerId, total.minor, 'EUR');
 
     return this.run(client, async (tx) => {
       const now = this.clock.now();
@@ -252,10 +263,14 @@ export class OrderService {
     return this.requireOrder(client ?? this.pool, id);
   }
 
-  async listOrders(): Promise<readonly Order[]> {
-    const { rows } = await this.pool.query<OrderRow>(
-      'SELECT * FROM money.orders ORDER BY created_at DESC',
-    );
+  async listOrders(sellerId?: string): Promise<readonly Order[]> {
+    const { rows } =
+      sellerId === undefined
+        ? await this.pool.query<OrderRow>('SELECT * FROM money.orders ORDER BY created_at DESC')
+        : await this.pool.query<OrderRow>(
+            'SELECT * FROM money.orders WHERE seller_id = $1 ORDER BY created_at DESC',
+            [sellerId],
+          );
     return rows.map(mapOrder);
   }
 
@@ -326,6 +341,7 @@ export class OrderService {
   }> {
     return this.run(client, async (tx) => {
       const order = await this.requireOrder(tx, orderId);
+      await this.assertWithinLimits(order.sellerId, order.totalMinor, order.currency);
       const now = this.clock.now();
       const risk = await this.assessRisk(order);
       if (risk.verdict === 'BLOCK') throw new RiskBlockedError();
@@ -399,6 +415,7 @@ export class OrderService {
       ) {
         return order;
       }
+      await this.assertWithinLimits(order.sellerId, order.totalMinor, order.currency);
 
       const now = this.clock.now();
       const transitionId: TransitionId = order.state === 'AWAITING_PAYMENT' ? 'T-04' : 'T-05';
@@ -533,6 +550,25 @@ export class OrderService {
     return this.run(client, async (tx) => {
       const order = await this.requireOrder(tx, orderId);
       return this.releaseInternal(tx, order);
+    });
+  }
+
+  /**
+   * P1-025 / P2-023: the buyer's dispute freezes the release. The caller can
+   * pass its transaction client so the dispute row and the state change commit
+   * together.
+   */
+  async markDisputed(orderId: string, client?: PoolClient): Promise<Order> {
+    return this.run(client, async (tx) => {
+      const order = await this.requireOrder(tx, orderId);
+      const now = this.clock.now();
+      const transition = applyTransition(order.state, 'T-22', {
+        actor: 'BUYER',
+        noOpenDispute: true,
+        now,
+      });
+      await this.updateOrder(tx, order, transition, { state: transition.to });
+      return this.requireOrder(tx, orderId);
     });
   }
 
@@ -824,6 +860,21 @@ export class OrderService {
     });
     await this.timers.cancel(tx, order.id);
     return updated;
+  }
+
+  private async assertWithinLimits(
+    sellerId: string,
+    amountMinor: number,
+    currency: 'EUR' | 'TND',
+  ): Promise<void> {
+    if (this.limits === undefined) return;
+    const verdict = await this.limits.check({ sellerId, amountMinor, currency });
+    if (!verdict.allowed) {
+      throw new LimitExceededError(
+        verdict.reasonCode ?? 'unknown',
+        'This payment is above the seller limit.',
+      );
+    }
   }
 
   private async assessRisk(order: Order) {

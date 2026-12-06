@@ -7,7 +7,7 @@
 
 ---
 
-> **Status:** started. This pack defines the test set and scoring, not the provider decision. ADR-011 stays `Proposed` until the results are in. No real customer data and no audio in git.
+> **Status:** started. The 100-sentence inventory and automated scorer are ready; recording, annotation, native review and the provider decision are not. ADR-011 stays `Proposed` until the results are in. `SIGNOFF.md` lists the current blockers. No real customer data and no audio in git.
 
 ## 1. Goal and gate
 
@@ -37,6 +37,9 @@ If no candidate reaches the gate: ship voice as a marked beta, keep typed input 
 | `scoring-sheet.csv` | One row per sentence, with columns for Provider A/B/C transcript and field scores |
 | `candidate-scorecard.md` | Market-scan criteria, weighted scorecard and decision record |
 | `results-report-template.md` | One-page final report for ADR-011 |
+| `native-voice-review.md` | P4-064 native review form for the demo sentence; currently pending |
+| `SIGNOFF.md` | Generated sign-off status for P4-014, P4-061, P4-062 and P4-064 |
+| `../../../../packages/voice/src/benchmark.ts` | Validates the inventory and scores predictions against `BR-AI-08` |
 | `README.md` | This guide |
 
 ## 3. Dataset design
@@ -134,6 +137,18 @@ Weighted score: entity accuracy 50%, privacy 15%, latency 15%, cost 10%, operabi
 5. A one-page result in `results-report-template.md`: accuracy, latency, cost, privacy, recommendation.
 6. ADR-011 updated with the chosen provider, the fallback and the date.
 7. A short note in the decision closure register (`DC-07`, `DC-18`).
+
+## 9a. Automated scoring
+
+```bash
+pnpm --filter @wassla/voice benchmark:check
+pnpm --filter @wassla/voice benchmark:check -- --predictions=private/predictions.json
+```
+
+The check validates 100 sentences, 20 speakers, five sentences per speaker, four
+regions, both genders and the 40/20/20/10/10 intent split. A predictions file is
+an array of `{ "sentenceId": "S01", "transcript": "..." }`; the scorer parses and
+scores intent, amount, all fields and the gate.
 
 ## 10. Definition of done
 

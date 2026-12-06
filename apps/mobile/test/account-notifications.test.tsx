@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWasslaClient } from '@wassla/api-client';
 import { ApiProvider } from '../src/api/ApiProvider';
+import { EnvironmentProvider } from '../src/api/EnvironmentProvider';
 import { SessionProvider } from '../src/auth/SessionProvider';
 import { I18nProvider } from '../src/i18n/I18nProvider';
 import { useUnreadCount } from '../src/features/notifications';
@@ -56,7 +57,13 @@ function show(
   lang: Lang = 'en',
   props: { onOpenPath?: (p: string) => void; onCreateLink?: () => void } = {},
 ) {
-  return mount(fetchMock, <NotificationsScreen {...props} />, lang);
+  return mount(
+    fetchMock,
+    <EnvironmentProvider simulation>
+      <NotificationsScreen {...props} />
+    </EnvironmentProvider>,
+    lang,
+  );
 }
 
 describe('NotificationsScreen', () => {
@@ -78,7 +85,7 @@ describe('NotificationsScreen', () => {
     expect(screen.getByTestId(`money-chip-${items[0]?.id}`).textContent).toContain('Held safely');
     await waitFor(() => expect(screen.getByTestId(`simulation-${items[0]?.id}`)).toBeTruthy());
     expect(screen.getByTestId(`unread-${items[0]?.id}`).textContent).toContain('New');
-    expect(screen.getByTestId('notifications-unread-count').textContent).toBe('3 unread');
+    expect(screen.getByTestId('notifications-unread').textContent).toBe('3 unread');
   });
 
   it('opens the order, marks the item read with an idempotency key and lowers the unread count', async () => {
@@ -97,7 +104,7 @@ describe('NotificationsScreen', () => {
     );
     expect(post?.method).toBe('POST');
     expect(post?.headers.get('Idempotency-Key')?.length).toBeGreaterThanOrEqual(8);
-    expect(screen.getByTestId('notifications-unread-count').textContent).toBe('0 unread');
+    expect(screen.queryByTestId('notifications-unread')).toBeNull();
   });
 
   it('only marks read when the screen is unknown, and degrades an unknown kind', async () => {
@@ -137,7 +144,7 @@ describe('NotificationsScreen', () => {
 
     fireEvent.click(screen.getByTestId('mark-all-read'));
     await waitFor(() =>
-      expect(screen.getByTestId('notifications-action-error').textContent).toBe(
+      expect(screen.getByTestId('notifications-mark-error').textContent).toBe(
         'We could not mark this as read. Nothing was changed. Try again.',
       ),
     );

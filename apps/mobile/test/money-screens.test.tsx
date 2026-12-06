@@ -117,8 +117,18 @@ function urls(fetchMock: ReturnType<typeof vi.fn>, path: string) {
 }
 
 describe('HomeScreen', () => {
-  const home = (extra: Partial<{ onCreate: () => void; onSeeAll: () => void }> = {}) => (
-    <HomeScreen onCreate={extra.onCreate ?? vi.fn()} onSeeAll={extra.onSeeAll ?? vi.fn()} />
+  const home = (
+    extra: Partial<{
+      onCreate: () => void;
+      onSeeAll: () => void;
+      onOpenOrders: (filter: string) => void;
+    }> = {},
+  ) => (
+    <HomeScreen
+      onCreate={extra.onCreate ?? vi.fn()}
+      onSeeAll={extra.onSeeAll ?? vi.fn()}
+      {...(extra.onOpenOrders === undefined ? {} : { onOpenOrders: extra.onOpenOrders })}
+    />
   );
 
   it('shows held, on its way and paid out, in the seller currency', async () => {
@@ -142,6 +152,15 @@ describe('HomeScreen', () => {
     expect(screen.getByTestId('count-PAID_HELD').textContent).toContain('Paid, held safely');
     expect(screen.getByTestId('count-SHIPPED').textContent).toContain('1');
     expect(screen.queryByTestId('count-DISPUTED')).toBeNull();
+  });
+
+  it('opens the filtered order list from a count when the shell provides a handler', async () => {
+    const onOpenOrders = vi.fn();
+    mount(api({}), home({ onOpenOrders }));
+    await waitFor(() => expect(screen.getByTestId('order-counts')).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId('count-PAID_HELD'));
+    expect(onOpenOrders).toHaveBeenCalledWith('PAID_HELD');
   });
 
   it('shows the five most recent transactions, with fee and net once paid out', async () => {

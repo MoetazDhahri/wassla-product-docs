@@ -64,7 +64,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a one-time code (sandbox rail in local and sandbox) */
+        /**
+         * Send a one-time code (sandbox rail in local and sandbox)
+         * @description Limits: 5 requests per phone per hour, 20 per phone per 24 hours and
+         *     10 per device per hour. A device burst is alerted at 5 requests per
+         *     hour. The resend cooldown is 60 seconds; five wrong codes lock the
+         *     number for 15 minutes.
+         */
         post: operations["requestOtp"];
         delete?: never;
         options?: never;
@@ -141,6 +147,62 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The seller's in-app notifications
+         * @description Newest first. The title and body are rendered in the language of the
+         *     `Accept-Language` header, from the notification templates in
+         *     `packages/notifications`.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notification as read */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/devices/{id}/push-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Register or update a device push token */
+        put: operations["registerPushToken"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/limits": {
         parameters: {
             query?: never;
@@ -152,6 +214,50 @@ export interface paths {
         get: operations["getLimits"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kyc/documents/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed upload target for an identity document
+         * @description The seller puts the bytes at `upload_url`, then registers the document
+         *     with `POST /v1/kyc/documents`. The target expires after ten minutes and
+         *     accepts only the content type named in the intent (`BR-SEC-04`).
+         */
+        post: operations["createKycDocumentUploadIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kyc/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an uploaded identity document
+         * @description Confirms that the object behind a document id exists, records its size
+         *     and checksum, and queues the malware scan. A document starts
+         *     `QUARANTINED` and is not served until the scan clears it.
+         */
+        post: operations["registerKycDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -296,6 +402,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The seller's own disputes */
+        get: operations["listMyDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One dispute with the buyer's report */
+        get: operations["getDispute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to the buyer's report
+         * @description The seller has 72 hours from the report (`BR-DSP-02`). A response moves
+         *     the dispute to `SELLER_RESPONDED` and stops the seller clock.
+         */
+        post: operations["respondToDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders": {
         parameters: {
             query?: never;
@@ -306,7 +467,8 @@ export interface paths {
         /** List the seller's orders */
         get: operations["listOrders"];
         put?: never;
-        post?: never;
+        /** Create an order for the signed-in seller */
+        post: operations["createSellerOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -341,6 +503,335 @@ export interface paths {
         get: operations["listOrderEvents"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start payment for an order */
+        post: operations["startOrderPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture a verified partner charge */
+        post: operations["captureOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/shipment/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get signed upload targets for the parcel and receipt photos
+         * @description Both photos are required before an order can be marked shipped
+         *     (`BR-ORD-11`). Use the returned `document_id` values as `parcelPhotoId`
+         *     and `receiptPhotoId` when calling `POST /v1/orders/{id}/ship`.
+         */
+        post: operations["createShipmentUploadIntents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an order shipped with proof */
+        post: operations["shipOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a delivery signal */
+        post: operations["signalOrderDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm delivery and optionally release */
+        post: operations["confirmOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a confirmed order */
+        post: operations["releaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refund a held order */
+        post: operations["refundOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an order */
+        post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the signed-in seller's campaigns */
+        get: operations["listCrowdfundingCampaigns"];
+        put?: never;
+        /** Create a rewards/pre-order campaign */
+        post: operations["createCrowdfundingCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one of the seller's campaigns */
+        get: operations["getCrowdfundingCampaign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the internal escrow contract for a campaign */
+        get: operations["getCrowdfundingContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate a draft campaign */
+        post: operations["activateCrowdfundingCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/pledges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pledge as the signed-in backer */
+        post: operations["pledgeCrowdfundingCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a campaign at its deadline */
+        post: operations["closeCrowdfundingCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a campaign before it has pledges */
+        post: operations["cancelCrowdfundingCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve the reward delivery milestone */
+        post: operations["confirmCrowdfundingDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a funded campaign to its creator */
+        post: operations["releaseCrowdfundingCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crowdfunding/campaigns/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refund every pledge after a failed campaign */
+        post: operations["refundCrowdfundingCampaign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -481,6 +972,239 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/limits/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a seller's KYC limits for an amount (server-to-server)
+         * @description The v0 limit function P1 calls at link creation, checkout start and
+         *     release. Amounts are integer minor units in `currency`; catalog limits
+         *     are EUR and TND is compared at the planning rate (`BR-FX-06`).
+         *     `P2-015`.
+         */
+        post: operations["checkLimits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/risk/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess order risk before capture (server-to-server)
+         * @description The v0 stub P1 calls before capture. The signature and response shape
+         *     are frozen; every verdict is `ALLOW` with no reasons until the rules
+         *     engine lands (`P2-015`, extended by `P2-033`/`P2-034`).
+         */
+        post: operations["assessRisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the seller's Books entries */
+        get: operations["listBookEntries"];
+        put?: never;
+        /** Create a manual or voice Books entry */
+        post: operations["createBookEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly Books totals and grade split */
+        get: operations["getBooksSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books/offline-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync offline Books entries idempotently */
+        post: operations["syncOfflineBooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List products, stock and low-stock flags */
+        get: operations["listInventoryProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/stock-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a stock movement with a reason */
+        post: operations["createStockMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/passport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a Passport from the seller's own data */
+        post: operations["issuePassport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Share selected Passport fields after step-up */
+        post: operations["createConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read BHS and FRS with levels and partial flags */
+        get: operations["getScores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exports/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build a private monthly statement export */
+        post: operations["createMonthlyStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/voice/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe a short clip and return the parsed draft */
+        post: operations["transcribeVoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a message and receive a proposal, never an executed write */
+        post: operations["sendAssistantMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -495,6 +1219,43 @@ export interface components {
         OrderState: "CREATED" | "AWAITING_PAYMENT" | "PAID_HELD" | "SHIPPED" | "DELIVERED_PENDING" | "CONFIRMED" | "RELEASED" | "DISPUTED" | "REFUNDED" | "CANCELLED" | "EXPIRED";
         /** @enum {string} */
         LinkStatus: "ACTIVE" | "PAUSED" | "DISABLED" | "EXPIRED" | "SOLD_OUT";
+        /** @enum {string} */
+        NotificationPriority: "critical" | "action" | "informational" | "marketing";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            /** @description The key in packages/notifications/data/templates.json. */
+            template_key: string;
+            /** @description The NT-* identifier from the notifications catalog. */
+            notification_id: string;
+            priority: components["schemas"]["NotificationPriority"];
+            title: string;
+            body: string;
+            /** @description Where the app should navigate, for example wassla://orders/{id}. */
+            deep_link: string | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["Notification"][];
+            next_cursor?: string | null;
+            unread_count: number;
+        };
+        /** @enum {string} */
+        PushPlatform: "IOS" | "ANDROID" | "WEB";
+        PushToken: {
+            token: string;
+            platform: components["schemas"]["PushPlatform"];
+        };
+        PushRegistration: {
+            /** Format: uuid */
+            device_id: string;
+            platform: components["schemas"]["PushPlatform"];
+            /** Format: date-time */
+            registered_at: string;
+        };
         Problem: {
             /** Format: uri */
             type: string;
@@ -695,10 +1456,46 @@ export interface components {
             /** Format: uuid */
             seller_id: string;
             /** Format: uuid */
-            link_id: string;
+            link_id: string | null;
             state: components["schemas"]["OrderState"];
             total_minor: number;
             currency: components["schemas"]["Currency"];
+            item_title?: string;
+            unit_price_minor?: number;
+            quantity?: number;
+            shipping_minor?: number;
+            fee_minor?: number | null;
+            net_minor?: number | null;
+            refunded_minor?: number;
+            /** @enum {string|null} */
+            delivery_signal_source?: "CARRIER" | "BUYER" | "SELLER" | "OPS" | null;
+            manual_review?: string;
+            partner_charge_ref?: string | null;
+            /** @enum {string} */
+            risk_verdict?: "ALLOW" | "REVIEW" | "BLOCK";
+            risk_reasons?: string[];
+            /** Format: date-time */
+            paid_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Last day the seller can ship before the buyer may cancel: five days
+             *     after payment (`BR-ORD-03`). Null until the order is paid.
+             */
+            ship_by?: string | null;
+            /** Format: date-time */
+            shipped_at?: string | null;
+            /** Format: date-time */
+            delivered_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Last day the buyer can confirm or report a problem: five days after
+             *     delivery is signalled (`BR-ORD-04`). Null before delivery.
+             */
+            confirm_deadline?: string | null;
+            /** Format: date-time */
+            confirmed_at?: string | null;
+            /** Format: date-time */
+            released_at?: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -748,6 +1545,12 @@ export interface components {
             response_due_at: string;
             /** Format: date-time */
             decision_deadline: string;
+            /** @description The buyer's report, in their own words. Detail only. */
+            text?: string;
+            seller_response?: string | null;
+        };
+        DisputeResponseRequest: {
+            text: string;
         };
         DisputeList: {
             items: components["schemas"]["Dispute"][];
@@ -848,6 +1651,226 @@ export interface components {
             };
             /** Format: date-time */
             updated_at: string;
+        };
+        CreateSellerOrderRequest: {
+            itemTitle: string;
+            unitPriceMinor: number;
+            quantity: number;
+            /** @default 0 */
+            shippingMinor: number;
+            /** Format: uuid */
+            linkId?: string;
+        };
+        PaymentSession: {
+            order: components["schemas"]["Order"];
+            payment: {
+                charge_ref: string;
+                /** Format: uri */
+                redirect_url: string;
+                signature: string;
+                amount_minor: number;
+                currency: components["schemas"]["Currency"];
+            };
+        };
+        CaptureRequest: {
+            chargeRef: string;
+            signature: string;
+            amountMinor: number;
+            currency: components["schemas"]["Currency"];
+        };
+        ShipmentProof: {
+            carrier: string;
+            trackingNumber: string;
+            parcelPhotoId: string;
+            receiptPhotoId: string;
+        };
+        /** @enum {string} */
+        DocumentKind: "ID_FRONT" | "ID_BACK" | "SELFIE" | "RIB" | "COMPANY_DOCUMENT" | "ACTIVITY_PROOF";
+        /** @enum {string} */
+        DocumentContentType: "image/jpeg" | "image/png" | "application/pdf";
+        /** @enum {string} */
+        DocumentScanStatus: "QUARANTINED" | "CLEAN" | "REJECTED";
+        DocumentUploadIntentRequest: {
+            kind: components["schemas"]["DocumentKind"];
+            content_type: components["schemas"]["DocumentContentType"];
+            byte_size: number;
+        };
+        DocumentUploadIntent: {
+            /** Format: uuid */
+            document_id: string;
+            kind: components["schemas"]["DocumentKind"];
+            /** Format: uri */
+            upload_url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        RegisterDocumentRequest: {
+            /** Format: uuid */
+            document_id: string;
+        };
+        RegisteredDocument: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DocumentKind"];
+            scan_status: components["schemas"]["DocumentScanStatus"];
+            byte_size: number;
+            checksum_sha256: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @enum {string} */
+        ShipmentPhoto: "PARCEL" | "RECEIPT";
+        ShipmentUploadIntent: {
+            photo: components["schemas"]["ShipmentPhoto"];
+            /** Format: uuid */
+            document_id: string;
+            /** Format: uri */
+            upload_url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ShipmentUploadIntents: {
+            intents: components["schemas"]["ShipmentUploadIntent"][];
+        };
+        DeliverySignal: {
+            /** @enum {string} */
+            source: "CARRIER" | "SELLER" | "OPS";
+        };
+        RefundRequest: {
+            amountMinor: number;
+        };
+        CrowdfundingCampaign: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            creator_id: string;
+            title: string;
+            description: string;
+            reward_description: string;
+            goal_minor: number;
+            currency: components["schemas"]["Currency"];
+            /** Format: date-time */
+            deadline: string;
+            /** @enum {string} */
+            state: "DRAFT" | "ACTIVE" | "FUNDED" | "SETTLED" | "FAILED" | "REFUNDED" | "CANCELLED";
+            pledged_minor: number;
+            backer_count: number;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            activated_at: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            /** Format: date-time */
+            settled_at: string | null;
+        };
+        CrowdfundingCampaignList: {
+            items: components["schemas"]["CrowdfundingCampaign"][];
+        };
+        CreateCampaignRequest: {
+            title: string;
+            /** @default  */
+            description: string;
+            rewardDescription: string;
+            goalMinor: number;
+            /** Format: date-time */
+            deadline: string;
+        };
+        CrowdfundingPledgeRequest: {
+            amountMinor: number;
+            /** @default 1 */
+            rewardUnits: number;
+            requestKey?: string;
+        };
+        CrowdfundingPledge: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            campaign_id: string;
+            /** Format: uuid */
+            backer_id: string;
+            amount_minor: number;
+            reward_units: number;
+            /** @enum {string} */
+            state: "PLEDGED" | "RELEASED" | "REFUNDED";
+            /** Format: date-time */
+            created_at: string;
+        };
+        ContractParty: {
+            /** @enum {string} */
+            role: "CREATOR" | "BACKER" | "PLATFORM";
+            id: string;
+        };
+        EscrowContract: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            campaign_id: string;
+            /** Format: uuid */
+            creator_id: string;
+            platform_id: string;
+            /** @enum {string} */
+            state: "DRAFT" | "ACTIVE" | "FUNDED" | "SETTLED" | "REFUNDED" | "CANCELLED";
+            currency: components["schemas"]["Currency"];
+            goal_minor: number;
+            /** Format: date-time */
+            deadline: string;
+            fee_bps: number;
+            reward_description: string;
+            parties: components["schemas"]["ContractParty"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @enum {string} */
+        LimitLevel: "L0" | "L1" | "L2" | "L3";
+        /** @enum {string} */
+        LimitCurrency: "EUR" | "TND";
+        /** @enum {string} */
+        LimitReasonCode: "kyc_level_too_low" | "amount_not_positive" | "unsupported_currency" | "per_order_limit_exceeded" | "monthly_limit_exceeded";
+        CheckLimitsRequest: {
+            level: components["schemas"]["LimitLevel"];
+            amount_minor: number;
+            used_this_month_minor: number;
+            currency: components["schemas"]["LimitCurrency"];
+        };
+        LimitCheck: {
+            allowed: boolean;
+            reason_code: components["schemas"]["LimitReasonCode"] | null;
+            level: components["schemas"]["LimitLevel"];
+            currency: components["schemas"]["LimitCurrency"];
+            amount_minor: number;
+            per_order_limit_minor: number;
+            monthly_limit_minor: number;
+            used_this_month_minor: number;
+            remaining_per_order_minor: number;
+            remaining_this_month_minor: number;
+        };
+        /** @enum {string} */
+        RiskVerdict: "ALLOW" | "REVIEW" | "BLOCK";
+        AssessRiskRequest: {
+            /** Format: uuid */
+            seller_id: string;
+            /** Format: uuid */
+            order_id: string;
+            total_minor: number;
+            currency?: components["schemas"]["LimitCurrency"];
+            level?: components["schemas"]["LimitLevel"];
+        };
+        RiskAssessment: {
+            verdict: components["schemas"]["RiskVerdict"];
+            reasons: string[];
+            rules_version: number;
         };
     };
     responses: {
@@ -1456,6 +2479,150 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of notifications and the unread count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a901",
+                     *           "template_key": "order.held.seller",
+                     *           "notification_id": "NT-O03",
+                     *           "priority": "critical",
+                     *           "title": "Payment received",
+                     *           "body": "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026.",
+                     *           "deep_link": "wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "read_at": null,
+                     *           "created_at": "2026-12-05T18:10:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "unread_count": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notification is read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a901",
+                     *       "template_key": "order.held.seller",
+                     *       "notification_id": "NT-O03",
+                     *       "priority": "critical",
+                     *       "title": "Payment received",
+                     *       "body": "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026.",
+                     *       "deep_link": "wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "read_at": "2026-12-05T18:12:00Z",
+                     *       "created_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerPushToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The device id the app generated for this installation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "fcm-example-token",
+                 *       "platform": "ANDROID"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PushToken"];
+            };
+        };
+        responses: {
+            /** @description The token is registered for that device. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "device_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a902",
+                     *       "platform": "ANDROID",
+                     *       "registered_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushRegistration"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getLimits: {
         parameters: {
             query?: never;
@@ -1486,6 +2653,110 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createKycDocumentUploadIntent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "kind": "ID_FRONT",
+                 *       "content_type": "image/jpeg",
+                 *       "byte_size": 184320
+                 *     }
+                 */
+                "application/json": components["schemas"]["DocumentUploadIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description A signed target for one document. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801",
+                     *       "kind": "ID_FRONT",
+                     *       "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a801?signature=abc",
+                     *       "method": "PUT",
+                     *       "headers": {
+                     *         "Content-Type": "image/jpeg"
+                     *       },
+                     *       "expires_at": "2026-12-05T18:20:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DocumentUploadIntent"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerKycDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RegisterDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description The document is registered and queued for scanning. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801",
+                     *       "kind": "ID_FRONT",
+                     *       "scan_status": "QUARANTINED",
+                     *       "byte_size": 184320,
+                     *       "checksum_sha256": "9f2c1e7a5b4d8c0f6a3e2d1b9c8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a",
+                     *       "created_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RegisteredDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2040,6 +3311,147 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listMyDisputes: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["DisputeState"];
+                /** @description Only the dispute for one order. */
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disputes, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *           "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "state": "OPEN",
+                     *           "reason": "NOT_RECEIVED",
+                     *           "opened_at": "2026-12-05T18:20:00Z",
+                     *           "response_due_at": "2026-12-08T18:20:00Z",
+                     *           "decision_deadline": "2026-12-12T18:20:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DisputeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dispute, including the buyer's own words. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "state": "OPEN",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "opened_at": "2026-12-05T18:20:00Z",
+                     *       "response_due_at": "2026-12-08T18:20:00Z",
+                     *       "decision_deadline": "2026-12-12T18:20:00Z",
+                     *       "text": "The parcel never arrived.",
+                     *       "seller_response": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Dispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    respondToDispute: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "I shipped on 6 December with Aramex, tracking TN123456789."
+                 *     }
+                 */
+                "application/json": components["schemas"]["DisputeResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description The response is recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "state": "SELLER_RESPONDED",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "opened_at": "2026-12-05T18:20:00Z",
+                     *       "response_due_at": "2026-12-08T18:20:00Z",
+                     *       "decision_deadline": "2026-12-12T18:20:00Z",
+                     *       "text": "The parcel never arrived.",
+                     *       "seller_response": "I shipped on 6 December with Aramex, tracking TN123456789."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Dispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listOrders: {
         parameters: {
             query?: {
@@ -2086,6 +3498,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSellerOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "itemTitle": "Olive oil 5L",
+                 *       "unitPriceMinor": 7000,
+                 *       "quantity": 1,
+                 *       "shippingMinor": 1000
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateSellerOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description The order was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "CREATED",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:10:00Z",
+                     *       "version": 0
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2178,6 +3646,1114 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startOrderPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "order": {
+                     *         "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *         "public_ref": "WSL-7F2K9Q",
+                     *         "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *         "link_id": null,
+                     *         "state": "AWAITING_PAYMENT",
+                     *         "total_minor": 8000,
+                     *         "currency": "EUR",
+                     *         "created_at": "2026-12-05T18:10:00Z",
+                     *         "updated_at": "2026-12-05T18:10:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "payment": {
+                     *         "charge_ref": "sbx_ch_1",
+                     *         "redirect_url": "http://localhost:4000/sandbox/pay/sbx_ch_1",
+                     *         "signature": "abc123",
+                     *         "amount_minor": 8000,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PaymentSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    captureOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "chargeRef": "sbx_ch_1",
+                 *       "signature": "abc123",
+                 *       "amountMinor": 8000,
+                 *       "currency": "EUR"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description The order is paid and held. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "PAID_HELD",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:12:00Z",
+                     *       "version": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createShipmentUploadIntents: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One signed target per required photo. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "intents": [
+                     *         {
+                     *           "photo": "PARCEL",
+                     *           "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a811",
+                     *           "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a811?signature=abc",
+                     *           "method": "PUT",
+                     *           "headers": {
+                     *             "Content-Type": "image/jpeg"
+                     *           },
+                     *           "expires_at": "2026-12-05T18:20:00Z"
+                     *         },
+                     *         {
+                     *           "photo": "RECEIPT",
+                     *           "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a812",
+                     *           "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a812?signature=def",
+                     *           "method": "PUT",
+                     *           "headers": {
+                     *             "Content-Type": "image/jpeg"
+                     *           },
+                     *           "expires_at": "2026-12-05T18:20:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ShipmentUploadIntents"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    shipOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "carrier": "Aramex",
+                 *       "trackingNumber": "TN123456789",
+                 *       "parcelPhotoId": "parcel-photo",
+                 *       "receiptPhotoId": "receipt-photo"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ShipmentProof"];
+            };
+        };
+        responses: {
+            /** @description The order is shipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "SHIPPED",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:14:00Z",
+                     *       "version": 3
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    signalOrderDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "source": "CARRIER"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DeliverySignal"];
+            };
+        };
+        responses: {
+            /** @description Delivery was signalled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "DELIVERED_PENDING",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:16:00Z",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    confirmOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "autoRelease": true
+                 *     }
+                 */
+                "application/json": {
+                    /** @default true */
+                    autoRelease?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The confirmed order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "RELEASED",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:18:00Z",
+                     *       "version": 6
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    releaseOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The released order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "RELEASED",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:18:00Z",
+                     *       "version": 6
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refundOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "amountMinor": 8000
+                 *     }
+                 */
+                "application/json": components["schemas"]["RefundRequest"];
+            };
+        };
+        responses: {
+            /** @description The refunded order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "REFUNDED",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:20:00Z",
+                     *       "version": 5
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "by": "SELLER"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    by?: "SELLER" | "BUYER" | "SYSTEM" | "OPS";
+                };
+            };
+        };
+        responses: {
+            /** @description The cancelled order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "public_ref": "WSL-7F2K9Q",
+                     *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "link_id": null,
+                     *       "state": "CANCELLED",
+                     *       "total_minor": 8000,
+                     *       "currency": "EUR",
+                     *       "created_at": "2026-12-05T18:10:00Z",
+                     *       "updated_at": "2026-12-05T18:22:00Z",
+                     *       "version": 7
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCrowdfundingCampaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Campaigns owned by the seller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *           "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *           "title": "Shared olive press",
+                     *           "description": "A press for the cooperative.",
+                     *           "reward_description": "5L olive oil",
+                     *           "goal_minor": 100000,
+                     *           "currency": "EUR",
+                     *           "deadline": "2026-12-31T10:00:00Z",
+                     *           "state": "ACTIVE",
+                     *           "pledged_minor": 50000,
+                     *           "backer_count": 3,
+                     *           "version": 2,
+                     *           "created_at": "2026-12-05T10:00:00Z",
+                     *           "activated_at": "2026-12-05T10:05:00Z",
+                     *           "closed_at": null,
+                     *           "settled_at": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaignList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Shared olive press",
+                 *       "description": "A press for the cooperative.",
+                 *       "rewardDescription": "5L olive oil",
+                 *       "goalMinor": 100000,
+                 *       "deadline": "2026-12-31T10:00:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateCampaignRequest"];
+            };
+        };
+        responses: {
+            /** @description The campaign created as a draft. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "DRAFT",
+                     *       "pledged_minor": 0,
+                     *       "backer_count": 0,
+                     *       "version": 0,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": null,
+                     *       "closed_at": null,
+                     *       "settled_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The campaign. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "ACTIVE",
+                     *       "pledged_minor": 50000,
+                     *       "backer_count": 3,
+                     *       "version": 2,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": "2026-12-05T10:05:00Z",
+                     *       "closed_at": null,
+                     *       "settled_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCrowdfundingContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The escrow contract. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b201",
+                     *       "campaign_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "platform_id": "wassla",
+                     *       "state": "ACTIVE",
+                     *       "currency": "EUR",
+                     *       "goal_minor": 100000,
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "fee_bps": 400,
+                     *       "reward_description": "5L olive oil",
+                     *       "parties": [
+                     *         {
+                     *           "role": "CREATOR",
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103"
+                     *         },
+                     *         {
+                     *           "role": "PLATFORM",
+                     *           "id": "wassla"
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-12-05T10:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EscrowContract"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    activateCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active campaign. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "ACTIVE",
+                     *       "pledged_minor": 0,
+                     *       "backer_count": 0,
+                     *       "version": 1,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": "2026-12-05T10:05:00Z",
+                     *       "closed_at": null,
+                     *       "settled_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    pledgeCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "amountMinor": 50000,
+                 *       "rewardUnits": 1,
+                 *       "requestKey": "pledge-1"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CrowdfundingPledgeRequest"];
+            };
+        };
+        responses: {
+            /** @description The pledge was held in escrow. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b301",
+                     *       "campaign_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "backer_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24c001",
+                     *       "amount_minor": 50000,
+                     *       "reward_units": 1,
+                     *       "state": "PLEDGED",
+                     *       "created_at": "2026-12-05T11:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingPledge"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    closeCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The funded or failed campaign. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "FUNDED",
+                     *       "pledged_minor": 100000,
+                     *       "backer_count": 3,
+                     *       "version": 4,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": "2026-12-05T10:05:00Z",
+                     *       "closed_at": "2026-12-31T10:00:01Z",
+                     *       "settled_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled campaign. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "CANCELLED",
+                     *       "pledged_minor": 0,
+                     *       "backer_count": 0,
+                     *       "version": 1,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": null,
+                     *       "closed_at": "2026-12-05T10:05:00Z",
+                     *       "settled_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    confirmCrowdfundingDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "evidence": {
+                 *         "carrier": "Aramex",
+                 *         "tracking": "TN-CF-1"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    evidence?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The campaign after delivery approval. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "FUNDED",
+                     *       "pledged_minor": 100000,
+                     *       "backer_count": 3,
+                     *       "version": 4,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": "2026-12-05T10:05:00Z",
+                     *       "closed_at": "2026-12-31T10:00:01Z",
+                     *       "settled_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    releaseCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settled campaign. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "SETTLED",
+                     *       "pledged_minor": 100000,
+                     *       "backer_count": 3,
+                     *       "version": 5,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": "2026-12-05T10:05:00Z",
+                     *       "closed_at": "2026-12-31T10:00:01Z",
+                     *       "settled_at": "2027-01-02T10:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refundCrowdfundingCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Link identifier. */
+                id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The refunded campaign. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24b101",
+                     *       "creator_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                     *       "title": "Shared olive press",
+                     *       "description": "A press for the cooperative.",
+                     *       "reward_description": "5L olive oil",
+                     *       "goal_minor": 100000,
+                     *       "currency": "EUR",
+                     *       "deadline": "2026-12-31T10:00:00Z",
+                     *       "state": "REFUNDED",
+                     *       "pledged_minor": 50000,
+                     *       "backer_count": 3,
+                     *       "version": 5,
+                     *       "created_at": "2026-12-05T10:00:00Z",
+                     *       "activated_at": "2026-12-05T10:05:00Z",
+                     *       "closed_at": "2026-12-31T10:00:01Z",
+                     *       "settled_at": "2027-01-02T10:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CrowdfundingCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2513,6 +5089,616 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    checkLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "level": "L1",
+                 *       "amount_minor": 30000,
+                 *       "used_this_month_minor": 8000,
+                 *       "currency": "EUR"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CheckLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description Allowed or refused with a reason code and the remaining amount. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "allowed": true,
+                     *       "reason_code": null,
+                     *       "level": "L1",
+                     *       "currency": "EUR",
+                     *       "amount_minor": 30000,
+                     *       "per_order_limit_minor": 30000,
+                     *       "monthly_limit_minor": 100000,
+                     *       "used_this_month_minor": 8000,
+                     *       "remaining_per_order_minor": 0,
+                     *       "remaining_this_month_minor": 62000
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LimitCheck"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    assessRisk: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "seller_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a103",
+                 *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                 *       "total_minor": 8000,
+                 *       "currency": "EUR",
+                 *       "level": "L1"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AssessRiskRequest"];
+            };
+        };
+        responses: {
+            /** @description The risk verdict and the reasons behind it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "verdict": "ALLOW",
+                     *       "reasons": [],
+                     *       "rules_version": 0
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RiskAssessment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listBookEntries: {
+        parameters: {
+            query?: {
+                currency?: components["schemas"]["Currency"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f",
+                     *           "type": "income",
+                     *           "category": "INC-PROD",
+                     *           "amount_minor": 8000,
+                     *           "currency": "EUR",
+                     *           "occurred_at": "2026-03-01T10:00:00Z",
+                     *           "grade": 3,
+                     *           "source": "order",
+                     *           "status": "saved"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createBookEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The entry was saved at the computed grade. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f",
+                     *       "type": "expense",
+                     *       "category": "EXP-PACK",
+                     *       "amount_minor": 12000,
+                     *       "currency": "TND",
+                     *       "occurred_at": "2026-03-02T10:00:00Z",
+                     *       "grade": 2,
+                     *       "source": "manual",
+                     *       "status": "saved"
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getBooksSummary: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals for the requested month. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "currency": "TND",
+                     *       "income_minor": 100000,
+                     *       "expenses_minor": 20000,
+                     *       "net_minor": 80000,
+                     *       "entry_count": 2,
+                     *       "by_grade": {
+                     *         "grade1": 1,
+                     *         "grade2": 1,
+                     *         "grade3": 0
+                     *       }
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    syncOfflineBooks: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted and rejected entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "accepted": [
+                     *         {
+                     *           "client_id": "client-1",
+                     *           "id": "2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f"
+                     *         }
+                     *       ],
+                     *       "rejected": []
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listInventoryProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Products for the signed-in seller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "7a1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f",
+                     *           "name": "Olive oil",
+                     *           "unit": "litre",
+                     *           "price_minor": 7000,
+                     *           "currency": "EUR",
+                     *           "stock": 10,
+                     *           "low_stock": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createStockMovement: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The movement was recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "9b1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f",
+                     *       "product_id": "7a1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f",
+                     *       "quantity": 2,
+                     *       "reason": "purchase",
+                     *       "warning": null
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    issuePassport: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The Passport snapshot and verification hash. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "1c1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f",
+                     *       "version": 1,
+                     *       "status": "valid",
+                     *       "fixed_sentence": "Document issued by Wassla from the seller's own data; not an official document.",
+                     *       "hash": "4f2b9a7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a"
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["BadRequest"];
+        };
+    };
+    createConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Consent created for 30 days. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "5d1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f",
+                     *       "recipient": "Partner bank",
+                     *       "fields": [
+                     *         "identity",
+                     *         "scores"
+                     *       ],
+                     *       "expires_at": "2026-04-14T12:00:00Z",
+                     *       "status": "active"
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getScores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current score run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bhs": {
+                     *         "available": true,
+                     *         "partial": false,
+                     *         "score": 81,
+                     *         "level": "Excellent"
+                     *       },
+                     *       "frs": {
+                     *         "available": true,
+                     *         "partial": false,
+                     *         "score": 69,
+                     *         "level": "Strong"
+                     *       },
+                     *       "fixed_sentence": "Readiness indicator, not a financing decision."
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMonthlyStatement: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Statement metadata and a signed 10-minute link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": "2026-03",
+                     *       "totals": {
+                     *         "income_minor": 100000,
+                     *         "expenses_minor": 20000,
+                     *         "net_minor": 80000
+                     *       },
+                     *       "expires_at": "2026-03-15T12:10:00Z",
+                     *       "private": true
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    transcribeVoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Transcript and parsed fields. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "transcript": "?????? ???? link ????? ??? ??? ????? ?????? ???? ?? ???? ???? ????? ??????.",
+                     *       "intent": "create_link",
+                     *       "amount_minor": 7000,
+                     *       "currency": "EUR",
+                     *       "missing": []
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    sendAssistantMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description A read answer or a proposal awaiting confirmation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "proposal",
+                     *       "tool": "create_link_draft",
+                     *       "fields": {
+                     *         "product": "olive oil",
+                     *         "amount_minor": 7000,
+                     *         "shipping_minor": 1000,
+                     *         "country": "France"
+                     *       },
+                     *       "confirmed": false
+                     *     }
+                     */
+                    "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

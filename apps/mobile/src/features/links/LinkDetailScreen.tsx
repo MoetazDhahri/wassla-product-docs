@@ -4,6 +4,7 @@ import { Button, Screen, StatusChip, Text, TextField, color, radius, space } fro
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatDate, formatEuro } from '../../lib/money-input';
@@ -16,6 +17,7 @@ import {
   type EditValues,
 } from './edit-validate';
 import type { Link } from './fetch-links';
+import { ShareLinkCard } from './ShareLinkCard';
 import { disableLink, fetchLink, updateLink, type LinkFailure } from './link-api';
 import { linkStatusLook } from './status';
 
@@ -127,6 +129,7 @@ export function LinkDetailScreen({ linkId, onBack }: { linkId: string; onBack: (
 
   return (
     <Screen>
+      <SimulationNotice />
       <Button
         label={t('linkDetail.back')}
         variant="quiet"
@@ -317,12 +320,7 @@ function Facts({ link }: { link: Link }) {
       <Fact label={t('linkDetail.shipping')} value={formatEuro(link.shipping_minor, lang)} />
       <Fact label={t('linkDetail.available')} value={String(link.quantity_available)} />
       <Fact label={t('linkDetail.expires')} value={formatDate(link.expires_at, lang)} />
-      <View style={{ gap: space.s1 }}>
-        <Text tone="secondary">{t('linkDetail.share')}</Text>
-        <Text testID="link-share-url" selectable>
-          {link.share_url}
-        </Text>
-      </View>
+      <ShareLinkCard url={link.share_url} title={link.title} />
     </View>
   );
 }

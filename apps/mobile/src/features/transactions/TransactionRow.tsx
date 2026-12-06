@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useI18n } from '../../i18n/I18nProvider';
+import { displayGlyph } from '../../components/glyphs';
 import { formatDate, formatMoney } from '../../lib/money-input';
 import type { Transaction } from '../money/money-api';
 import { orderStateLook } from '../orders/look';
@@ -36,7 +37,7 @@ export function TransactionRow({ transaction }: { transaction: Transaction }) {
       <StatusChip
         label={t(look.labelKey)}
         tone={look.tone}
-        glyph={look.glyph}
+        glyph={displayGlyph(look.glyph, lang)}
         testID={`transaction-state-${transaction.order_id}`}
       />
       {released ? (

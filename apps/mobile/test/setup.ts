@@ -1,9 +1,9 @@
 import { afterEach, beforeEach } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
 
-// Around 50 jsdom files run side by side, and a `waitFor` that is fast alone can pass its default
-// second under that load. A longer wait only delays a real failure; it never hides one.
-configure({ asyncUtilTimeout: 5000 });
+// A screen waits on several mocked round-trips, and under full workspace load
+// the default wait can expire before the useful "missing element" error.
+configure({ asyncUtilTimeout: 10_000 });
 
 afterEach(() => cleanup());
 

@@ -11,7 +11,8 @@ Platform (`P2-009`).
 | Lifetime | 5 minutes |
 | Attempts | 5, then a 15-minute lock |
 | Resend cooldown | 60 seconds |
-| Request limits | 5 per phone per hour; 10 per device per hour |
+| Request limits | 5 per phone per hour; 20 per phone per 24 hours; 10 per device per hour |
+| Abuse signals | Device burst at 5 per hour; optional alert sink for phone/device limits |
 | Storage | HMAC-SHA256 with `OTP_HASH_PEPPER`; plaintext code never stored |
 | Reuse | One active code per phone and purpose; consumed on success |
 | New user | Created at KYC level `L0` |
@@ -67,6 +68,29 @@ const rotated = await sessions.refresh(tokens.refreshToken);
 await sessions.logoutAll(user.id);
 ```
 
+## Device binding (`P2-041`)
+
+`DeviceBindingService` supports biometric re-login after the first OTP sign-in:
+
+```ts
+const bound = await devices.bind({ userId, name: "iPhone", platform: "ios" });
+// Return bound.deviceKey once; the client stores it in secure storage.
+const verified = await devices.verify(deviceKey);
+const list = await devices.list(userId);
+await devices.revoke({
+  userId,
+  deviceId: bound.deviceId,
+  revokedBy: userId,
+  actorType: "seller",
+});
+```
+
+- Only a SHA-256 hash of the device key is stored.
+- A revoked or unknown key fails with `device_not_found`; the caller falls back
+  to OTP.
+- Sellers can list and revoke their own devices; staff can revoke any device.
+- Bind and revoke actions are audited.
+
 ## Access control
 
 `P2-011` adds the least-privilege matrix and ownership helpers:
@@ -91,6 +115,40 @@ The API keeps `API_ROUTE_ACCESS` in `apps/api/src/http/access.ts`; the server's
 route-name type is derived from it, so a new route cannot ship without an access
 rule.
 
+## Step-up proofs (`P2-043`)
+
+`StepUpService` asks for a fresh OTP before a sensitive action:
+
+```ts
+const started = await stepUp.request({
+  userId,
+  phoneNumber,
+  action: "WITHDRAWAL",
+  amountMinor: 50_000,
+  currency: "EUR",
+  biometricRequired: true,
+});
+
+const proof = await stepUp.complete({
+  challengeId: started.challengeId,
+  code,
+  biometricVerified: true,
+});
+
+await stepUp.consume({
+  proofToken: proof.proofToken,
+  action: "WITHDRAWAL",
+  amountMinor: 50_000,
+  currency: "EUR",
+});
+```
+
+- A proof is bound to one action, amount and currency.
+- It expires after five minutes and can be consumed once.
+- Withdrawals, card reveal, consent and auto-payout map to the OTP purpose.
+- Request, issue and consume results are audited.
+- A biometric requirement blocks issuance until the caller confirms it.
+
 ## Errors
 
 | Code | Status | Meaning |
@@ -107,3 +165,14 @@ rule.
 pnpm --filter @wassla/auth test                # no database
 pnpm --filter @wassla/auth test:integration    # PostgreSQL with migrations applied
 ```
+
+## Business accounts (`P2-046`)
+
+- `BusinessAccountService` keeps members in `auth.account_members`: `owner`,
+  `operator` (create links) and `viewer` (read only).
+- The seller account keeps its KYC level and limits; roles only decide who may
+  act, so adding a member never changes the limits.
+- `assertCan()` returns the role or a 403 for `create_link`/`withdraw`;
+  withdrawals and member management stay owner-only, and the owner step-up
+  remains the separate P2-043 check.
+- Invite, role change and removal are audited as `account.member.*`.

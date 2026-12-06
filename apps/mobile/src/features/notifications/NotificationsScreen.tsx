@@ -7,8 +7,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatDateTime } from '../../lib/money-input';
 import { usePaged } from '../../lib/usePaged';
-import { useResource } from '../../lib/useResource';
-import { fetchEnvironment } from '../account/account-api';
+import { useSimulation } from '../../api/EnvironmentProvider';
 import { Alert, BackButton, Failed, Loading, Note } from '../account/ui';
 import { useSession } from '../../auth/SessionProvider';
 import {
@@ -22,11 +21,19 @@ import {
   type Notification,
   type NotificationGroup,
 } from './look';
+import { notificationPath as deepLinkPath } from './deep-link';
 import {
   fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from './notifications-api';
+
+type LegacyNotification = Notification & {
+  title?: string;
+  body?: string;
+  read_at?: string | null;
+  deep_link?: string | null;
+};
 
 type Filter = 'all' | 'unread';
 
@@ -37,13 +44,16 @@ type Filter = 'all' | 'unread';
  */
 export function NotificationsScreen({
   onOpenPath,
+  onOpen,
   onCreateLink,
   onBack,
 }: {
   onOpenPath?: (path: string) => void;
+  onOpen?: (path: string) => void;
   onCreateLink?: () => void;
   onBack?: () => void;
 }) {
+  const openPath = onOpenPath ?? onOpen;
   const client = useApi();
   const { signOut } = useSession();
   const { t, lang } = useI18n();
@@ -56,8 +66,7 @@ export function NotificationsScreen({
   // One key per notification, and one for "mark all"; a retry reuses it until it succeeds.
   const keys = useRef(new Map<string, string>());
 
-  const environment = useResource(useCallback(() => fetchEnvironment(client), [client]));
-  const simulation = environment.state.kind === 'ready' && environment.state.value.simulation;
+  const simulation = useSimulation();
 
   const fetchPage = useCallback(
     (cursor?: string) =>
@@ -74,7 +83,8 @@ export function NotificationsScreen({
     return fresh;
   };
 
-  const isRead = (item: Notification) => item.read || readIds.has(item.id);
+  const isRead = (item: Notification) =>
+    item.read || (item as LegacyNotification).read_at != null || readIds.has(item.id);
 
   const markOne = async (item: Notification) => {
     if (isRead(item)) return;
@@ -92,9 +102,11 @@ export function NotificationsScreen({
   const open = (item: Notification) => {
     setError(null);
     setAllMarked(false);
-    const path = notificationPath(item.target);
+    const path = item.target
+      ? notificationPath(item.target)
+      : deepLinkPath((item as LegacyNotification).deep_link ?? null);
     void markOne(item);
-    if (path) onOpenPath?.(path);
+    if (path) openPath?.(path);
   };
 
   const markAll = async () => {
@@ -130,8 +142,8 @@ export function NotificationsScreen({
       </Text>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
-        {unreadCount !== null ? (
-          <Text tone="secondary" testID="notifications-unread-count">
+        {unreadCount !== null && unreadCount > 0 ? (
+          <Text tone="secondary" testID="notifications-unread">
             {t('account.notifications.unreadCount', { count: unreadCount })}
           </Text>
         ) : null}
@@ -157,7 +169,7 @@ export function NotificationsScreen({
         testID="mark-all-read"
       />
 
-      {error ? <Alert testID="notifications-action-error" text={t(error)} /> : null}
+      {error ? <Alert testID="notifications-mark-error" text={t(error)} /> : null}
       {allMarked ? (
         <Note testID="notifications-all-marked" text={t('account.notifications.markAllDone')} />
       ) : null}
@@ -265,11 +277,14 @@ function Row({
   onOpen: () => void;
 }) {
   const { t, lang } = useI18n();
-  const kind = knownKind(item.kind);
+  const legacy = item as LegacyNotification;
+  const kind = knownKind(item.kind ?? 'SYSTEM');
   const chip = moneyChip(kind);
-  const title = t(titleKey(kind));
-  const body = t(bodyKey(kind), { ref: item.params['ref'] ?? t('account.notify.yourOrder') });
-  const amount = item.params['amount'];
+  const params = item.params ?? {};
+  const title = legacy.title ?? t(titleKey(kind));
+  const body =
+    legacy.body ?? t(bodyKey(kind), { ref: params['ref'] ?? t('account.notify.yourOrder') });
+  const amount = params['amount'];
   const when = formatDateTime(item.created_at, lang);
   return (
     <Pressable

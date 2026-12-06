@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { Button, StatusChip, Text, space } from '@wassla/ui';
+import { displayGlyph } from '../../components/glyphs';
 import { useI18n } from '../../i18n/I18nProvider';
 import { formatDate, formatMoney } from '../../lib/money-input';
 import { Alert, Card, Loading, Row } from './BuyerBits';
@@ -110,7 +111,7 @@ function Status({
           testID="order-state"
           label={t(look.stateKey)}
           tone={look.tone}
-          glyph={look.glyph}
+          glyph={displayGlyph(look.glyph, lang)}
         />
         <Text testID="order-next">{nextText}</Text>
       </Card>

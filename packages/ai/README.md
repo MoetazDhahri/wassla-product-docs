@@ -14,6 +14,8 @@
 | Area | File | Behaviour |
 |---|---|---|
 | Tool registry | `src/toolRegistry.ts` | The only tools that exist; per-agent allow-lists; no money, send or decision tool |
+| Tool schemas | `src/toolSchemas.ts` | Closed JSON schemas for every tool, with integer minor-unit money fields |
+| Safety preflight | `src/safetyGuard.ts` | Deterministic refusal for money movement, secrets, decisions, privacy and regulated advice |
 | Policy engine | `src/policy.ts` | Deterministic checks before every call and again at confirmation |
 | Redactor | `src/redactor.ts` | Removes OTP, card, RIB, email, phone and password patterns before a model sees them |
 | Confirmation gate | `src/confirmationGate.ts` | Stores a proposal, hashes the arguments, expires in 5 minutes, executes once after confirmation |
@@ -25,8 +27,12 @@
 | Persona policy | `src/persona.ts` | Deterministic chill / focused / careful mode, friendly and kind voice, humor boundaries |
 | Run manager | `src/runManager.ts` | Creates a run record, enforces the 8-tool-call budget and stores usage |
 | Evaluation harness | `src/evaluation.ts` | Scores D2–D9 cases, counts safety violations, tracks the demo subset and gates a regression |
-| Prompt freeze | `prompt-freeze.json`, `scripts/freeze-prompts.mjs` | Frozen v3 prompt IDs and hashes for the demo |
+| Evaluation store | `src/evaluationStore.ts` | Stores each report as JSON per model, prompt and dataset version |
+| Live runner | `src/liveEval.ts`, `scripts/run-live-eval.mjs` | Runs the real GLM model, schema-guided tools, safety preflight and fixtures; saves the report |
+| Prompt freeze | `prompt-freeze.json`, `scripts/freeze-prompts.mjs`, `scripts/audit-freeze.mjs` | Frozen v3 prompt IDs and hashes, plus an audit event for the deployment log |
+| Release notes | `RELEASE_NOTES.md` | Pinned model and prompt versions, change rule and rollback steps |
 | Safety review | `AI_SAFETY_REVIEW.md` | Controls, red-team cases, risks and sign-off |
+| Evaluation report | `AI_EVAL_REPORT.md` | Fixture baseline, live-run status and owner sign-off |
 | Tests | `test/ai.test.ts`, `test/evaluation.test.ts`, `test/prompt-freeze.test.ts`, `test/glm-memory.test.ts` | 41 invariant, persona, provider, memory, topic, policy, gate, evaluation and freeze tests, run with `node:test` |
 
 ## 2. Non-negotiable invariants
@@ -178,23 +184,33 @@ Seed data:
 | `data/eval/d8-dispute-summaries.json` | 10 | Dispute recommendation, never a decision |
 | `data/eval/d9-kyc-precheck.json` | 10 | KYC quality checks, never an approval |
 
-The 80 seed cases are not the full D1–D9 target sizes. They prove the scoring and gate logic across every dataset; the full sets, live model runs and persisted results come with `P4-024` completion.
+The 80 seed cases are not the full D1–D9 target sizes. They prove the scoring and gate logic across every dataset; the full sets still come with `P4-024` completion.
+
+Run the checks and the live assistant subset:
+
+```bash
+pnpm --filter @wassla/ai test
+pnpm --filter @wassla/ai eval:live -- --datasets=D4,D5,D6
+pnpm --filter @wassla/ai audit-freeze
+```
+
+The live run reads `GLM_API_KEY` from the gitignored `.env`, calls the real model, applies the deterministic safety preflight, and writes the JSON and Markdown reports under `data/eval-runs`.
 
 ### P4-024 acceptance mapping
 
 | Criterion | Evidence |
 |---|---|
 | Harness runs a fixed set and reports per-field accuracy | `scoreCase` field checks and `runEvaluation` report |
-| Results stored per model and prompt version | `EvalMeta` carries model, prompt and dataset versions; persistence is the next integration |
+| Results stored per model and prompt version | `JsonFileEvalReportStore` writes one JSON report per run; `EvalMeta` carries the versions |
 | Ten demo sentences are a tagged subset | `demo` tag on D2/D3/D5 cases; report counts `demoPassed`/`demoTotal` |
-| Runs on demand and on prompt change | `node --test test`; the prompt-change hook is wired when the API exists |
+| Runs on demand and on prompt change | `pnpm --filter @wassla/ai eval:live`; the prompt freeze test blocks an unreviewed prompt change |
 
 ## 11. What is not in this package
 
 - The NestJS HTTP module and database tables (`agent_runs`, `agent_proposals`, `agent_tools`, `ai_evals`).
 - The real Anthropic client and model IDs; only the provider port is here.
 - The final prompt copy and Darija native review.
-- The full D1–D9 evaluation sets, live model/STT runs and persisted evaluation results; the harness logic and 80 seed D2–D9 cases are here.
+- The full D1–D9 evaluation sets and the 100-sentence voice acceptance run; the harness, 80 seed D2–D9 cases and a live D4–D6 assistant run are here.
 - Rate limiting and cost caps at the API layer.
 - The Ops console panels for dispute and KYC recommendations.
 

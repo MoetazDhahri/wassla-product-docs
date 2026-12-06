@@ -14,7 +14,7 @@ apps/
   api/            API runtime, telemetry, database and queues (P2-006, P2-007, P2-030)
   mobile/         Expo seller app slot (P3-003)
   checkout-web/   Next.js buyer checkout slot (P3-007)
-  ops-console/    Next.js internal console slot (P2-016)
+  ops-console/    Ops shell, order/KYC/dispute queues, sellers and risk (P2-016/P2-017/P2-019/P2-024/P2-025/P2-034)
 packages/
   agents/         Agent backends (P4, already on main)
   ai/             AI runtime foundation (P4, already on main)
@@ -27,7 +27,11 @@ packages/
   domain/         Shared money, fee, FX and preview domain (P1/P4)
   links/          Link domain and checkout guards (P4)
   notifications/  Notification template registry (P4)
+  kyc/            KYC L0/L1 model and level history (P2-013)
   observability/  Structured logs, traces and error tracking (P2-006)
+  risk/           Risk verdict contract and allow-all v0 stub (P2-015)
+  storage/        Private documents, signed links and scan quarantine (P2-014)
+  profile/        Seller profile read/update and KYC name guard (P2-012)
   ui/             Shared UI slot (P3)
   voice/          Darija voice backend (P4)
 openapi/
@@ -196,6 +200,41 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-009` | shared `@wassla/auth`; 6-digit/5-minute hashed OTPs; 5-attempt lock; 60-second cooldown; per-phone and per-device hourly limits; one active code; L0 user creation; integration tests for sign-up, replay, lockout, expiry and rate limits |
 | `P2-010` | shared session service; HS256 15-minute access tokens; rotating opaque 30-day refresh tokens stored as hashes; server-side sessions; single-session and all-session logout; integration tests for refresh rotation, revoked refresh and logout-all |
 | `P2-011` | least-privilege Ops permission matrix; ownership checks return 404; different-reviewer appeal rule; audited role changes; API route access manifest that fails the build when a route lacks a rule |
+| `P2-012` | shared `@wassla/profile`; read/update of name, activity, governorate, language, currency and notification preferences; enum defaults; KYC name-change re-verification guard; audited updates; integration tests |
+| `P2-013` | shared `@wassla/kyc`; L0/L1 limits; required ID front/back, selfie and RIB; Ops review; rejected document keeps the case open with a readable reason; L1 only when all four are approved; level history and audit; integration tests |
+| `P2-014` | shared `@wassla/storage`; private `ObjectStore` with SigV4 signed links capped at 10 minutes; per-kind MIME/size policy and magic-byte sniffing; SHA-256 checksum; quarantine until scanned; infected uploads rejected; Ops read audited before the link is returned; local MinIO service; integration tests |
+| `P2-015` | shared domain limit and risk types; `checkLimits` enforces the catalog for L0-L3 with EUR/TND at the planning rate, a reason code and remaining amounts; `assessRisk` v0 always allows with a frozen signature; OpenAPI `internal` operations; table-driven tests |
+| `P2-016` | Ops shell: phone OTP plus TOTP second factor, 15-minute idle lock with a one-minute warning, role-filtered sidebar from the permission matrix, non-dismissible simulation banner on every page, OP-xx layout and no seller data until a case is opened; unit tests |
+| `P2-016` | Ops shell: phone OTP plus TOTP second factor, 15-minute idle lock with a one-minute warning, role-filtered sidebar from the permission matrix, non-dismissible simulation banner on every page, OP-xx layout and no seller data until a case is opened; unit tests |
+| `P2-017` | Ops order queue and detail: state/seller/amount/date filters, paginated newest-first list, full event timeline with actor and time, ledger postings, an audited detail read, and a 1,000-order query under two seconds; unit and integration tests |
+| `P2-019` | Ops KYC review: oldest-first queue with a 24-hour age timer and overdue highlight, document images through 10-minute signed links, reason codes required for approve and reject, audited document/case reads and decisions, L1 grant and seller notification; unit and integration tests |
+| `P2-021` | RIB ownership check: normalized name comparison with Arabic transliteration, 0.90/0.75 thresholds (`BR-KYC-07`), stored score/decision, verified/pending/rejected account state, an audit entry without names or RIB, and `assertPayoutAllowed`; unit and integration tests |
+| `P2-023` | Minimal dispute backend: buyer can open a dispute only on `SHIPPED`/`DELIVERED_PENDING`; the dispute row and the `DISPUTED` transition commit in one transaction; reason, text, time and buyer contact stored; `dispute.opened` audited; open queue query; integration tests |
+| `P2-024` | Ops dispute queue: oldest-first with the five-working-day deadline and overdue marker, audited case view, reviewer-only decisions with a reason code, release/full/partial refund through the P1 action in the same transaction, and `dispute.decided` audit; unit and integration tests |
+| `P2-025` | Ops seller management: lookup with masked phone, internal notes, suspend/restore with a reason, every action audited, suspended sellers blocked from links while open orders continue, and a sandbox panel visible only when simulation is on and the role allows it; unit and integration tests |
+| `P2-046` | Business accounts: owner/operator/viewer members, viewer cannot create links or withdraw, member management and withdrawals owner-only, limits stay on the account KYC level, and invite/role/removal audits; unit and integration tests |
+| `P2-018` | Sandbox CD: build an immutable artifact on merge, deploy through a provider hook, verify health plus the simulation flag within 15 minutes, roll back the image on failure, and record the deployment; gated by `SANDBOX_DEPLOY_ENABLED` |
+| `P2-031` | Ops console language and accessibility: English/French resources for shell, login and navigation, document `lang`, skip link and focus-visible outlines, contrast targets, and Africa/Tunis dates with the UTC value on hover; unit tests |
+| `P2-047` | Help and ticketing: user/language/screen context, PII-safe text, owner-only reads, Ops reply/close with notification ports, append-only audit, and a simple Ops inbox; unit and integration tests |
+| `P2-035` | Dispute evidence and seller response: 72-hour seller window, buyer/seller/Ops notes and file ids until decision, seller response stamping, no-response marking and audit, and a notifier port; integration tests |
+| `P2-036` | Dispute decision table: default outcome and required evidence per buyer reason, decision reason/evidence/reviewer/note stored, overdue cases alerted once to the lead and audited; unit and integration tests |
+| `P2-034` | Ops risk screens: flagged-order queue with the fired rules, audited case view, clear/block with a reason code and `risk:write`, P1 clear/block call in the same transaction, `risk.case.*` audit and average time-to-open; unit and integration tests |
+| `P2-028` | Alert contract in `@wassla/observability`: reconciliation mismatch (S1), stuck `CONFIRMED` order (15 min), queue lag (30 s) and failed webhook; correlation id and runbook on every alert; fire-once/clear-once gate; on-call rota and response runbook; unit tests |
+| `P2-037` | Dispute appeal: one appeal per side within 48 hours, a late or duplicate appeal refused, the appeal reviewer must differ from the first decider (403 otherwise), and both request/assignment audited; integration tests |
+| `P2-042` | AI helper panels: dispute evidence summary and KYC pre-check labelled AI-generated, read-only escaped data, accept/edit/ignore audited, no pre-fill of the decision, and the case opens normally when the model is unavailable; unit tests |
+| `P2-053` | Ops demo seed: five staff phones matching the sandbox gateway (`+21650000001`–`05`), the demo seller, an open KYC case, a money dispute in the Ops queue and a legacy dispute, all idempotent and synthetic; seed integration assertions |
+| `P2-050` | Timer and queue resilience: concurrent claim fires once, a killed worker rolls back and retries, three failures park the timer, and no event survives a rollback; local integration results and the staging drill runbook |
+| `P2-032` | Security baseline checklist across authentication, authorization, validation, secrets, logs, storage, encryption, backups and dependencies, with findings and owners |
+| `P2-048` | Security review: threat-by-threat controls, residual risk and the field-encryption finding that must close before M2 exit |
+| `P2-049` | Privacy review: data inventory, retention proposal, minimisation/access/DSR controls and open legal questions |
+| `P2-052` | Environment freeze and rotation: named deployers, rotation order, health/banner checks and rotation log |
+| `P2-054` | Trust acceptance-test run log: AT3/5/10/11/13/22/25/27/29 evidence, run rules, defect table and real-phone pending state |
+| `P2-055` | Failure drill playbook: partner down, network loss, stuck queue and bad deploy, with owners, targets and recovery log |
+| `P2-056` | Documentation upkeep: evidence table, review documents, proposed catalog deviations and carried-forward questions |
+| `P2-044` | Ops wallet and reconciliation: mismatches show amount/date/account, the withdrawal freeze state is visible, support roles are read-only, unfreezing needs the admin role, a reason and a second different admin, and reads/requests/approvals are audited; unit tests |
+| `P2-051` | Dependency and secret scanning: high/critical audit gate with dated owner exceptions, policy tests, weekly Dependabot PRs, secret scan already in `pnpm check`, and visible CI/Dependabot results |
+| `P2-039` | Chargeback queue: order/amount/status with the attached buyer confirmation log, the seller receivable and withdrawal-block state (`BR-CHB-03`), an exported evidence pack, and audited queue/detail/export reads; unit tests |
+| `P2-038` | Seller review and buyer block: seller review at 3 lost disputes or >10% over >10 orders, buyer block after 3 contradicted not-received disputes, `risk.cases` visibility, plain-language explanations, reputation delta and audit; unit and integration tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -205,7 +244,16 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - The audit service and helpers exist, but the Ops routes and sandbox control UI that must call them arrive with `P2-016`, `P2-017` and `P2-025`. Those tickets must add the call sites and their own audit assertions.
 - OTP and session issuance are backend services in this slice. The `/auth/otp/*` and `/auth/token/*` HTTP routes, secure mobile storage and the OTP-to-session HTTP flow are wiring work still owned by `P2-010`/P3; the SMS/WhatsApp adapter is `P4-010` and must never log a code.
 - The access policy and route-access manifest exist, but the API currently exposes only public meta routes. Seller/staff routes added by later tickets must use `assertOwnership`/`assertPermission` and add their access rule; the manifest test is the build gate.
+- KYC and document storage are backend services in this slice. The protected seller/Ops HTTP routes and the review screen are `P2-019`; the API layer can already create uploads and issue signed links through `@wassla/kyc` and `@wassla/storage`.
+- RIB ownership v0 uses name similarity at the planning thresholds; the reviewer queue for `REVIEW` accounts and the field-level encryption at rest are `P2-026` and later Ops work.
+- Seller suspension blocks new links and activations; the HTTP binding of the seller pages and the sandbox control handlers are adapter work.
+- The risk screens read the P2-033 reasons on the order; the HTTP bindings and the P1 `clear`/`block` implementation are the remaining adapter work.
+- The Ops console ships the shell, the read-only order queue/detail and the KYC review path. The in-memory demo gateway is sandbox-only; the API OTP/MFA adapter, Ops actions (notes, flags, refunds), the HTTP route adapter and the production web framework arrive with `P2-025`, `P2-030` and later Ops tickets. KYC notification delivery stays with the notifications module (`P4-010`).
+- `checkLimits` v0 covers the catalog table for all levels and both currencies at the planning rate; live partner FX, per-entry-point usage aggregation and the full rules engine are `P2-022`, `P2-033` and `P2-034`. The internal OpenAPI operations are documented but not yet mounted in the API runtime.
+- The dispute service and Ops queue/decision path exist; the buyer HTTP route and the API action adapter that binds the P1 release/refund calls are the remaining wiring.
+- The seller profile service exists; the protected `GET/PATCH /v1/me` and `GET /v1/limits` HTTP wiring is still owned by the protected API layer. The mobile settings screen already consumes the OpenAPI shapes.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
+- Alert rules and the on-call rota exist; the provider routing (Slack/PagerDuty) and the canned synthetic probes are wired with the sandbox deployment (`P2-018`).
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.
 - The AI/backend packages already on `main` (`ai`, `agents`, `voice`, `bill-payments-sim`) and `design-tokens` predate the shared ESLint/Prettier config. They are excluded from the style checks so this foundation PR does not mix a repository-wide reformat into feature work; their tests still run through Turborepo. A later formatter-only PR adopts them.

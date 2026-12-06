@@ -61,6 +61,8 @@ tags:
     description: OTP sign-in, token refresh, logout and step-up.
   - name: profile
     description: The signed-in seller, limits and preferences.
+  - name: kyc
+    description: Seller identity documents, upload intents and verification.
   - name: links
     description: Payment links created by a seller.
   - name: orders
@@ -69,8 +71,28 @@ tags:
     description: Buyer problem reports and the Ops dispute queue.
   - name: ops
     description: Staff-only queues, cases and sandbox controls.
+  - name: internal
+    description: Server-to-server limit and risk contracts. Never exposed to seller or buyer clients.
+  - name: notifications
+    description: The seller's in-app inbox and device push tokens.
   - name: money
     description: Fee and FX preview, and the seller money read models.
+  - name: books
+    description: Seller bookkeeping entries, summaries and offline sync.
+  - name: inventory
+    description: Products, stock movements and customer ledgers.
+  - name: passport
+    description: Passport eligibility, generation and verification.
+  - name: consent
+    description: Consent-based Passport sharing with step-up.
+  - name: scores
+    description: Business Health and Financing Readiness scores.
+  - name: exports
+    description: Private monthly statements and exports.
+  - name: voice
+    description: Speech-to-text and voice parsing.
+  - name: assistant
+    description: Assistant proposal and confirmation contract.
 security:
   - sellerAuth: []
 paths:
@@ -159,6 +181,11 @@ paths:
       tags: [auth]
       operationId: requestOtp
       summary: Send a one-time code (sandbox rail in local and sandbox)
+      description: |
+        Limits: 5 requests per phone per hour, 20 per phone per 24 hours and
+        10 per device per hour. A device burst is alerted at 5 requests per
+        hour. The resend cooldown is 60 seconds; five wrong codes lock the
+        number for 15 minutes.
       security: []
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -378,6 +405,128 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: The seller's in-app notifications
+      description: |
+        Newest first. The title and body are rendered in the language of the
+        `Accept-Language` header, from the notification templates in
+        `packages/notifications`.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of notifications and the unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                    template_key: order.held.seller
+                    notification_id: NT-O03
+                    priority: critical
+                    title: Payment received
+                    body: "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026."
+                    deep_link: wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    read_at: null
+                    created_at: '2026-12-05T18:10:00Z'
+                next_cursor: null
+                unread_count: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/notifications/{id}/read:
+    post:
+      tags: [notifications]
+      operationId: markNotificationRead
+      summary: Mark one notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The notification is read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                template_key: order.held.seller
+                notification_id: NT-O03
+                priority: critical
+                title: Payment received
+                body: "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026."
+                deep_link: wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                read_at: '2026-12-05T18:12:00Z'
+                created_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/me/devices/{id}/push-token:
+    put:
+      tags: [notifications]
+      operationId: registerPushToken
+      summary: Register or update a device push token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The device id the app generated for this installation.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushToken'
+            example:
+              token: fcm-example-token
+              platform: ANDROID
+      responses:
+        '200':
+          description: The token is registered for that device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushRegistration'
+              example:
+                device_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a902
+                platform: ANDROID
+                registered_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/limits:
     get:
       tags: [profile]
@@ -400,6 +549,95 @@ paths:
                 resets_at: '2027-01-01T00:00:00+01:00'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/kyc/documents/upload-intents:
+    post:
+      tags: [kyc]
+      operationId: createKycDocumentUploadIntent
+      summary: Get a signed upload target for an identity document
+      description: |
+        The seller puts the bytes at `upload_url`, then registers the document
+        with `POST /v1/kyc/documents`. The target expires after ten minutes and
+        accepts only the content type named in the intent (`BR-SEC-04`).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadIntentRequest'
+            example:
+              kind: ID_FRONT
+              content_type: image/jpeg
+              byte_size: 184320
+      responses:
+        '201':
+          description: A signed target for one document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadIntent'
+              example:
+                document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a801
+                kind: ID_FRONT
+                upload_url: https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a801?signature=abc
+                method: PUT
+                headers:
+                  Content-Type: image/jpeg
+                expires_at: '2026-12-05T18:20:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/kyc/documents:
+    post:
+      tags: [kyc]
+      operationId: registerKycDocument
+      summary: Register an uploaded identity document
+      description: |
+        Confirms that the object behind a document id exists, records its size
+        and checksum, and queues the malware scan. A document starts
+        `QUARANTINED` and is not served until the scan clears it.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDocumentRequest'
+            example:
+              document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a801
+      responses:
+        '201':
+          description: The document is registered and queued for scanning.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredDocument'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a801
+                kind: ID_FRONT
+                scan_status: QUARANTINED
+                byte_size: 184320
+                checksum_sha256: 9f2c1e7a5b4d8c0f6a3e2d1b9c8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a
+                created_at: '2026-12-05T18:10:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/links:
@@ -838,6 +1076,137 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/disputes:
+    get:
+      tags: [disputes]
+      operationId: listMyDisputes
+      summary: The seller's own disputes
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: state
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DisputeState'
+        - name: order_id
+          in: query
+          required: false
+          description: Only the dispute for one order.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Disputes, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputeList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                    order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    state: OPEN
+                    reason: NOT_RECEIVED
+                    opened_at: '2026-12-05T18:20:00Z'
+                    response_due_at: '2026-12-08T18:20:00Z'
+                    decision_deadline: '2026-12-12T18:20:00Z'
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/disputes/{id}:
+    get:
+      tags: [disputes]
+      operationId: getDispute
+      summary: One dispute with the buyer's report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The dispute, including the buyer's own words.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: OPEN
+                reason: NOT_RECEIVED
+                opened_at: '2026-12-05T18:20:00Z'
+                response_due_at: '2026-12-08T18:20:00Z'
+                decision_deadline: '2026-12-12T18:20:00Z'
+                text: The parcel never arrived.
+                seller_response: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/disputes/{id}/response:
+    post:
+      tags: [disputes]
+      operationId: respondToDispute
+      summary: Reply to the buyer's report
+      description: |
+        The seller has 72 hours from the report (`BR-DSP-02`). A response moves
+        the dispute to `SELLER_RESPONDED` and stops the seller clock.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputeResponseRequest'
+            example:
+              text: I shipped on 6 December with Aramex, tracking TN123456789.
+      responses:
+        '200':
+          description: The response is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: SELLER_RESPONDED
+                reason: NOT_RECEIVED
+                opened_at: '2026-12-05T18:20:00Z'
+                response_due_at: '2026-12-08T18:20:00Z'
+                decision_deadline: '2026-12-12T18:20:00Z'
+                text: The parcel never arrived.
+                seller_response: I shipped on 6 December with Aramex, tracking TN123456789.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/orders:
     get:
       tags: [orders]
@@ -871,6 +1240,49 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [orders]
+      operationId: createSellerOrder
+      summary: Create an order for the signed-in seller
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSellerOrderRequest'
+            example:
+              itemTitle: Olive oil 5L
+              unitPriceMinor: 7000
+              quantity: 1
+              shippingMinor: 1000
+      responses:
+        '201':
+          description: The order was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: CREATED
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:10:00Z'
+                version: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/orders/{id}:
@@ -938,6 +1350,853 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/pay:
+    post:
+      tags: [orders]
+      operationId: startOrderPayment
+      summary: Start payment for an order
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The payment session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSession'
+              example:
+                order:
+                  id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                  public_ref: WSL-7F2K9Q
+                  seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                  link_id: null
+                  state: AWAITING_PAYMENT
+                  total_minor: 8000
+                  currency: EUR
+                  created_at: '2026-12-05T18:10:00Z'
+                  updated_at: '2026-12-05T18:10:00Z'
+                  version: 1
+                payment:
+                  charge_ref: sbx_ch_1
+                  redirect_url: http://localhost:4000/sandbox/pay/sbx_ch_1
+                  signature: abc123
+                  amount_minor: 8000
+                  currency: EUR
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/capture:
+    post:
+      tags: [orders]
+      operationId: captureOrder
+      summary: Capture a verified partner charge
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureRequest'
+            example:
+              chargeRef: sbx_ch_1
+              signature: abc123
+              amountMinor: 8000
+              currency: EUR
+      responses:
+        '200':
+          description: The order is paid and held.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: PAID_HELD
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:12:00Z'
+                version: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/shipment/upload-intents:
+    post:
+      tags: [orders]
+      operationId: createShipmentUploadIntents
+      summary: Get signed upload targets for the parcel and receipt photos
+      description: |
+        Both photos are required before an order can be marked shipped
+        (`BR-ORD-11`). Use the returned `document_id` values as `parcelPhotoId`
+        and `receiptPhotoId` when calling `POST /v1/orders/{id}/ship`.
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: One signed target per required photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentUploadIntents'
+              example:
+                intents:
+                  - photo: PARCEL
+                    document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a811
+                    upload_url: https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a811?signature=abc
+                    method: PUT
+                    headers:
+                      Content-Type: image/jpeg
+                    expires_at: '2026-12-05T18:20:00Z'
+                  - photo: RECEIPT
+                    document_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a812
+                    upload_url: https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a812?signature=def
+                    method: PUT
+                    headers:
+                      Content-Type: image/jpeg
+                    expires_at: '2026-12-05T18:20:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/ship:
+    post:
+      tags: [orders]
+      operationId: shipOrder
+      summary: Mark an order shipped with proof
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentProof'
+            example:
+              carrier: Aramex
+              trackingNumber: TN123456789
+              parcelPhotoId: parcel-photo
+              receiptPhotoId: receipt-photo
+      responses:
+        '200':
+          description: The order is shipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: SHIPPED
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:14:00Z'
+                version: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/deliver:
+    post:
+      tags: [orders]
+      operationId: signalOrderDelivery
+      summary: Record a delivery signal
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliverySignal'
+            example:
+              source: CARRIER
+      responses:
+        '200':
+          description: Delivery was signalled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: DELIVERED_PENDING
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:16:00Z'
+                version: 4
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/confirm:
+    post:
+      tags: [orders]
+      operationId: confirmOrder
+      summary: Confirm delivery and optionally release
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                autoRelease:
+                  type: boolean
+                  default: true
+            example:
+              autoRelease: true
+      responses:
+        '200':
+          description: The confirmed order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: RELEASED
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:18:00Z'
+                version: 6
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/release:
+    post:
+      tags: [orders]
+      operationId: releaseOrder
+      summary: Release a confirmed order
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The released order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: RELEASED
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:18:00Z'
+                version: 6
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/refund:
+    post:
+      tags: [orders]
+      operationId: refundOrder
+      summary: Refund a held order
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequest'
+            example:
+              amountMinor: 8000
+      responses:
+        '200':
+          description: The refunded order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: REFUNDED
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:20:00Z'
+                version: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/orders/{id}/cancel:
+    post:
+      tags: [orders]
+      operationId: cancelOrder
+      summary: Cancel an order
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                by:
+                  type: string
+                  enum: [SELLER, BUYER, SYSTEM, OPS]
+            example:
+              by: SELLER
+      responses:
+        '200':
+          description: The cancelled order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                public_ref: WSL-7F2K9Q
+                seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                link_id: null
+                state: CANCELLED
+                total_minor: 8000
+                currency: EUR
+                created_at: '2026-12-05T18:10:00Z'
+                updated_at: '2026-12-05T18:22:00Z'
+                version: 7
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns:
+    get:
+      tags: [money]
+      operationId: listCrowdfundingCampaigns
+      summary: List the signed-in seller's campaigns
+      responses:
+        '200':
+          description: Campaigns owned by the seller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaignList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                    creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                    title: Shared olive press
+                    description: A press for the cooperative.
+                    reward_description: 5L olive oil
+                    goal_minor: 100000
+                    currency: EUR
+                    deadline: '2026-12-31T10:00:00Z'
+                    state: ACTIVE
+                    pledged_minor: 50000
+                    backer_count: 3
+                    version: 2
+                    created_at: '2026-12-05T10:00:00Z'
+                    activated_at: '2026-12-05T10:05:00Z'
+                    closed_at: null
+                    settled_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [money]
+      operationId: createCrowdfundingCampaign
+      summary: Create a rewards/pre-order campaign
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCampaignRequest'
+            example:
+              title: Shared olive press
+              description: A press for the cooperative.
+              rewardDescription: 5L olive oil
+              goalMinor: 100000
+              deadline: '2026-12-31T10:00:00Z'
+      responses:
+        '201':
+          description: The campaign created as a draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: DRAFT
+                pledged_minor: 0
+                backer_count: 0
+                version: 0
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: null
+                closed_at: null
+                settled_at: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}:
+    get:
+      tags: [money]
+      operationId: getCrowdfundingCampaign
+      summary: Get one of the seller's campaigns
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+      responses:
+        '200':
+          description: The campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: ACTIVE
+                pledged_minor: 50000
+                backer_count: 3
+                version: 2
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: '2026-12-05T10:05:00Z'
+                closed_at: null
+                settled_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/contract:
+    get:
+      tags: [money]
+      operationId: getCrowdfundingContract
+      summary: Get the internal escrow contract for a campaign
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+      responses:
+        '200':
+          description: The escrow contract.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscrowContract'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b201
+                campaign_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                platform_id: wassla
+                state: ACTIVE
+                currency: EUR
+                goal_minor: 100000
+                deadline: '2026-12-31T10:00:00Z'
+                fee_bps: 400
+                reward_description: 5L olive oil
+                parties:
+                  - role: CREATOR
+                    id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                  - role: PLATFORM
+                    id: wassla
+                created_at: '2026-12-05T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/activate:
+    post:
+      tags: [money]
+      operationId: activateCrowdfundingCampaign
+      summary: Activate a draft campaign
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The active campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: ACTIVE
+                pledged_minor: 0
+                backer_count: 0
+                version: 1
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: '2026-12-05T10:05:00Z'
+                closed_at: null
+                settled_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/pledges:
+    post:
+      tags: [money]
+      operationId: pledgeCrowdfundingCampaign
+      summary: Pledge as the signed-in backer
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrowdfundingPledgeRequest'
+            example:
+              amountMinor: 50000
+              rewardUnits: 1
+              requestKey: pledge-1
+      responses:
+        '201':
+          description: The pledge was held in escrow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingPledge'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b301
+                campaign_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                backer_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24c001
+                amount_minor: 50000
+                reward_units: 1
+                state: PLEDGED
+                created_at: '2026-12-05T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/close:
+    post:
+      tags: [money]
+      operationId: closeCrowdfundingCampaign
+      summary: Close a campaign at its deadline
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The funded or failed campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: FUNDED
+                pledged_minor: 100000
+                backer_count: 3
+                version: 4
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: '2026-12-05T10:05:00Z'
+                closed_at: '2026-12-31T10:00:01Z'
+                settled_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/cancel:
+    post:
+      tags: [money]
+      operationId: cancelCrowdfundingCampaign
+      summary: Cancel a campaign before it has pledges
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The cancelled campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: CANCELLED
+                pledged_minor: 0
+                backer_count: 0
+                version: 1
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: null
+                closed_at: '2026-12-05T10:05:00Z'
+                settled_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/delivery:
+    post:
+      tags: [money]
+      operationId: confirmCrowdfundingDelivery
+      summary: Approve the reward delivery milestone
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                evidence:
+                  type: object
+                  additionalProperties: true
+            example:
+              evidence:
+                carrier: Aramex
+                tracking: TN-CF-1
+      responses:
+        '200':
+          description: The campaign after delivery approval.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: FUNDED
+                pledged_minor: 100000
+                backer_count: 3
+                version: 4
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: '2026-12-05T10:05:00Z'
+                closed_at: '2026-12-31T10:00:01Z'
+                settled_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/release:
+    post:
+      tags: [money]
+      operationId: releaseCrowdfundingCampaign
+      summary: Release a funded campaign to its creator
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The settled campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: SETTLED
+                pledged_minor: 100000
+                backer_count: 3
+                version: 5
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: '2026-12-05T10:05:00Z'
+                closed_at: '2026-12-31T10:00:01Z'
+                settled_at: '2027-01-02T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/crowdfunding/campaigns/{id}/refund:
+    post:
+      tags: [money]
+      operationId: refundCrowdfundingCampaign
+      summary: Refund every pledge after a failed campaign
+      parameters:
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The refunded campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrowdfundingCampaign'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24b101
+                creator_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+                title: Shared olive press
+                description: A press for the cooperative.
+                reward_description: 5L olive oil
+                goal_minor: 100000
+                currency: EUR
+                deadline: '2026-12-31T10:00:00Z'
+                state: REFUNDED
+                pledged_minor: 50000
+                backer_count: 3
+                version: 5
+                created_at: '2026-12-05T10:00:00Z'
+                activated_at: '2026-12-05T10:05:00Z'
+                closed_at: '2026-12-31T10:00:01Z'
+                settled_at: '2027-01-02T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/ops/orders:
@@ -1236,6 +2495,427 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/internal/limits/check:
+    post:
+      tags: [internal]
+      operationId: checkLimits
+      summary: Check a seller's KYC limits for an amount (server-to-server)
+      description: |
+        The v0 limit function P1 calls at link creation, checkout start and
+        release. Amounts are integer minor units in `currency`; catalog limits
+        are EUR and TND is compared at the planning rate (`BR-FX-06`).
+        `P2-015`.
+      security:
+        - internalAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckLimitsRequest'
+            example:
+              level: L1
+              amount_minor: 30000
+              used_this_month_minor: 8000
+              currency: EUR
+      responses:
+        '200':
+          description: Allowed or refused with a reason code and the remaining amount.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LimitCheck'
+              example:
+                allowed: true
+                reason_code: null
+                level: L1
+                currency: EUR
+                amount_minor: 30000
+                per_order_limit_minor: 30000
+                monthly_limit_minor: 100000
+                used_this_month_minor: 8000
+                remaining_per_order_minor: 0
+                remaining_this_month_minor: 62000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/internal/risk/assess:
+    post:
+      tags: [internal]
+      operationId: assessRisk
+      summary: Assess order risk before capture (server-to-server)
+      description: |
+        The v0 stub P1 calls before capture. The signature and response shape
+        are frozen; every verdict is `ALLOW` with no reasons until the rules
+        engine lands (`P2-015`, extended by `P2-033`/`P2-034`).
+      security:
+        - internalAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessRiskRequest'
+            example:
+              seller_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a103
+              order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+              total_minor: 8000
+              currency: EUR
+              level: L1
+      responses:
+        '200':
+          description: The risk verdict and the reasons behind it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskAssessment'
+              example:
+                verdict: ALLOW
+                reasons: []
+                rules_version: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/books/entries:
+    get:
+      tags: [books]
+      operationId: listBookEntries
+      summary: List the seller's Books entries
+      parameters:
+        - in: query
+          name: currency
+          schema:
+            $ref: '#/components/schemas/Currency'
+      responses:
+        '200':
+          description: Entries newest first.
+          content:
+            application/json:
+              example:
+                items:
+                  - id: 2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                    type: income
+                    category: INC-PROD
+                    amount_minor: 8000
+                    currency: EUR
+                    occurred_at: '2026-03-01T10:00:00Z'
+                    grade: 3
+                    source: order
+                    status: saved
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [books]
+      operationId: createBookEntry
+      summary: Create a manual or voice Books entry
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The entry was saved at the computed grade.
+          content:
+            application/json:
+              example:
+                id: 2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                type: expense
+                category: EXP-PACK
+                amount_minor: 12000
+                currency: TND
+                occurred_at: '2026-03-02T10:00:00Z'
+                grade: 2
+                source: manual
+                status: saved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/books/summary:
+    get:
+      tags: [books]
+      operationId: getBooksSummary
+      summary: Monthly Books totals and grade split
+      parameters:
+        - in: query
+          name: month
+          required: true
+          schema:
+            type: string
+            example: '2026-03'
+      responses:
+        '200':
+          description: Totals for the requested month.
+          content:
+            application/json:
+              example:
+                currency: TND
+                income_minor: 100000
+                expenses_minor: 20000
+                net_minor: 80000
+                entry_count: 2
+                by_grade:
+                  grade1: 1
+                  grade2: 1
+                  grade3: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/books/offline-sync:
+    post:
+      tags: [books]
+      operationId: syncOfflineBooks
+      summary: Sync offline Books entries idempotently
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Accepted and rejected entries.
+          content:
+            application/json:
+              example:
+                accepted:
+                  - client_id: client-1
+                    id: 2a6b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                rejected: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/inventory/products:
+    get:
+      tags: [inventory]
+      operationId: listInventoryProducts
+      summary: List products, stock and low-stock flags
+      responses:
+        '200':
+          description: Products for the signed-in seller.
+          content:
+            application/json:
+              example:
+                items:
+                  - id: 7a1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                    name: Olive oil
+                    unit: litre
+                    price_minor: 7000
+                    currency: EUR
+                    stock: 10
+                    low_stock: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/inventory/stock-movements:
+    post:
+      tags: [inventory]
+      operationId: createStockMovement
+      summary: Record a stock movement with a reason
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The movement was recorded.
+          content:
+            application/json:
+              example:
+                id: 9b1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                product_id: 7a1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                quantity: 2
+                reason: purchase
+                warning: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/passport:
+    post:
+      tags: [passport]
+      operationId: issuePassport
+      summary: Issue a Passport from the seller's own data
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: The Passport snapshot and verification hash.
+          content:
+            application/json:
+              example:
+                id: 1c1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                version: 1
+                status: valid
+                fixed_sentence: Document issued by Wassla from the seller's own data; not an official document.
+                hash: 4f2b9a7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a
+        '409':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/consents:
+    post:
+      tags: [consent]
+      operationId: createConsent
+      summary: Share selected Passport fields after step-up
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Consent created for 30 days.
+          content:
+            application/json:
+              example:
+                id: 5d1b0b2e-6c7f-4f4d-9a1b-0e2f5c7d8e9f
+                recipient: Partner bank
+                fields: [identity, scores]
+                expires_at: '2026-04-14T12:00:00Z'
+                status: active
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/scores:
+    get:
+      tags: [scores]
+      operationId: getScores
+      summary: Read BHS and FRS with levels and partial flags
+      responses:
+        '200':
+          description: Current score run.
+          content:
+            application/json:
+              example:
+                bhs:
+                  available: true
+                  partial: false
+                  score: 81
+                  level: Excellent
+                frs:
+                  available: true
+                  partial: false
+                  score: 69
+                  level: Strong
+                fixed_sentence: Readiness indicator, not a financing decision.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/exports/statements:
+    post:
+      tags: [exports]
+      operationId: createMonthlyStatement
+      summary: Build a private monthly statement export
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Statement metadata and a signed 10-minute link.
+          content:
+            application/json:
+              example:
+                month: '2026-03'
+                totals:
+                  income_minor: 100000
+                  expenses_minor: 20000
+                  net_minor: 80000
+                expires_at: '2026-03-15T12:10:00Z'
+                private: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/voice/transcribe:
+    post:
+      tags: [voice]
+      operationId: transcribeVoice
+      summary: Transcribe a short clip and return the parsed draft
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Transcript and parsed fields.
+          content:
+            application/json:
+              example:
+                transcript: ?????? ???? link ????? ??? ??? ????? ?????? ???? ?? ???? ???? ????? ??????.
+                intent: create_link
+                amount_minor: 7000
+                currency: EUR
+                missing: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/assistant/messages:
+    post:
+      tags: [assistant]
+      operationId: sendAssistantMessage
+      summary: Send a message and receive a proposal, never an executed write
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: A read answer or a proposal awaiting confirmation.
+          content:
+            application/json:
+              example:
+                kind: proposal
+                tool: create_link_draft
+                fields:
+                  product: olive oil
+                  amount_minor: 7000
+                  shipping_minor: 1000
+                  country: France
+                confirmed: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   securitySchemes:
     sellerAuth:
@@ -1252,6 +2932,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Staff access token with multi-factor sign-in.
+    internalAuth:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
+      description: Shared secret for server-to-server limit and risk calls. Never exposed to clients.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -1483,6 +3168,87 @@ components:
     LinkStatus:
       type: string
       enum: [ACTIVE, PAUSED, DISABLED, EXPIRED, SOLD_OUT]
+    NotificationPriority:
+      type: string
+      enum: [critical, action, informational, marketing]
+    Notification:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - template_key
+        - notification_id
+        - priority
+        - title
+        - body
+        - deep_link
+        - read_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        template_key:
+          type: string
+          description: The key in packages/notifications/data/templates.json.
+        notification_id:
+          type: string
+          description: The NT-* identifier from the notifications catalog.
+        priority:
+          $ref: '#/components/schemas/NotificationPriority'
+        title:
+          type: string
+        body:
+          type: string
+        deep_link:
+          type: [string, 'null']
+          description: Where the app should navigate, for example wassla://orders/{id}.
+        read_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [items, unread_count]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        next_cursor:
+          type: [string, 'null']
+        unread_count:
+          type: integer
+          minimum: 0
+    PushPlatform:
+      type: string
+      enum: [IOS, ANDROID, WEB]
+    PushToken:
+      type: object
+      additionalProperties: false
+      required: [token, platform]
+      properties:
+        token:
+          type: string
+          minLength: 1
+        platform:
+          $ref: '#/components/schemas/PushPlatform'
+    PushRegistration:
+      type: object
+      additionalProperties: false
+      required: [device_id, platform, registered_at]
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        platform:
+          $ref: '#/components/schemas/PushPlatform'
+        registered_at:
+          type: string
+          format: date-time
     Problem:
       type: object
       additionalProperties: false
@@ -1995,7 +3761,7 @@ components:
           type: string
           format: uuid
         link_id:
-          type: string
+          type: [string, 'null']
           format: uuid
         state:
           $ref: '#/components/schemas/OrderState'
@@ -2004,6 +3770,67 @@ components:
           minimum: 0
         currency:
           $ref: '#/components/schemas/Currency'
+        item_title:
+          type: string
+        unit_price_minor:
+          type: integer
+          minimum: 0
+        quantity:
+          type: integer
+          minimum: 1
+        shipping_minor:
+          type: integer
+          minimum: 0
+        fee_minor:
+          type: [integer, 'null']
+          minimum: 0
+        net_minor:
+          type: [integer, 'null']
+          minimum: 0
+        refunded_minor:
+          type: integer
+          minimum: 0
+        delivery_signal_source:
+          type: [string, 'null']
+          enum: [CARRIER, BUYER, SELLER, OPS, null]
+        manual_review:
+          type: string
+        partner_charge_ref:
+          type: [string, 'null']
+        risk_verdict:
+          type: string
+          enum: [ALLOW, REVIEW, BLOCK]
+        risk_reasons:
+          type: array
+          items:
+            type: string
+        paid_at:
+          type: [string, 'null']
+          format: date-time
+        ship_by:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            Last day the seller can ship before the buyer may cancel: five days
+            after payment (`BR-ORD-03`). Null until the order is paid.
+        shipped_at:
+          type: [string, 'null']
+          format: date-time
+        delivered_at:
+          type: [string, 'null']
+          format: date-time
+        confirm_deadline:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            Last day the buyer can confirm or report a problem: five days after
+            delivery is signalled (`BR-ORD-04`). Null before delivery.
+        confirmed_at:
+          type: [string, 'null']
+          format: date-time
+        released_at:
+          type: [string, 'null']
+          format: date-time
         created_at:
           type: string
           format: date-time
@@ -2012,7 +3839,7 @@ components:
           format: date-time
         version:
           type: integer
-          minimum: 1
+          minimum: 0
     OrderList:
       type: object
       additionalProperties: false
@@ -2111,6 +3938,20 @@ components:
         decision_deadline:
           type: string
           format: date-time
+        text:
+          type: string
+          description: The buyer's report, in their own words. Detail only.
+        seller_response:
+          type: [string, 'null']
+    DisputeResponseRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
     DisputeList:
       type: object
       additionalProperties: false
@@ -2323,3 +4164,520 @@ components:
         updated_at:
           type: string
           format: date-time
+    CreateSellerOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [itemTitle, unitPriceMinor, quantity]
+      properties:
+        itemTitle:
+          type: string
+          minLength: 1
+          maxLength: 200
+        unitPriceMinor:
+          type: integer
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+        shippingMinor:
+          type: integer
+          minimum: 0
+          default: 0
+        linkId:
+          type: string
+          format: uuid
+    PaymentSession:
+      type: object
+      additionalProperties: false
+      required: [order, payment]
+      properties:
+        order:
+          $ref: '#/components/schemas/Order'
+        payment:
+          type: object
+          additionalProperties: false
+          required: [charge_ref, redirect_url, signature, amount_minor, currency]
+          properties:
+            charge_ref:
+              type: string
+            redirect_url:
+              type: string
+              format: uri
+            signature:
+              type: string
+            amount_minor:
+              type: integer
+              minimum: 0
+            currency:
+              $ref: '#/components/schemas/Currency'
+    CaptureRequest:
+      type: object
+      additionalProperties: false
+      required: [chargeRef, signature, amountMinor, currency]
+      properties:
+        chargeRef:
+          type: string
+        signature:
+          type: string
+        amountMinor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+    ShipmentProof:
+      type: object
+      additionalProperties: false
+      required: [carrier, trackingNumber, parcelPhotoId, receiptPhotoId]
+      properties:
+        carrier:
+          type: string
+          minLength: 1
+        trackingNumber:
+          type: string
+          minLength: 1
+        parcelPhotoId:
+          type: string
+          minLength: 1
+        receiptPhotoId:
+          type: string
+          minLength: 1
+    DocumentKind:
+      type: string
+      enum: [ID_FRONT, ID_BACK, SELFIE, RIB, COMPANY_DOCUMENT, ACTIVITY_PROOF]
+    DocumentContentType:
+      type: string
+      enum: [image/jpeg, image/png, application/pdf]
+    DocumentScanStatus:
+      type: string
+      enum: [QUARANTINED, CLEAN, REJECTED]
+    DocumentUploadIntentRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, content_type, byte_size]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        content_type:
+          $ref: '#/components/schemas/DocumentContentType'
+        byte_size:
+          type: integer
+          minimum: 1
+    DocumentUploadIntent:
+      type: object
+      additionalProperties: false
+      required: [document_id, kind, upload_url, method, headers, expires_at]
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        upload_url:
+          type: string
+          format: uri
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+    RegisterDocumentRequest:
+      type: object
+      additionalProperties: false
+      required: [document_id]
+      properties:
+        document_id:
+          type: string
+          format: uuid
+    RegisteredDocument:
+      type: object
+      additionalProperties: false
+      required: [id, kind, scan_status, byte_size, checksum_sha256, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        scan_status:
+          $ref: '#/components/schemas/DocumentScanStatus'
+        byte_size:
+          type: integer
+          minimum: 1
+        checksum_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        created_at:
+          type: string
+          format: date-time
+    ShipmentPhoto:
+      type: string
+      enum: [PARCEL, RECEIPT]
+    ShipmentUploadIntent:
+      type: object
+      additionalProperties: false
+      required: [photo, document_id, upload_url, method, headers, expires_at]
+      properties:
+        photo:
+          $ref: '#/components/schemas/ShipmentPhoto'
+        document_id:
+          type: string
+          format: uuid
+        upload_url:
+          type: string
+          format: uri
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+    ShipmentUploadIntents:
+      type: object
+      additionalProperties: false
+      required: [intents]
+      properties:
+        intents:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/ShipmentUploadIntent'
+    DeliverySignal:
+      type: object
+      additionalProperties: false
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [CARRIER, SELLER, OPS]
+    RefundRequest:
+      type: object
+      additionalProperties: false
+      required: [amountMinor]
+      properties:
+        amountMinor:
+          type: integer
+          minimum: 1
+    CrowdfundingCampaign:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - creator_id
+        - title
+        - description
+        - reward_description
+        - goal_minor
+        - currency
+        - deadline
+        - state
+        - pledged_minor
+        - backer_count
+        - version
+        - created_at
+        - activated_at
+        - closed_at
+        - settled_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        creator_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        reward_description:
+          type: string
+        goal_minor:
+          type: integer
+          minimum: 1
+        currency:
+          $ref: '#/components/schemas/Currency'
+        deadline:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum: [DRAFT, ACTIVE, FUNDED, SETTLED, FAILED, REFUNDED, CANCELLED]
+        pledged_minor:
+          type: integer
+          minimum: 0
+        backer_count:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        activated_at:
+          type: [string, 'null']
+          format: date-time
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+        settled_at:
+          type: [string, 'null']
+          format: date-time
+    CrowdfundingCampaignList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrowdfundingCampaign'
+    CreateCampaignRequest:
+      type: object
+      additionalProperties: false
+      required: [title, rewardDescription, goalMinor, deadline]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+          default: ''
+        rewardDescription:
+          type: string
+          minLength: 1
+        goalMinor:
+          type: integer
+          minimum: 1000
+        deadline:
+          type: string
+          format: date-time
+    CrowdfundingPledgeRequest:
+      type: object
+      additionalProperties: false
+      required: [amountMinor]
+      properties:
+        amountMinor:
+          type: integer
+          minimum: 1
+        rewardUnits:
+          type: integer
+          minimum: 1
+          default: 1
+        requestKey:
+          type: string
+          minLength: 1
+          maxLength: 128
+    CrowdfundingPledge:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - campaign_id
+        - backer_id
+        - amount_minor
+        - reward_units
+        - state
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaign_id:
+          type: string
+          format: uuid
+        backer_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          minimum: 1
+        reward_units:
+          type: integer
+          minimum: 1
+        state:
+          type: string
+          enum: [PLEDGED, RELEASED, REFUNDED]
+        created_at:
+          type: string
+          format: date-time
+    ContractParty:
+      type: object
+      additionalProperties: false
+      required: [role, id]
+      properties:
+        role:
+          type: string
+          enum: [CREATOR, BACKER, PLATFORM]
+        id:
+          type: string
+    EscrowContract:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - campaign_id
+        - creator_id
+        - platform_id
+        - state
+        - currency
+        - goal_minor
+        - deadline
+        - fee_bps
+        - reward_description
+        - parties
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaign_id:
+          type: string
+          format: uuid
+        creator_id:
+          type: string
+          format: uuid
+        platform_id:
+          type: string
+        state:
+          type: string
+          enum: [DRAFT, ACTIVE, FUNDED, SETTLED, REFUNDED, CANCELLED]
+        currency:
+          $ref: '#/components/schemas/Currency'
+        goal_minor:
+          type: integer
+          minimum: 1
+        deadline:
+          type: string
+          format: date-time
+        fee_bps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        reward_description:
+          type: string
+        parties:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractParty'
+        created_at:
+          type: string
+          format: date-time
+    LimitLevel:
+      type: string
+      enum: [L0, L1, L2, L3]
+    LimitCurrency:
+      type: string
+      enum: [EUR, TND]
+    LimitReasonCode:
+      type: string
+      enum:
+        - kyc_level_too_low
+        - amount_not_positive
+        - unsupported_currency
+        - per_order_limit_exceeded
+        - monthly_limit_exceeded
+    CheckLimitsRequest:
+      type: object
+      additionalProperties: false
+      required: [level, amount_minor, used_this_month_minor, currency]
+      properties:
+        level:
+          $ref: '#/components/schemas/LimitLevel'
+        amount_minor:
+          type: integer
+          minimum: 0
+        used_this_month_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/LimitCurrency'
+    LimitCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - allowed
+        - reason_code
+        - level
+        - currency
+        - amount_minor
+        - per_order_limit_minor
+        - monthly_limit_minor
+        - used_this_month_minor
+        - remaining_per_order_minor
+        - remaining_this_month_minor
+      properties:
+        allowed:
+          type: boolean
+        reason_code:
+          oneOf:
+            - $ref: '#/components/schemas/LimitReasonCode'
+            - type: 'null'
+        level:
+          $ref: '#/components/schemas/LimitLevel'
+        currency:
+          $ref: '#/components/schemas/LimitCurrency'
+        amount_minor:
+          type: integer
+          minimum: 0
+        per_order_limit_minor:
+          type: integer
+          minimum: 0
+        monthly_limit_minor:
+          type: integer
+          minimum: 0
+        used_this_month_minor:
+          type: integer
+          minimum: 0
+        remaining_per_order_minor:
+          type: integer
+          minimum: 0
+        remaining_this_month_minor:
+          type: integer
+          minimum: 0
+    RiskVerdict:
+      type: string
+      enum: [ALLOW, REVIEW, BLOCK]
+    AssessRiskRequest:
+      type: object
+      additionalProperties: false
+      required: [seller_id, order_id, total_minor]
+      properties:
+        seller_id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        total_minor:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/LimitCurrency'
+        level:
+          $ref: '#/components/schemas/LimitLevel'
+    RiskAssessment:
+      type: object
+      additionalProperties: false
+      required: [verdict, reasons, rules_version]
+      properties:
+        verdict:
+          $ref: '#/components/schemas/RiskVerdict'
+        reasons:
+          type: array
+          items:
+            type: string
+        rules_version:
+          type: integer
+          minimum: 0

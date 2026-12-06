@@ -13,7 +13,10 @@ export interface OtpPolicy {
   lockSeconds: number;
   resendCooldownSeconds: number;
   maxRequestsPerPhonePerHour: number;
+  maxRequestsPerPhonePer24Hours: number;
   maxRequestsPerDevicePerHour: number;
+  /** A lower device count that triggers an abuse signal, before the hard cap. */
+  deviceBurstThreshold: number;
 }
 
 export const DEFAULT_OTP_POLICY: OtpPolicy = {
@@ -23,8 +26,23 @@ export const DEFAULT_OTP_POLICY: OtpPolicy = {
   lockSeconds: 15 * 60,
   resendCooldownSeconds: 60,
   maxRequestsPerPhonePerHour: 5,
+  maxRequestsPerPhonePer24Hours: 20,
   maxRequestsPerDevicePerHour: 10,
+  deviceBurstThreshold: 5,
 };
+
+export type OtpAbuseSignalKind =
+  'phone_hourly_limit' | 'phone_daily_limit' | 'device_burst' | 'device_hourly_limit';
+
+export interface OtpAbuseSignal {
+  kind: OtpAbuseSignalKind;
+  phoneHash: string;
+  deviceId: string | null;
+  purpose: OtpPurpose;
+  occurredAt: Date;
+}
+
+export type OtpAbuseAlert = (signal: OtpAbuseSignal) => void | Promise<void>;
 
 export interface OtpMessage {
   phoneNumber: string;
@@ -90,6 +108,8 @@ export interface OtpServiceOptions {
   policy?: Partial<OtpPolicy>;
   clock?: () => Date;
   codeGenerator?: () => string;
+  /** Optional abuse signal sink; failures never change the auth decision. */
+  alert?: OtpAbuseAlert;
 }
 
 interface ChallengeRow {
@@ -135,6 +155,7 @@ export class OtpService {
     validatePurpose(purpose);
     const now = input.occurredAt ?? this.clock();
     const oneHourAgo = new Date(now.getTime() - 3_600_000);
+    const oneDayAgo = new Date(now.getTime() - 86_400_000);
     const challengeId = randomUUID();
     const code = this.codeGenerator();
     if (!CODE_PATTERN.test(code)) {
@@ -175,6 +196,19 @@ export class OtpService {
         oneHourAgo,
       );
       if (phoneCount >= this.policy.maxRequestsPerPhonePerHour) {
+        await this.signalAbuse('phone_hourly_limit', input, purpose, now);
+        throw new OtpError('rate_limited', 'Too many codes requested. Try again later.', 429);
+      }
+
+      const phoneDailyCount = await countRequests(
+        tx,
+        'phone_e164',
+        input.phoneNumber,
+        purpose,
+        oneDayAgo,
+      );
+      if (phoneDailyCount >= this.policy.maxRequestsPerPhonePer24Hours) {
+        await this.signalAbuse('phone_daily_limit', input, purpose, now);
         throw new OtpError('rate_limited', 'Too many codes requested. Try again later.', 429);
       }
 
@@ -186,7 +220,14 @@ export class OtpService {
           purpose,
           oneHourAgo,
         );
+        if (
+          deviceCount >= this.policy.deviceBurstThreshold &&
+          deviceCount === this.policy.deviceBurstThreshold
+        ) {
+          await this.signalAbuse('device_burst', input, purpose, now);
+        }
         if (deviceCount >= this.policy.maxRequestsPerDevicePerHour) {
+          await this.signalAbuse('device_hourly_limit', input, purpose, now);
           throw new OtpError('rate_limited', 'Too many codes requested from this device.', 429);
         }
       }
@@ -225,6 +266,26 @@ export class OtpService {
       expiresAt,
       resendAfterSeconds: this.policy.resendCooldownSeconds,
     };
+  }
+
+  private async signalAbuse(
+    kind: OtpAbuseSignalKind,
+    input: RequestOtpInput,
+    purpose: OtpPurpose,
+    occurredAt: Date,
+  ): Promise<void> {
+    if (this.options.alert === undefined) return;
+    try {
+      await this.options.alert({
+        kind,
+        phoneHash: hashPhone(this.options.pepper, input.phoneNumber),
+        deviceId: input.deviceId ?? null,
+        purpose,
+        occurredAt,
+      });
+    } catch {
+      // A monitoring sink must never change an auth decision.
+    }
   }
 
   async verifyOtp(input: VerifyOtpInput): Promise<VerifyOtpResult> {
@@ -355,6 +416,10 @@ async function lockChallenge(
 
 function hashOtp(pepper: string, challengeId: string, code: string): string {
   return createHmac('sha256', pepper).update(`${challengeId}:${code}`).digest('hex');
+}
+
+function hashPhone(pepper: string, phoneNumber: string): string {
+  return createHmac('sha256', pepper).update(`phone:${phoneNumber}`).digest('hex');
 }
 
 function safeCompare(storedHex: string, expectedHex: string): boolean {

@@ -18,11 +18,15 @@
     "db:setup": "pnpm run db:migrate && pnpm run db:seed"
   },
   "dependencies": {
+    "@wassla/audit": "workspace:*",
     "@wassla/auth": "workspace:*",
     "@wassla/config": "workspace:*",
     "@wassla/crowdfunding": "workspace:*",
     "@wassla/domain": "workspace:*",
+    "@wassla/kyc": "workspace:*",
+    "@wassla/links": "workspace:*",
     "@wassla/observability": "workspace:*",
+    "@wassla/profile": "workspace:*",
     "bullmq": "6.7.12",
     "ioredis": "6.1.1",
     "node-pg-migrate": "9.0.1",

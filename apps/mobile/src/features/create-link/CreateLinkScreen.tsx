@@ -4,9 +4,11 @@ import { FEE_RATE_PERCENT, MIN_ORDER_TOTAL_MINOR, previewSellerAmounts } from '@
 import { Button, Screen, Text, TextField, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatEuro, parseMoneyInput, parseWholeNumber } from '../../lib/money-input';
+import { ShareLinkCard } from '../links/ShareLinkCard';
 import { submitCreateLink, type Link } from './submit';
 import {
   EMPTY_VALUES,
@@ -96,23 +98,10 @@ export function CreateLinkScreen({ onViewLinks }: { onViewLinks?: () => void } =
   if (created) {
     return (
       <Screen>
+        <SimulationNotice />
         <Text variant="title-l">{t('createLink.ready.title')}</Text>
         <Text tone="secondary">{t('createLink.ready.body')}</Text>
-        <View
-          style={{
-            gap: space.s2,
-            padding: space.s4,
-            borderRadius: radius.lg,
-            borderWidth: 1,
-            borderColor: color.borderSubtle,
-            backgroundColor: color.surfaceRaised,
-          }}
-        >
-          <Text variant="heading">{created.title}</Text>
-          <Text testID="share-url" tone="secondary" selectable>
-            {created.share_url}
-          </Text>
-        </View>
+        <ShareLinkCard url={created.share_url} title={created.title} />
         {onViewLinks ? (
           <Button
             label={t('createLink.ready.viewLinks')}
@@ -127,6 +116,7 @@ export function CreateLinkScreen({ onViewLinks }: { onViewLinks?: () => void } =
 
   return (
     <Screen>
+      <SimulationNotice />
       {onViewLinks ? (
         <Button
           label={t('createLink.ready.viewLinks')}

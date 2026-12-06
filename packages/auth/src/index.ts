@@ -5,6 +5,9 @@ export {
   OtpError,
   OtpService,
   type KycLevel,
+  type OtpAbuseAlert,
+  type OtpAbuseSignal,
+  type OtpAbuseSignalKind,
   type OtpErrorCode,
   type OtpMessage,
   type OtpPolicy,
@@ -27,6 +30,36 @@ export {
   type TokenErrorCode,
 } from './sessions.js';
 export {
+  DeviceBindingService,
+  DeviceError,
+  type BindDeviceInput,
+  type BindDeviceResult,
+  type DeviceActorType,
+  type DeviceErrorCode,
+  type DeviceServiceOptions,
+  type DeviceStatus,
+  type DeviceSummary,
+  type RevokeDeviceInput,
+  type VerifiedDevice,
+} from './devices.js';
+export {
+  STEP_UP_ACTIONS,
+  StepUpError,
+  StepUpService,
+  type CompleteStepUpInput,
+  type CompleteStepUpResult,
+  type ConsumeStepUpInput,
+  type ConsumeStepUpResult,
+  type RequestStepUpInput,
+  type RequestStepUpResult,
+  type StepUpAction,
+  type StepUpCurrency,
+  type StepUpErrorCode,
+  type StepUpOtpPort,
+  type StepUpServiceOptions,
+  type StepUpStatus,
+} from './step-up.js';
+export {
   AccessError,
   PERMISSIONS,
   ROLE_PERMISSIONS,
@@ -42,3 +75,13 @@ export {
   type RoleChangeInput,
   type StaffRole,
 } from './access.js';
+export {
+  ACCOUNT_ACTIONS,
+  ACCOUNT_ROLES,
+  AccountError,
+  BusinessAccountService,
+  canAccountAction,
+  type AccountAction,
+  type AccountMember,
+  type AccountRole,
+} from './members.js';

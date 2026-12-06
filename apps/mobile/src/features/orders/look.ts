@@ -33,6 +33,31 @@ export function orderStateLook(state: string): StateLook {
   return ORDER_STATE[state] ?? UNKNOWN_STATE;
 }
 
+/**
+ * The money line under the chip (`BR-UX-02`, P3-014): what happens next, in one
+ * sentence. The catalog sentences for some states carry a deadline, but the
+ * seller `Order` carries no ship-by or confirmation deadline yet, so those
+ * clauses are left out rather than invented. REFUNDED reuses the receipt
+ * sentence so the two can never drift.
+ */
+const NEXT_LINE: Record<string, MessageKey> = {
+  CREATED: 'orders.detail.next.CREATED',
+  AWAITING_PAYMENT: 'orders.detail.next.AWAITING_PAYMENT',
+  PAID_HELD: 'orders.detail.next.PAID_HELD',
+  SHIPPED: 'orders.detail.next.SHIPPED',
+  DELIVERED_PENDING: 'orders.detail.next.DELIVERED_PENDING',
+  CONFIRMED: 'orders.detail.next.CONFIRMED',
+  RELEASED: 'orders.detail.next.RELEASED',
+  DISPUTED: 'orders.detail.next.DISPUTED',
+  REFUNDED: 'orders.detail.noFee',
+  EXPIRED: 'orders.detail.next.EXPIRED',
+  CANCELLED: 'orders.detail.next.CANCELLED',
+};
+
+export function orderNextKey(state: string): MessageKey | undefined {
+  return NEXT_LINE[state];
+}
+
 const EVENT_LABEL: Record<string, MessageKey> = {
   'order.created': 'orders.event.created',
   'order.payment.started': 'orders.event.paymentStarted',

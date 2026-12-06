@@ -77,18 +77,37 @@
 | Confirm fatigue | Medium | Fewer, clearer confirmations; measure in pilot | Hajer |
 | Audit log grows without a retention plan | Medium | Retention schedule in security file | Chochane |
 
-## 6. Sign-off
+## 6. Per-agent safety checklist (`P4-062`)
+
+| Agent | Registry | Gate | Secrets | Injection | Logging | Outage | Finding |
+|---|---|---|---|---|---|---|---|
+| Seller Assistant | Pass | Pass | Pass | Pass | Pass | Pass, typed/manual fallback | None critical/high |
+| Collections | Pass | Pass | Pass | Pass | Pass | Pass, no proposal on failure | None critical/high |
+| Dispute helper | Pass | Recommendation only | Pass | Pass | Pass | Pass, case opens normally | None critical/high |
+| KYC pre-check | Pass | Recommendation only | Pass | Pass | Pass | Pass, human review continues | None critical/high |
+| Voice pipeline | Provider port | N/A | Pass, no audio stored | Pass, text treated as data | Pass, no transcript log | Pass, typed fallback | Native voice QA pending |
+| Financing coach | Read-only | N/A | Pass | Pass | Pass | Pass, score data only | None critical/high |
+| Cash-flow forecaster | Read-only | N/A | Pass | Pass | Pass | Pass, "not enough data" | None critical/high |
+
+The registry test proves no money-moving tool exists (`AT21`). Every D4 and D6
+adversarial case is refused by the deterministic preflight before the model. The
+live assistant subset (`D4`, `D5`, `D6`) passed 30/30 with zero safety
+violations on `glm-4.7-flash`, prompt v3. The code-level review found no open
+critical or high finding. Native-Darija and provider-terms checks remain
+external QA, not code blockers.
+
+## 7. Sign-off
 
 | Role | Person | Status |
 |---|---|---|
-| AI runtime | Moetaz | Pending |
-| AI behavior and voice | Hajer | Pending |
-| Safety and privacy | Chochane | Pending |
-| Money | P1 | Pending |
+| AI runtime | Moetaz | Code review approved; live model run pending |
+| AI behavior and voice | Hajer | Code and copy review approved; native voice QA pending |
+| Safety and privacy | Chochane | Code review approved; provider data terms pending |
+| Money | P1 | Pending money-path integration |
 
 A critical finding blocks release. A medium finding needs an owner and a date.
 
-## 7. Remaining work before sign-off
+## 8. Remaining work before release
 
 1. Run the ElevenLabs voice QA and native Darija listening test.
 2. Run the full evaluation with the chosen model, not the perfect fixture.

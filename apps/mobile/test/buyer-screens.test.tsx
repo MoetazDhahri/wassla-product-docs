@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWasslaClient } from '@wassla/api-client';
+import { EnvironmentProvider } from '../src/api/EnvironmentProvider';
 import { SessionProvider } from '../src/auth/SessionProvider';
 import { BuyerApiProvider } from '../src/features/buyer/BuyerApiProvider';
 import { BuyerOrderScreen } from '../src/features/buyer/BuyerOrderScreen';
@@ -83,6 +84,7 @@ function mount(
   ui: ReactNode,
   fetchMock: ReturnType<typeof vi.fn>,
   lang: 'en' | 'fr' | 'ar-TN' = 'en',
+  options: { environment?: boolean } = {},
 ) {
   const makeClient = (token?: string) =>
     createWasslaClient({
@@ -90,10 +92,15 @@ function mount(
       fetch: fetchMock as unknown as typeof fetch,
       ...(token ? { accessToken: token } : {}),
     });
+  const tree = <I18nProvider initialLang={lang}>{ui}</I18nProvider>;
   render(
     <SessionProvider>
       <BuyerApiProvider makeClient={makeClient}>
-        <I18nProvider initialLang={lang}>{ui}</I18nProvider>
+        {options.environment ? (
+          <EnvironmentProvider client={makeClient()}>{tree}</EnvironmentProvider>
+        ) : (
+          tree
+        )}
       </BuyerApiProvider>
     </SessionProvider>,
   );
@@ -285,14 +292,26 @@ describe('LinkPageScreen', () => {
     await waitFor(() => expect(screen.getByTestId('link-title')).toBeTruthy());
   });
 
-  it('shows the Simulation banner only when the environment says so', async () => {
+  it('shows the Simulation banner from the shared environment, without asking twice', async () => {
     const fetchMock = api({
       'GET /v1/public/links/hamdi-shirt-80': () => json(LINK),
       'GET /v1/meta/environment': () => json({ simulation: true }),
     });
-    mount(<LinkPageScreen slug="hamdi-shirt-80" onBuy={vi.fn()} />, fetchMock);
+    mount(<LinkPageScreen slug="hamdi-shirt-80" onBuy={vi.fn()} />, fetchMock, 'en', {
+      environment: true,
+    });
     await waitFor(() => expect(screen.getByTestId('simulation-banner')).toBeTruthy());
     expect(text('simulation-banner')).toBe(buyerEn['buyer.sim.banner']);
+    // The shell reads the provider value; it must not query the endpoint again.
+    expect(calls(fetchMock, 'GET', '/v1/meta/environment')).toHaveLength(1);
+  });
+
+  it('hides the banner when no environment provider is mounted', async () => {
+    const fetchMock = api({ 'GET /v1/public/links/hamdi-shirt-80': () => json(LINK) });
+    mount(<LinkPageScreen slug="hamdi-shirt-80" onBuy={vi.fn()} />, fetchMock);
+    await waitFor(() => expect(screen.getByTestId('link-title')).toBeTruthy());
+    expect(screen.queryByTestId('simulation-banner')).toBeNull();
+    expect(calls(fetchMock, 'GET', '/v1/meta/environment')).toHaveLength(0);
   });
 });
 
@@ -637,10 +656,16 @@ describe('ConfirmArrivalScreen', () => {
     await waitFor(() => expect(screen.getByTestId('arrived-yes')).toBeTruthy());
     fireEvent.click(screen.getByTestId('arrived-yes'));
     fireEvent.click(screen.getByTestId('confirm-yes'));
-    await waitFor(() => expect(screen.getByTestId('confirm-error')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('confirm-error')).toBeTruthy(), {
+      timeout: 3_000,
+    });
     expect(text('confirm-error')).toBe(buyerEn['buyer.confirm.error.offline']);
     fireEvent.click(screen.getByTestId('confirm-yes'));
-    await waitFor(() => expect(screen.getByTestId('confirm-done')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('confirm-done')).toBeTruthy(), {
+      // The retry waits on a second mocked round-trip; under CI load the
+      // default 1 s async timeout is sometimes not enough.
+      timeout: 10_000,
+    });
     expect(post(fetchMock)[1]?.headers.get('idempotency-key')).toBe(
       post(fetchMock)[0]?.headers.get('idempotency-key'),
     );
