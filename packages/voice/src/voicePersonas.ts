@@ -15,8 +15,9 @@ export const VOICE_PERSONAS: readonly VoicePersona[] = [
     name: "Yasmine",
     gender: "female",
     envKey: "ELEVENLABS_VOICE_ID_FEMALE",
-    fallbackVoiceId: "21m00Tcm4TlvDq8ikWAM",
-    description: "Warm female voice; default when no preference is set."
+    fallbackVoiceId: "EXAVITQu4vr4xnSDxMaL",
+    description:
+      "Warm female voice; default when no preference is set. Uses a free-plan premade voice because Voice Library voices are blocked on the Free API."
   },
   {
     id: "adam",

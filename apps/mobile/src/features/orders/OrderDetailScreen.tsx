@@ -8,9 +8,9 @@ import { displayGlyph } from '../../components/glyphs';
 import { useI18n } from '../../i18n/I18nProvider';
 import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
-import { formatDateTime, formatEuro } from '../../lib/money-input';
+import { formatDate, formatDateTime, formatEuro } from '../../lib/money-input';
 import { fetchOrder, type Order, type OrderEvent } from './fetch-orders';
-import { actorLabelKey, eventLabelKey, orderStateLook } from './look';
+import { actorLabelKey, eventLabelKey, orderNextKey, orderStateLook } from './look';
 
 type State =
   | { kind: 'loading' }
@@ -98,6 +98,47 @@ export function OrderDetailScreen({ orderId, onBack }: { orderId: string; onBack
 function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
   const { t, lang } = useI18n();
   const look = orderStateLook(order.state);
+  const nextKey = orderNextKey(order.state);
+  let nextLine: string | undefined;
+  if (nextKey !== undefined) {
+    if (nextKey === 'orders.detail.next.RELEASED') {
+      // The fee is only known once the order is released; never print €0.00.
+      nextLine =
+        order.fee_minor === null
+          ? t('orders.detail.next.RELEASED.unknownFee')
+          : t(nextKey, { fee: formatEuro(order.fee_minor, lang) });
+    } else if (nextKey === 'orders.detail.next.PAID_HELD') {
+      // The catalog sentence names the deadline; say it when the order has one.
+      nextLine = order.ship_by
+        ? t(nextKey, { date: formatDate(order.ship_by, lang) })
+        : t('orders.detail.next.PAID_HELD.noDate');
+    } else if (nextKey === 'orders.detail.next.DELIVERED_PENDING') {
+      nextLine = order.confirm_deadline
+        ? t(nextKey, { date: formatDate(order.confirm_deadline, lang) })
+        : t('orders.detail.next.DELIVERED_PENDING.noDate');
+    } else if (nextKey === 'orders.detail.noFee') {
+      // The contract has no PARTIALLY_REFUNDED state: a partial refund is
+      // REFUNDED with less than the total back. Claiming "the full amount"
+      // there would be wrong, so the sentence follows the amount.
+      const refunded = order.refunded_minor;
+      if (refunded === undefined || refunded <= 0) {
+        nextLine = undefined;
+      } else if (refunded >= order.total_minor) {
+        nextLine = t('orders.detail.noFee');
+      } else if (typeof order.net_minor === 'number') {
+        nextLine = t('orders.detail.next.partialRefund', {
+          refunded: formatEuro(refunded, lang),
+          kept: formatEuro(order.net_minor, lang),
+        });
+      } else {
+        nextLine = t('orders.detail.next.partialRefund.unknownNet', {
+          refunded: formatEuro(refunded, lang),
+        });
+      }
+    } else {
+      nextLine = t(nextKey);
+    }
+  }
   // The API returns the timeline in order; sorting keeps it right if that ever changes.
   const timeline = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
@@ -110,6 +151,11 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
         glyph={displayGlyph(look.glyph, lang)}
         testID="order-state"
       />
+      {nextLine === undefined ? null : (
+        <Text tone="secondary" testID="order-next">
+          {nextLine}
+        </Text>
+      )}
 
       <View
         testID="order-summary"
