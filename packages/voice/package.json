@@ -17,6 +17,8 @@
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
     "benchmark:check": "node scripts/score-benchmark.mjs",
+    "smoke:live": "node --env-file=../../.env scripts/live-voice-smoke.mjs",
+    "signoff:check": "node scripts/signoff-check.mjs",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
