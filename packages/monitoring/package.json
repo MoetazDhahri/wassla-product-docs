@@ -1,0 +1,24 @@
+{
+  "name": "@wassla/monitoring",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Alert rules for reconciliation mismatches, stuck orders, queue lag and failed webhooks.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run test/unit"
+  }
+}

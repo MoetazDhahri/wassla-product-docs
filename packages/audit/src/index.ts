@@ -12,3 +12,9 @@ export {
   type AuditRow,
   type AuditSubject,
 } from './audit.js';
+export {
+  AuditViewerService,
+  type AuditEntryView,
+  type AuditListItem,
+  type AuditSearchInput,
+} from './audit-viewer.js';
