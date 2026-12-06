@@ -223,3 +223,4 @@ export {
   type ConfirmationLogEntry,
   type SellerReceivable,
 } from './chargebacks/types.js';
+export { handleSupportAction, renderSupportInbox, renderSupportTicket } from './support/render.js';

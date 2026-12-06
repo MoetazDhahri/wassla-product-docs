@@ -147,6 +147,62 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The seller's in-app notifications
+         * @description Newest first. The title and body are rendered in the language of the
+         *     `Accept-Language` header, from the notification templates in
+         *     `packages/notifications`.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notification as read */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/devices/{id}/push-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Register or update a device push token */
+        put: operations["registerPushToken"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/limits": {
         parameters: {
             query?: never;
@@ -158,6 +214,50 @@ export interface paths {
         get: operations["getLimits"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kyc/documents/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed upload target for an identity document
+         * @description The seller puts the bytes at `upload_url`, then registers the document
+         *     with `POST /v1/kyc/documents`. The target expires after ten minutes and
+         *     accepts only the content type named in the intent (`BR-SEC-04`).
+         */
+        post: operations["createKycDocumentUploadIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kyc/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an uploaded identity document
+         * @description Confirms that the object behind a document id exists, records its size
+         *     and checksum, and queues the malware scan. A document starts
+         *     `QUARANTINED` and is not served until the scan clears it.
+         */
+        post: operations["registerKycDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -302,6 +402,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The seller's own disputes */
+        get: operations["listMyDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One dispute with the buyer's report */
+        get: operations["getDispute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to the buyer's report
+         * @description The seller has 72 hours from the report (`BR-DSP-02`). A response moves
+         *     the dispute to `SELLER_RESPONDED` and stops the seller clock.
+         */
+        post: operations["respondToDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders": {
         parameters: {
             query?: never;
@@ -382,6 +537,28 @@ export interface paths {
         put?: never;
         /** Capture a verified partner charge */
         post: operations["captureOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/shipment/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get signed upload targets for the parcel and receipt photos
+         * @description Both photos are required before an order can be marked shipped
+         *     (`BR-ORD-11`). Use the returned `document_id` values as `parcelPhotoId`
+         *     and `receiptPhotoId` when calling `POST /v1/orders/{id}/ship`.
+         */
+        post: operations["createShipmentUploadIntents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -854,6 +1031,43 @@ export interface components {
         OrderState: "CREATED" | "AWAITING_PAYMENT" | "PAID_HELD" | "SHIPPED" | "DELIVERED_PENDING" | "CONFIRMED" | "RELEASED" | "DISPUTED" | "REFUNDED" | "CANCELLED" | "EXPIRED";
         /** @enum {string} */
         LinkStatus: "ACTIVE" | "PAUSED" | "DISABLED" | "EXPIRED" | "SOLD_OUT";
+        /** @enum {string} */
+        NotificationPriority: "critical" | "action" | "informational" | "marketing";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            /** @description The key in packages/notifications/data/templates.json. */
+            template_key: string;
+            /** @description The NT-* identifier from the notifications catalog. */
+            notification_id: string;
+            priority: components["schemas"]["NotificationPriority"];
+            title: string;
+            body: string;
+            /** @description Where the app should navigate, for example wassla://orders/{id}. */
+            deep_link: string | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["Notification"][];
+            next_cursor?: string | null;
+            unread_count: number;
+        };
+        /** @enum {string} */
+        PushPlatform: "IOS" | "ANDROID" | "WEB";
+        PushToken: {
+            token: string;
+            platform: components["schemas"]["PushPlatform"];
+        };
+        PushRegistration: {
+            /** Format: uuid */
+            device_id: string;
+            platform: components["schemas"]["PushPlatform"];
+            /** Format: date-time */
+            registered_at: string;
+        };
         Problem: {
             /** Format: uri */
             type: string;
@@ -1143,6 +1357,12 @@ export interface components {
             response_due_at: string;
             /** Format: date-time */
             decision_deadline: string;
+            /** @description The buyer's report, in their own words. Detail only. */
+            text?: string;
+            seller_response?: string | null;
+        };
+        DisputeResponseRequest: {
+            text: string;
         };
         DisputeList: {
             items: components["schemas"]["Dispute"][];
@@ -1275,6 +1495,64 @@ export interface components {
             trackingNumber: string;
             parcelPhotoId: string;
             receiptPhotoId: string;
+        };
+        /** @enum {string} */
+        DocumentKind: "ID_FRONT" | "ID_BACK" | "SELFIE" | "RIB" | "COMPANY_DOCUMENT" | "ACTIVITY_PROOF";
+        /** @enum {string} */
+        DocumentContentType: "image/jpeg" | "image/png" | "application/pdf";
+        /** @enum {string} */
+        DocumentScanStatus: "QUARANTINED" | "CLEAN" | "REJECTED";
+        DocumentUploadIntentRequest: {
+            kind: components["schemas"]["DocumentKind"];
+            content_type: components["schemas"]["DocumentContentType"];
+            byte_size: number;
+        };
+        DocumentUploadIntent: {
+            /** Format: uuid */
+            document_id: string;
+            kind: components["schemas"]["DocumentKind"];
+            /** Format: uri */
+            upload_url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        RegisterDocumentRequest: {
+            /** Format: uuid */
+            document_id: string;
+        };
+        RegisteredDocument: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DocumentKind"];
+            scan_status: components["schemas"]["DocumentScanStatus"];
+            byte_size: number;
+            checksum_sha256: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @enum {string} */
+        ShipmentPhoto: "PARCEL" | "RECEIPT";
+        ShipmentUploadIntent: {
+            photo: components["schemas"]["ShipmentPhoto"];
+            /** Format: uuid */
+            document_id: string;
+            /** Format: uri */
+            upload_url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ShipmentUploadIntents: {
+            intents: components["schemas"]["ShipmentUploadIntent"][];
         };
         DeliverySignal: {
             /** @enum {string} */
@@ -2013,6 +2291,150 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of notifications and the unread count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a901",
+                     *           "template_key": "order.held.seller",
+                     *           "notification_id": "NT-O03",
+                     *           "priority": "critical",
+                     *           "title": "Payment received",
+                     *           "body": "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026.",
+                     *           "deep_link": "wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "read_at": null,
+                     *           "created_at": "2026-12-05T18:10:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "unread_count": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notification is read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a901",
+                     *       "template_key": "order.held.seller",
+                     *       "notification_id": "NT-O03",
+                     *       "priority": "critical",
+                     *       "title": "Payment received",
+                     *       "body": "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026.",
+                     *       "deep_link": "wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "read_at": "2026-12-05T18:12:00Z",
+                     *       "created_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerPushToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The device id the app generated for this installation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "fcm-example-token",
+                 *       "platform": "ANDROID"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PushToken"];
+            };
+        };
+        responses: {
+            /** @description The token is registered for that device. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "device_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a902",
+                     *       "platform": "ANDROID",
+                     *       "registered_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushRegistration"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getLimits: {
         parameters: {
             query?: never;
@@ -2043,6 +2465,110 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createKycDocumentUploadIntent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "kind": "ID_FRONT",
+                 *       "content_type": "image/jpeg",
+                 *       "byte_size": 184320
+                 *     }
+                 */
+                "application/json": components["schemas"]["DocumentUploadIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description A signed target for one document. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801",
+                     *       "kind": "ID_FRONT",
+                     *       "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a801?signature=abc",
+                     *       "method": "PUT",
+                     *       "headers": {
+                     *         "Content-Type": "image/jpeg"
+                     *       },
+                     *       "expires_at": "2026-12-05T18:20:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DocumentUploadIntent"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerKycDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RegisterDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description The document is registered and queued for scanning. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801",
+                     *       "kind": "ID_FRONT",
+                     *       "scan_status": "QUARANTINED",
+                     *       "byte_size": 184320,
+                     *       "checksum_sha256": "9f2c1e7a5b4d8c0f6a3e2d1b9c8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a",
+                     *       "created_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RegisteredDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2597,6 +3123,147 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listMyDisputes: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["DisputeState"];
+                /** @description Only the dispute for one order. */
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disputes, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *           "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "state": "OPEN",
+                     *           "reason": "NOT_RECEIVED",
+                     *           "opened_at": "2026-12-05T18:20:00Z",
+                     *           "response_due_at": "2026-12-08T18:20:00Z",
+                     *           "decision_deadline": "2026-12-12T18:20:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DisputeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dispute, including the buyer's own words. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "state": "OPEN",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "opened_at": "2026-12-05T18:20:00Z",
+                     *       "response_due_at": "2026-12-08T18:20:00Z",
+                     *       "decision_deadline": "2026-12-12T18:20:00Z",
+                     *       "text": "The parcel never arrived.",
+                     *       "seller_response": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Dispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    respondToDispute: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "I shipped on 6 December with Aramex, tracking TN123456789."
+                 *     }
+                 */
+                "application/json": components["schemas"]["DisputeResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description The response is recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "state": "SELLER_RESPONDED",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "opened_at": "2026-12-05T18:20:00Z",
+                     *       "response_due_at": "2026-12-08T18:20:00Z",
+                     *       "decision_deadline": "2026-12-12T18:20:00Z",
+                     *       "text": "The parcel never arrived.",
+                     *       "seller_response": "I shipped on 6 December with Aramex, tracking TN123456789."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Dispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listOrders: {
         parameters: {
             query?: {
@@ -2906,6 +3573,66 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createShipmentUploadIntents: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One signed target per required photo. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "intents": [
+                     *         {
+                     *           "photo": "PARCEL",
+                     *           "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a811",
+                     *           "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a811?signature=abc",
+                     *           "method": "PUT",
+                     *           "headers": {
+                     *             "Content-Type": "image/jpeg"
+                     *           },
+                     *           "expires_at": "2026-12-05T18:20:00Z"
+                     *         },
+                     *         {
+                     *           "photo": "RECEIPT",
+                     *           "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a812",
+                     *           "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a812?signature=def",
+                     *           "method": "PUT",
+                     *           "headers": {
+                     *             "Content-Type": "image/jpeg"
+                     *           },
+                     *           "expires_at": "2026-12-05T18:20:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ShipmentUploadIntents"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };

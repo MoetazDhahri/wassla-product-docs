@@ -84,7 +84,14 @@ export class TimerStore {
   }
 
   async fail(id: string): Promise<void> {
-    await this.pool.query(`UPDATE money.order_timers SET status = 'FAILED' WHERE id = $1`, [id]);
+    // A killed worker must not lose the timer. Retry twice, then park it for Ops.
+    await this.pool.query(
+      `UPDATE money.order_timers
+          SET attempts = attempts + 1,
+              status = CASE WHEN attempts + 1 >= 3 THEN 'FAILED' ELSE 'PENDING' END
+        WHERE id = $1`,
+      [id],
+    );
   }
 }
 
