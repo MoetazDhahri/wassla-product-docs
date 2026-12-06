@@ -402,6 +402,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The seller's own disputes */
+        get: operations["listMyDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One dispute with the buyer's report */
+        get: operations["getDispute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/disputes/{id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to the buyer's report
+         * @description The seller has 72 hours from the report (`BR-DSP-02`). A response moves
+         *     the dispute to `SELLER_RESPONDED` and stops the seller clock.
+         */
+        post: operations["respondToDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders": {
         parameters: {
             query?: never;
@@ -1302,6 +1357,12 @@ export interface components {
             response_due_at: string;
             /** Format: date-time */
             decision_deadline: string;
+            /** @description The buyer's report, in their own words. Detail only. */
+            text?: string;
+            seller_response?: string | null;
+        };
+        DisputeResponseRequest: {
+            text: string;
         };
         DisputeList: {
             items: components["schemas"]["Dispute"][];
@@ -3059,6 +3120,147 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listMyDisputes: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["DisputeState"];
+                /** @description Only the dispute for one order. */
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disputes, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *           "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "state": "OPEN",
+                     *           "reason": "NOT_RECEIVED",
+                     *           "opened_at": "2026-12-05T18:20:00Z",
+                     *           "response_due_at": "2026-12-08T18:20:00Z",
+                     *           "decision_deadline": "2026-12-12T18:20:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DisputeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dispute, including the buyer's own words. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "state": "OPEN",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "opened_at": "2026-12-05T18:20:00Z",
+                     *       "response_due_at": "2026-12-08T18:20:00Z",
+                     *       "decision_deadline": "2026-12-12T18:20:00Z",
+                     *       "text": "The parcel never arrived.",
+                     *       "seller_response": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Dispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    respondToDispute: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "I shipped on 6 December with Aramex, tracking TN123456789."
+                 *     }
+                 */
+                "application/json": components["schemas"]["DisputeResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description The response is recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a601",
+                     *       "order_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "state": "SELLER_RESPONDED",
+                     *       "reason": "NOT_RECEIVED",
+                     *       "opened_at": "2026-12-05T18:20:00Z",
+                     *       "response_due_at": "2026-12-08T18:20:00Z",
+                     *       "decision_deadline": "2026-12-12T18:20:00Z",
+                     *       "text": "The parcel never arrived.",
+                     *       "seller_response": "I shipped on 6 December with Aramex, tracking TN123456789."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Dispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
