@@ -17,6 +17,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.turbo/**',
       '**/coverage/**',
+      '.local/**',
       'packages/agents/**',
       'packages/ai/**',
       'packages/bill-payments-sim/**',
@@ -49,6 +50,21 @@ export default tseslint.config(
     languageOptions: {
       sourceType: 'module',
       globals: nodeGlobals,
+    },
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        ...nodeGlobals,
+        __dirname: 'readonly',
+        module: 'readonly',
+        require: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
     },
   },
 );

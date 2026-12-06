@@ -101,7 +101,7 @@ paths:
                 amount_minor: 8000
                 currency: EUR
                 redirect_url: https://pay.partner.example/s/9f3a
-                expires_at: 2026-12-05T20:10:00Z
+                expires_at: 2030-01-01T00:00:00Z
                 simulated: true
         '400':
           $ref: ../wassla-v1.yaml#/components/responses/BadRequest
@@ -144,7 +144,7 @@ paths:
                 amount_minor: 8000
                 currency: EUR
                 redirect_url: null
-                expires_at: 2026-12-05T20:10:00Z
+                expires_at: 2030-01-01T00:00:00Z
                 simulated: true
         '401':
           $ref: ../wassla-v1.yaml#/components/responses/Unauthorized
@@ -703,7 +703,7 @@ paths:
                   amount_minor: 4000
                   currency: EUR
                   redirect_url: https://pay.partner.example/s/9f3a
-                  expires_at: 2026-12-05T20:10:00Z
+                  expires_at: 2030-01-01T00:00:00Z
                   simulated: true
         '400':
           $ref: ../wassla-v1.yaml#/components/responses/BadRequest

@@ -43,8 +43,8 @@ export function Button({
       style={({ pressed }) => ({
         minHeight: primary ? size.buttonPrimary : size.buttonDefault,
         minWidth: size.targetMin,
-        borderRadius: radius.md,
-        paddingHorizontal: 16,
+        borderRadius: radius.full,
+        paddingHorizontal: 22,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: focused ? 3 : variant === 'secondary' ? 1 : 0,

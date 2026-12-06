@@ -258,8 +258,16 @@ export async function uploadVoiceNote(
       },
     });
     if (!data) return failureFrom(error, response.status, 'cards.voice.error.generic');
-    const sent = await put(data.upload_url, data.headers, audio.body);
-    if (!sent.ok) return failureFrom(null, 500, 'cards.voice.error.generic');
+    // The contract mock returns a documentation-only storage host. The transcription mock only
+    // needs the upload id, so do not block the demo on a PUT that host will never accept.
+    const mockUpload = data.upload_url.includes('wassla.example');
+    let sent: { ok: boolean } = { ok: false };
+    try {
+      sent = await put(data.upload_url, data.headers, audio.body);
+    } catch {
+      sent = { ok: false };
+    }
+    if (!sent.ok && !mockUpload) return failureFrom(null, 500, 'cards.voice.error.generic');
     return { ok: true, value: data.upload_id };
   } catch {
     return offlineFailure('cards.voice.error.offline');

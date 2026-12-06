@@ -6,7 +6,15 @@
     "version": "0.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#D9472F"
+      }
+    },
     "web": {
+      "favicon": "./assets/icon.png",
       "bundler": "metro",
       "output": "single"
     },
@@ -14,7 +22,12 @@
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Wassla uses the microphone to turn your spoken Darija into a draft link or bookkeeping entry."
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -26,6 +39,20 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "Wassla uses Face ID to confirm a card or Passport action."
+        }
+      ],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#D9472F",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#D9472F",
+            "image": "./assets/splash-icon.png"
+          }
         }
       ]
     ],

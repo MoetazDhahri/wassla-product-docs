@@ -1,6 +1,6 @@
 import { loadEnv } from '@wassla/config';
 import { randomUUID } from 'node:crypto';
-import { PgAuthDatabase, SessionsService } from '@wassla/auth';
+import { MemoryOtpSender, OtpService, PgAuthDatabase, SessionsService } from '@wassla/auth';
 import { KYC_LEVEL_CONFIG, KycService, PgKycDatabase, checkLimits } from '@wassla/kyc';
 import { LinkService } from '@wassla/links';
 import { PgProfileDatabase, ProfileService } from '@wassla/profile';
@@ -62,8 +62,15 @@ const orders = new OrderService(
 );
 const timers = new TimerService(pool, clock, timerStore, orders);
 const crowdfunding = new CrowdfundingService(pool, ledger, clock);
-const sessions = new SessionsService(new PgAuthDatabase(pool), {
+const authDatabase = new PgAuthDatabase(pool);
+const sessions = new SessionsService(authDatabase, {
   jwtSecret: env.JWT_SIGNING_KEY,
+});
+const otp = new OtpService(authDatabase, {
+  pepper: env.OTP_HASH_PEPPER,
+  sender: new MemoryOtpSender(),
+  // Local demo only: any seeded or new phone can sign in with 246810.
+  ...(env.ENVIRONMENT === 'local' ? { codeGenerator: () => '246810' } : {}),
 });
 
 const profile = new ProfileService(new PgProfileDatabase(pool));
@@ -84,7 +91,28 @@ const server = createApiServer({
   logger,
   tracing,
   errorTracker,
-  auth: { sessions },
+  auth: {
+    sessions,
+    otp,
+    seller: async (userId) => {
+      const result = await pool.query(
+        `SELECT id, display_name, language, kyc_level
+         FROM auth.users
+         WHERE id = $1`,
+        [userId],
+      );
+      const row = result.rows[0] as
+        | {
+            id: string;
+            display_name: string;
+            language: 'ar-TN' | 'fr' | 'en';
+            kyc_level: 'L0' | 'L1' | 'L2' | 'L3';
+          }
+        | undefined;
+      if (!row) throw new Error('The signed-in seller no longer exists.');
+      return row;
+    },
+  },
   profile: { service: profile },
   limits: { service: kyc },
   money: { orders, crowdfunding, timers },

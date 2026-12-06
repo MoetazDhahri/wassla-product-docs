@@ -35,7 +35,7 @@ export function Checkbox({ label, checked, onChange, error, testID }: CheckboxPr
           style={{
             width: 28,
             height: 28,
-            borderRadius: radius.sm,
+            borderRadius: radius.md,
             borderWidth: 2,
             borderColor: hasError
               ? color.danger

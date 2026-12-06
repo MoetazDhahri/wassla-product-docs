@@ -44,6 +44,9 @@ export const color = {
   disabledText: semantic('disabled-text'),
   disabledSurface: semantic('disabled-surface'),
   onAction: palette('sand-0'),
+  heroStart: palette('coral-400'),
+  heroEnd: palette('coral-600'),
+  heroDeep: palette('coral-700'),
 } as const;
 
 /** Status chip colours: a tint, a text colour that passes contrast on it, and a hairline. */
@@ -111,6 +114,15 @@ export function fontFamily(lang: Lang): string {
     : tokens.typography.fontFamily.latin;
 }
 
+export function fontFamilyFor(lang: Lang, weight: '400' | '600' | '700'): string {
+  if (lang === 'ar-TN') {
+    return weight === '400' ? 'IBMPlexSansArabic_400Regular' : 'IBMPlexSansArabic_600SemiBold';
+  }
+  if (weight === '700') return 'Manrope_700Bold';
+  if (weight === '600') return 'Manrope_600SemiBold';
+  return 'Manrope_400Regular';
+}
+
 export function textMetrics(variant: TextVariant, lang: Lang) {
   const style = tokens.typography.scale[variant];
   if (style === undefined) {
@@ -119,7 +131,7 @@ export function textMetrics(variant: TextVariant, lang: Lang) {
   return {
     fontSize: style.size,
     lineHeight: lang === 'ar-TN' ? style.lineHeightArabic : style.lineHeightLatin,
-    fontWeight: String(style.weight) as '400' | '600',
+    fontWeight: String(style.weight) as '400' | '600' | '700',
     tabular: style.tabular,
   };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
@@ -45,8 +45,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /**
  * Voice capture (SC-36): speak one sentence, see the words it heard, and go to the confirmation
- * screen. There is no audio package yet, so the default recorder reports unavailable and the screen
- * leads with "Type instead". A phone build brings a recorder through `recordAudio`.
+ * screen. The phone passes a native recorder through `recordAudio`; web and tests keep the typed
+ * fallback and can always use "Type instead".
  */
 export function VoiceCaptureScreen({
   recordAudio = unavailableRecorder,
@@ -244,24 +244,30 @@ export function VoiceCaptureScreen({
       ) : null}
 
       <View style={{ alignItems: 'center', gap: space.s3 }}>
-        <View
+        <Pressable
           testID="voice-mic"
-          accessibilityLabel={t(listening ? 'cards.voice.action.stop' : 'cards.voice.action.speak')}
-          style={{
-            width: 96,
-            height: 96,
+          accessibilityRole="button"
+          accessibilityLabel={t('cards.voice.mic')}
+          accessibilityState={{ disabled: unavailable || working }}
+          disabled={unavailable || working}
+          onPress={() => void (listening ? stop() : start())}
+          style={({ pressed }) => ({
+            width: 104,
+            height: 104,
             borderRadius: radius.full,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: listening ? color.danger : color.actionSubtle,
             borderWidth: 2,
             borderColor: listening ? color.danger : color.actionPrimary,
-          }}
+            opacity: pressed ? 0.82 : unavailable || working ? 0.5 : 1,
+            transform: [{ scale: pressed ? 0.96 : 1 }],
+          })}
         >
           <Text variant="title-l" tone={listening ? 'onAction' : 'primary'}>
             {listening ? '■' : '●'}
           </Text>
-        </View>
+        </Pressable>
         {stateWord ? (
           <StatusChip
             label={t(stateWord.key)}

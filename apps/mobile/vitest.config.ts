@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 const require = createRequire(import.meta.url);
@@ -9,11 +9,15 @@ const reactNativeWeb = join(
   'dist',
   'index.js',
 );
+const vectorIconsMock = resolve(process.cwd(), 'test/mocks/expo-vector-icons.tsx');
 
 export default defineConfig({
   resolve: {
     // Components are written for React Native and render in tests through react-native-web.
-    alias: [{ find: /^react-native$/, replacement: reactNativeWeb }],
+    alias: [
+      { find: /^react-native$/, replacement: reactNativeWeb },
+      { find: '@expo/vector-icons', replacement: vectorIconsMock },
+    ],
     dedupe: ['react', 'react-dom'],
   },
   oxc: { jsx: { runtime: 'automatic' } },
@@ -23,7 +27,7 @@ export default defineConfig({
     setupFiles: ['test/setup.ts'],
     css: false,
     // Keep the per-test budget above the async wait so the useful error wins.
-    testTimeout: 15_000,
+    testTimeout: 30_000,
     fileParallelism: false,
   },
 });

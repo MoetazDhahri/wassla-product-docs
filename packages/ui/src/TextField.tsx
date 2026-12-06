@@ -51,7 +51,7 @@ export function TextField({
           flexDirection: 'row',
           alignItems: multiline ? 'flex-start' : 'center',
           minHeight: multiline ? 96 : size.input,
-          borderRadius: radius.md,
+          borderRadius: radius.lg,
           borderWidth: focused ? 3 : 1,
           borderColor: hasError ? color.danger : focused ? color.focusRing : color.borderControl,
           backgroundColor: color.surfaceRaised,

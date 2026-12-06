@@ -1,7 +1,7 @@
 import { Text as NativeText, type TextProps as NativeTextProps } from 'react-native';
 import { useLang } from './locale.js';
 import { useTextSize } from './text-size.js';
-import { color, fontFamily, textMetrics, type TextVariant } from './theme.js';
+import { color, fontFamilyFor, textMetrics, type TextVariant } from './theme.js';
 
 export type TextTone = 'primary' | 'secondary' | 'muted' | 'danger' | 'onAction';
 
@@ -29,7 +29,7 @@ export function Text({ variant = 'body', tone = 'primary', style, ...rest }: Tex
       style={[
         {
           color: toneColor[tone],
-          fontFamily: fontFamily(lang),
+          fontFamily: fontFamilyFor(lang, metrics.fontWeight),
           fontSize: metrics.fontSize * scale,
           lineHeight: metrics.lineHeight * scale,
           fontWeight: metrics.fontWeight,

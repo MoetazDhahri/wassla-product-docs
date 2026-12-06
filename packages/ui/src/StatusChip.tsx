@@ -24,11 +24,9 @@ export function StatusChip({ label, tone, glyph, testID }: StatusChipProps) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.s1,
-        paddingHorizontal: space.s2,
-        paddingVertical: space.s1,
+        paddingHorizontal: space.s3,
+        paddingVertical: 5,
         borderRadius: radius.full,
-        borderWidth: 1,
-        borderColor: palette.line,
         backgroundColor: palette.background,
       }}
     >

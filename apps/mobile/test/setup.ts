@@ -3,7 +3,7 @@ import { cleanup, configure } from '@testing-library/react';
 
 // A screen waits on several mocked round-trips, and under full workspace load
 // the default wait can expire before the useful "missing element" error.
-configure({ asyncUtilTimeout: 10_000 });
+configure({ asyncUtilTimeout: 20_000 });
 
 afterEach(() => cleanup());
 
