@@ -29,12 +29,13 @@
 | Area | Finding | Impact | Action |
 |---|---|---|---|
 | ElevenLabs retention | On 2026-12-06 Scribe v3 with `enable_logging=false` returned HTTP 403. The same public sample transcribed in 827 ms with `enable_logging=true`. | Zero-retention is not enabled on the current account; seller audio would be logged. | Upgrade to the plan that supports zero retention or stop sending seller audio. |
+| ElevenLabs free TTS voices | The Free API returned HTTP 402 for the configured Voice Library IDs. Premade voices Sarah (`EXAVITQu4vr4xnSDxMaL`) and Adam (`pNInz6obpgDQGcFmaJgB`) worked. Both are English voices; a Darija synthetic run produced poor STT text. | TTS works, but the free plan cannot use the Darija voice needed for a credible demo. | Use only for non-Darija smoke tests; get a paid/owned Darija voice or use a Darija-native provider. |
 | ElevenLabs training | The terms and DPA govern whether customer content may be used for model improvement. | Audio or transcripts could be used for research without an enterprise term. | Get written no-training confirmation; sign the DPA. |
 | ElevenLabs region | The DPA lists subprocessors and transfer mechanisms; the review has not confirmed the processing region. | Tunisia/EU residency expectation may not be met. | Record the processing region and retention window. |
 | Z.ai training | The API terms say content is not used to develop or improve services unless the customer agrees, but the published sentence is bracketed like a draft placeholder. | Ambiguous training language. | Get written no-training confirmation for the API account. |
 | Z.ai retention | The API DPA says customer and end-user content is processed in real time and not saved; other customer data is retained for the term. | No seller content should be stored, but account data remains. | Keep prompts free of secrets and seller identifiers. |
 | Z.ai region | Processing is generally in Singapore. | Cross-border transfer needs a recorded basis. | Legal/privacy sign-off with the data residency ADR. |
-| Account status | The live voice smoke returned HTTP 402 from ElevenLabs on 2026-12-06. | No TTS/STT smoke or demo audio can run until the account has credit or a plan. | Top up or switch the account; rerun `pnpm --filter @wassla/voice smoke:live`. |
+| Account status | On 2026-12-06 the free account had 25/10,000 characters used. TTS with a premade voice worked; Darija pronunciation failed. STT worked only with logging enabled. | The API is usable for a smoke test, not for a credible Darija demo or private seller audio. | Use the free API only for smoke tests; use a Darija-native provider or Enterprise for the demo/sign-off. |
 
 ## 4. Controls already in code
 
