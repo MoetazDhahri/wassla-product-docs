@@ -845,6 +845,137 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/disputes:
+    get:
+      tags: [disputes]
+      operationId: listMyDisputes
+      summary: The seller's own disputes
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: state
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DisputeState'
+        - name: order_id
+          in: query
+          required: false
+          description: Only the dispute for one order.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Disputes, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputeList'
+              example:
+                items:
+                  - id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                    order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                    state: OPEN
+                    reason: NOT_RECEIVED
+                    opened_at: '2026-12-05T18:20:00Z'
+                    response_due_at: '2026-12-08T18:20:00Z'
+                    decision_deadline: '2026-12-12T18:20:00Z'
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/disputes/{id}:
+    get:
+      tags: [disputes]
+      operationId: getDispute
+      summary: One dispute with the buyer's report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The dispute, including the buyer's own words.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: OPEN
+                reason: NOT_RECEIVED
+                opened_at: '2026-12-05T18:20:00Z'
+                response_due_at: '2026-12-08T18:20:00Z'
+                decision_deadline: '2026-12-12T18:20:00Z'
+                text: The parcel never arrived.
+                seller_response: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/disputes/{id}/response:
+    post:
+      tags: [disputes]
+      operationId: respondToDispute
+      summary: Reply to the buyer's report
+      description: |
+        The seller has 72 hours from the report (`BR-DSP-02`). A response moves
+        the dispute to `SELLER_RESPONDED` and stops the seller clock.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputeResponseRequest'
+            example:
+              text: I shipped on 6 December with Aramex, tracking TN123456789.
+      responses:
+        '200':
+          description: The response is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+              example:
+                id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a601
+                order_id: 018f0f47-6a1e-7c55-9f31-3f0a4f24a502
+                state: SELLER_RESPONDED
+                reason: NOT_RECEIVED
+                opened_at: '2026-12-05T18:20:00Z'
+                response_due_at: '2026-12-08T18:20:00Z'
+                decision_deadline: '2026-12-12T18:20:00Z'
+                text: The parcel never arrived.
+                seller_response: I shipped on 6 December with Aramex, tracking TN123456789.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/orders:
     get:
       tags: [orders]
@@ -3120,6 +3251,20 @@ components:
         decision_deadline:
           type: string
           format: date-time
+        text:
+          type: string
+          description: The buyer's report, in their own words. Detail only.
+        seller_response:
+          type: [string, 'null']
+    DisputeResponseRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
     DisputeList:
       type: object
       additionalProperties: false
