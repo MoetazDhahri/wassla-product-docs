@@ -68,6 +68,12 @@ jobs:
       - name: Scan for secrets
         run: pnpm secrets:scan
 
+      - name: Dependency audit (high and critical)
+        run: pnpm security:audit
+
+      - name: Security policy tests
+        run: pnpm security:policy
+
       - name: Enforce import boundaries
         run: pnpm boundaries:check
 
