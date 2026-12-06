@@ -207,6 +207,213 @@
           "body": "Your code is {code}. Valid for {validity}. Do not share it."
         }
       }
+    },
+    {
+      "key": "wallet.topup.seller",
+      "notificationId": "NT-W01",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "sms"],
+      "params": ["amount", "reference"],
+      "locales": {
+        "ar-TN": {
+          "title": "???? ??????",
+          "body": "?? ????? ??????? ????? {amount}. ?????? {reference}."
+        },
+        "fr": {
+          "title": "Rechargement re?u",
+          "body": "Votre portefeuille a re?u {amount}. R?f?rence : {reference}."
+        },
+        "en": {
+          "title": "Top-up received",
+          "body": "Your wallet received {amount}. Reference: {reference}."
+        }
+      }
+    },
+    {
+      "key": "wallet.withdrawal.requested.seller",
+      "notificationId": "NT-W03",
+      "audience": "seller",
+      "priority": "action",
+      "mandatory": true,
+      "channels": ["push", "email"],
+      "params": ["amount", "destinationLast4", "expectedTime"],
+      "locales": {
+        "ar-TN": {
+          "title": "??? ???",
+          "body": "???? ??? {amount} ??? ???? ????? ?? {destinationLast4}. ????? ??????? {expectedTime}."
+        },
+        "fr": {
+          "title": "Retrait demand?",
+          "body": "Vous avez demand? {amount} vers le compte finissant par {destinationLast4}. D?lai estim? : {expectedTime}."
+        },
+        "en": {
+          "title": "Withdrawal requested",
+          "body": "You requested {amount} to the account ending {destinationLast4}. Expected time: {expectedTime}."
+        }
+      }
+    },
+    {
+      "key": "wallet.withdrawal.paid.seller",
+      "notificationId": "NT-W04",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "sms"],
+      "params": ["amount", "date"],
+      "locales": {
+        "ar-TN": {
+          "title": "?? ?????",
+          "body": "?? ????? {amount} ?????? {date}."
+        },
+        "fr": {
+          "title": "Retrait pay?",
+          "body": "{amount} a ?t? pay? le {date}."
+        },
+        "en": {
+          "title": "Withdrawal paid",
+          "body": "{amount} was paid on {date}."
+        }
+      }
+    },
+    {
+      "key": "wallet.withdrawal.failed.seller",
+      "notificationId": "NT-W05",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "sms"],
+      "params": ["reason", "nextStep"],
+      "locales": {
+        "ar-TN": {
+          "title": "??? ?????",
+          "body": "?? ???? ?????: {reason}. {nextStep}"
+        },
+        "fr": {
+          "title": "Retrait ?chou?",
+          "body": "Le retrait a ?chou? : {reason}. {nextStep}"
+        },
+        "en": {
+          "title": "Withdrawal failed",
+          "body": "The withdrawal failed: {reason}. {nextStep}"
+        }
+      }
+    },
+    {
+      "key": "wallet.dormant.seller",
+      "notificationId": "NT-W06",
+      "audience": "seller",
+      "priority": "informational",
+      "mandatory": false,
+      "channels": ["email", "in-app"],
+      "params": ["durationDays", "nextStep"],
+      "locales": {
+        "ar-TN": {
+          "title": "??????? ?????",
+          "body": "?? ???????? ??????? ??? {durationDays} ???. {nextStep}"
+        },
+        "fr": {
+          "title": "Portefeuille dormant",
+          "body": "Votre portefeuille est inactif depuis {durationDays} jours. {nextStep}"
+        },
+        "en": {
+          "title": "Wallet dormant",
+          "body": "Your wallet has been inactive for {durationDays} days. {nextStep}"
+        }
+      }
+    },
+    {
+      "key": "chargeback.opened.seller",
+      "notificationId": "NT-R04",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "whatsapp", "sms"],
+      "params": ["amount", "deadline", "evidenceList"],
+      "locales": {
+        "ar-TN": {
+          "title": "??? chargeback",
+          "body": "??? chargeback ????? {amount}. ???? ???? ?????? ??? {deadline}: {evidenceList}."
+        },
+        "fr": {
+          "title": "Litige carte ouvert",
+          "body": "Un litige carte de {amount} est ouvert. Envoyez les preuves avant {deadline} : {evidenceList}."
+        },
+        "en": {
+          "title": "Chargeback opened",
+          "body": "A chargeback of {amount} was opened. Send evidence before {deadline}: {evidenceList}."
+        }
+      }
+    },
+    {
+      "key": "dispute.reply.deadline.seller",
+      "notificationId": "NT-D03",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "sms"],
+      "params": ["dispute", "deadline"],
+      "locales": {
+        "ar-TN": {
+          "title": "???? 24 ????",
+          "body": "??? ?????? {dispute} ???? ??? ??? {deadline}."
+        },
+        "fr": {
+          "title": "24 heures restantes",
+          "body": "Pour le litige {dispute}, r?pondez avant {deadline}."
+        },
+        "en": {
+          "title": "24 hours left",
+          "body": "For dispute {dispute}, reply before {deadline}."
+        }
+      }
+    },
+    {
+      "key": "dispute.appeal.deadline.seller",
+      "notificationId": "NT-D08",
+      "audience": "seller",
+      "priority": "critical",
+      "mandatory": true,
+      "channels": ["push", "sms"],
+      "params": ["dispute", "howToAppeal"],
+      "locales": {
+        "ar-TN": {
+          "title": "??? ?????????",
+          "body": "??? ?????? {dispute}: {howToAppeal}"
+        },
+        "fr": {
+          "title": "D?lai d'appel",
+          "body": "Pour le litige {dispute} : {howToAppeal}"
+        },
+        "en": {
+          "title": "Appeal window",
+          "body": "For dispute {dispute}: {howToAppeal}"
+        }
+      }
+    },
+    {
+      "key": "passport.ready.seller",
+      "notificationId": "NT-P01",
+      "audience": "seller",
+      "priority": "informational",
+      "mandatory": false,
+      "channels": ["push", "in-app"],
+      "params": ["whatIncluded", "shareAction"],
+      "locales": {
+        "ar-TN": {
+          "title": "???????? ????",
+          "body": "???????? ????? ????. {whatIncluded}. {shareAction}"
+        },
+        "fr": {
+          "title": "Passeport pr?t",
+          "body": "Votre passeport est pr?t. {whatIncluded}. {shareAction}"
+        },
+        "en": {
+          "title": "Passport ready",
+          "body": "Your Passport is ready. {whatIncluded}. {shareAction}"
+        }
+      }
     }
   ]
 }
