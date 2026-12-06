@@ -1,187 +1,189 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
-import { Button, Screen, Text, color, radius, space } from '@wassla/ui';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Button, ChipTabs, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
-import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatDateTime } from '../../lib/money-input';
-import { notificationPath } from './deep-link';
-import { fetchNotifications, markNotificationRead, type Notification } from './notifications-api';
+import { usePaged } from '../../lib/usePaged';
+import { useSimulation } from '../../api/EnvironmentProvider';
+import { Alert, BackButton, Failed, Loading, Note } from '../account/ui';
+import { useSession } from '../../auth/SessionProvider';
+import {
+  bodyKey,
+  groupOf,
+  GROUP_ORDER,
+  knownKind,
+  moneyChip,
+  notificationPath,
+  titleKey,
+  type Notification,
+  type NotificationGroup,
+} from './look';
+import { notificationPath as deepLinkPath } from './deep-link';
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from './notifications-api';
 
-type State =
-  | { kind: 'loading' }
-  | {
-      kind: 'ready';
-      items: Notification[];
-      nextCursor: string | null;
-      unreadCount: number;
-      loadingMore: boolean;
-    }
-  | { kind: 'failed'; messageKey: MessageKey };
+type LegacyNotification = Notification & {
+  title?: string;
+  body?: string;
+  read_at?: string | null;
+  deep_link?: string | null;
+};
 
-/** M-20 in-app inbox: order updates and reminders, newest first. */
+type Filter = 'all' | 'unread';
+
+/**
+ * SC-43 Notification centre: everything the app told the seller, grouped, newest first.
+ * Tapping an item marks it read and opens its screen through `onOpenPath` (an unknown
+ * screen only marks it read).
+ */
 export function NotificationsScreen({
-  onBack,
+  onOpenPath,
   onOpen,
+  onCreateLink,
+  onBack,
 }: {
-  onBack: () => void;
-  /** Receives an app path such as `/orders/<id>`, or nothing for an unknown link. */
+  onOpenPath?: (path: string) => void;
   onOpen?: (path: string) => void;
+  onCreateLink?: () => void;
+  onBack?: () => void;
 }) {
+  const openPath = onOpenPath ?? onOpen;
   const client = useApi();
   const { signOut } = useSession();
   const { t, lang } = useI18n();
-  const [state, setState] = useState<State>({ kind: 'loading' });
-  const [markError, setMarkError] = useState(false);
-  // Ignores a page that arrives after the screen left or the list reloaded.
-  const generation = useRef(0);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [allMarked, setAllMarked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // One key per notification, and one for "mark all"; a retry reuses it until it succeeds.
+  const keys = useRef(new Map<string, string>());
 
-  const loadFirst = useCallback(async () => {
-    const mine = ++generation.current;
-    setState({ kind: 'loading' });
-    setMarkError(false);
-    const result = await fetchNotifications(client);
-    if (mine !== generation.current) return;
-    if (result.ok) {
-      setState({
-        kind: 'ready',
-        items: result.items,
-        nextCursor: result.nextCursor,
-        unreadCount: result.unreadCount,
-        loadingMore: false,
-      });
-    } else if (result.unauthenticated) {
-      signOut();
-    } else {
-      setState({ kind: 'failed', messageKey: result.messageKey });
+  const simulation = useSimulation();
+
+  const fetchPage = useCallback(
+    (cursor?: string) =>
+      fetchNotifications(client, lang, { unread: filter === 'unread', cursor }, setUnreadCount),
+    [client, lang, filter],
+  );
+  const list = usePaged(fetchPage);
+
+  const keyFor = (name: string): string => {
+    const existing = keys.current.get(name);
+    if (existing) return existing;
+    const fresh = newIdempotencyKey();
+    keys.current.set(name, fresh);
+    return fresh;
+  };
+
+  const isRead = (item: Notification) =>
+    item.read || (item as LegacyNotification).read_at != null || readIds.has(item.id);
+
+  const markOne = async (item: Notification) => {
+    if (isRead(item)) return;
+    const result = await markNotificationRead(client, lang, item.id, keyFor(item.id));
+    if (!result.ok) {
+      if (result.unauthenticated) signOut();
+      else setError(result.messageKey);
+      return;
     }
-  }, [client, signOut]);
-
-  useEffect(() => {
-    void loadFirst();
-    return () => {
-      generation.current++;
-    };
-  }, [loadFirst]);
-
-  const loadMore = async () => {
-    if (state.kind !== 'ready' || state.nextCursor === null || state.loadingMore) return;
-    const { items, nextCursor, unreadCount } = state;
-    const mine = generation.current;
-    setState({ kind: 'ready', items, nextCursor, unreadCount, loadingMore: true });
-    const result = await fetchNotifications(client, nextCursor);
-    if (mine !== generation.current) return;
-    if (result.ok) {
-      setState({
-        kind: 'ready',
-        items: [...items, ...result.items],
-        nextCursor: result.nextCursor,
-        unreadCount: result.unreadCount,
-        loadingMore: false,
-      });
-    } else if (result.unauthenticated) {
-      signOut();
-    } else {
-      setState({ kind: 'ready', items, nextCursor, unreadCount, loadingMore: false });
-    }
+    keys.current.delete(item.id);
+    setReadIds((current) => new Set(current).add(item.id));
+    setUnreadCount((count) => (count === null ? count : Math.max(0, count - 1)));
   };
 
   const open = (item: Notification) => {
-    if (item.read_at === null) {
-      setMarkError(false);
-      // Optimistic: the row is read at once; a failure puts it back.
-      setState((current) =>
-        current.kind === 'ready'
-          ? {
-              ...current,
-              items: current.items.map((n) =>
-                n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n,
-              ),
-              unreadCount: Math.max(0, current.unreadCount - 1),
-            }
-          : current,
-      );
-      void markNotificationRead(client, item.id, newIdempotencyKey()).then((result) => {
-        if (result.ok) return;
-        if (result.unauthenticated) {
-          signOut();
-          return;
-        }
-        setMarkError(true);
-        setState((current) =>
-          current.kind === 'ready'
-            ? {
-                ...current,
-                items: current.items.map((n) => (n.id === item.id ? item : n)),
-                unreadCount: current.unreadCount + 1,
-              }
-            : current,
-        );
-      });
-    }
-    const path = notificationPath(item.deep_link);
-    if (path !== null && onOpen !== undefined) onOpen(path);
+    setError(null);
+    setAllMarked(false);
+    const path = item.target
+      ? notificationPath(item.target)
+      : deepLinkPath((item as LegacyNotification).deep_link ?? null);
+    void markOne(item);
+    if (path) openPath?.(path);
   };
 
-  const empty = state.kind === 'ready' && state.items.length === 0;
+  const markAll = async () => {
+    setBusy(true);
+    setError(null);
+    setAllMarked(false);
+    const result = await markAllNotificationsRead(client, lang, keyFor('read-all'));
+    setBusy(false);
+    if (!result.ok) {
+      if (result.unauthenticated) signOut();
+      else setError(result.messageKey);
+      return;
+    }
+    keys.current.delete('read-all');
+    setAllMarked(true);
+    setReadIds(new Set());
+    setUnreadCount(0);
+    void list.reload();
+  };
+
+  const items = list.state.kind === 'ready' ? list.state.items : [];
+  const empty = list.state.kind === 'ready' && items.length === 0;
+  const grouped = GROUP_ORDER.map((group) => ({
+    group,
+    rows: items.filter((item) => groupOf(item, isRead(item)) === group),
+  })).filter((entry) => entry.rows.length > 0);
 
   return (
     <Screen>
-      <Button
-        label={t('notifications.back')}
-        variant="quiet"
-        onPress={onBack}
-        testID="back-from-notifications"
-      />
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s3 }}>
-        <Text variant="title-l">{t('notifications.title')}</Text>
-        {state.kind === 'ready' && state.unreadCount > 0 ? (
+      <BackButton onBack={onBack} />
+      <Text variant="title-l" accessibilityRole="header">
+        {t('account.notifications.title')}
+      </Text>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
+        {unreadCount !== null && unreadCount > 0 ? (
           <Text tone="secondary" testID="notifications-unread">
-            {t('notifications.unread', { count: state.unreadCount })}
+            {t('account.notifications.unreadCount', { count: unreadCount })}
           </Text>
         ) : null}
       </View>
 
-      {state.kind === 'loading' ? (
-        <View
-          testID="notifications-loading"
-          accessibilityRole="progressbar"
-          style={{ flexDirection: 'row', gap: space.s2, alignItems: 'center' }}
-        >
-          <ActivityIndicator color={color.actionPrimary} />
-          <Text tone="secondary">{t('notifications.loading')}</Text>
-        </View>
+      <ChipTabs
+        testID="notifications-filter"
+        accessibilityLabel={t('account.notifications.filter.label')}
+        active={filter}
+        onSelect={(key) => setFilter(key as Filter)}
+        items={[
+          { key: 'all', label: t('account.notifications.filter.all') },
+          { key: 'unread', label: t('account.notifications.filter.unread') },
+        ]}
+      />
+
+      <Button
+        label={t('account.notifications.markAll')}
+        variant="secondary"
+        disabled={unreadCount === 0}
+        loading={busy}
+        onPress={() => void markAll()}
+        testID="mark-all-read"
+      />
+
+      {error ? <Alert testID="notifications-mark-error" text={t(error)} /> : null}
+      {allMarked ? (
+        <Note testID="notifications-all-marked" text={t('account.notifications.markAllDone')} />
       ) : null}
 
-      {state.kind === 'failed' ? (
-        <View style={{ gap: space.s3 }}>
-          <View
-            accessibilityRole="alert"
-            style={{
-              padding: space.s3,
-              borderRadius: radius.md,
-              backgroundColor: color.dangerBackground,
-            }}
-          >
-            <Text tone="danger" testID="notifications-error">
-              {t(state.messageKey)}
-            </Text>
-          </View>
-          <Button
-            label={t('notifications.action.retry')}
-            variant="secondary"
-            onPress={() => void loadFirst()}
-            testID="retry-notifications"
-          />
-        </View>
+      {list.state.kind === 'loading' ? (
+        <Loading testID="notifications-loading" text={t('account.notifications.loading')} />
       ) : null}
-
-      {markError ? (
-        <Text tone="danger" testID="notifications-mark-error">
-          {t('notifications.error.markRead')}
-        </Text>
+      {list.state.kind === 'failed' ? (
+        <Failed
+          testID="notifications-error"
+          retryTestID="retry-notifications"
+          text={t(list.state.messageKey)}
+          onRetry={() => void list.reload()}
+        />
       ) : null}
 
       {empty ? (
@@ -194,67 +196,150 @@ export function NotificationsScreen({
             backgroundColor: color.surface,
           }}
         >
-          <Text variant="heading">{t('notifications.empty.title')}</Text>
-          <Text tone="secondary">{t('notifications.empty.body')}</Text>
+          <Text variant="heading">
+            {t(
+              filter === 'all'
+                ? 'account.notifications.empty.title'
+                : 'account.notifications.emptyUnread.title',
+            )}
+          </Text>
+          <Text tone="secondary">
+            {t(
+              filter === 'all'
+                ? 'account.notifications.empty.body'
+                : 'account.notifications.emptyUnread.body',
+            )}
+          </Text>
+          {filter === 'all' && onCreateLink ? (
+            <Button
+              label={t('account.notifications.empty.action')}
+              onPress={onCreateLink}
+              testID="notifications-create-link"
+            />
+          ) : null}
         </View>
       ) : null}
 
-      {state.kind === 'ready'
-        ? state.items.map((item) => (
-            <Pressable
+      {grouped.map(({ group, rows }) => (
+        <GroupSection key={group} group={group}>
+          {rows.map((item) => (
+            <Row
               key={item.id}
-              testID={`notification-${item.id}`}
-              accessibilityRole="button"
-              onPress={() => open(item)}
-              style={({ pressed }) => ({
-                gap: space.s1,
-                padding: space.s4,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: color.borderSubtle,
-                backgroundColor: pressed ? color.actionSubtle : color.surfaceRaised,
-              })}
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  gap: space.s3,
-                }}
-              >
-                <Text variant="heading">{item.title}</Text>
-                {item.read_at === null ? (
-                  <View
-                    accessible
-                    accessibilityLabel={t('notifications.unreadLabel')}
-                    testID={`unread-${item.id}`}
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: radius.full,
-                      backgroundColor: color.actionPrimary,
-                      marginTop: space.s2,
-                    }}
-                  />
-                ) : null}
-              </View>
-              <Text tone="secondary">{item.body}</Text>
-              <Text variant="caption" tone="muted">
-                {formatDateTime(item.created_at, lang)}
-              </Text>
-            </Pressable>
-          ))
-        : null}
+              item={item}
+              read={isRead(item)}
+              simulation={simulation}
+              onOpen={() => open(item)}
+            />
+          ))}
+        </GroupSection>
+      ))}
 
-      {state.kind === 'ready' && state.nextCursor !== null ? (
+      {list.state.kind === 'ready' && list.state.nextCursor !== null ? (
         <Button
-          label={t('notifications.action.more')}
+          label={t('account.notifications.more')}
           variant="secondary"
-          onPress={() => void loadMore()}
-          loading={state.loadingMore}
+          loading={list.state.loadingMore}
+          onPress={() => void list.loadMore()}
           testID="more-notifications"
         />
       ) : null}
     </Screen>
+  );
+}
+
+function GroupSection({
+  group,
+  children,
+}: {
+  group: NotificationGroup;
+  children: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <View testID={`notifications-group-${group}`} style={{ gap: space.s2 }}>
+      <Text variant="heading" accessibilityRole="header">
+        {t(`account.notifications.group.${group}` as MessageKey)}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function Row({
+  item,
+  read,
+  simulation,
+  onOpen,
+}: {
+  item: Notification;
+  read: boolean;
+  simulation: boolean;
+  onOpen: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const legacy = item as LegacyNotification;
+  const kind = knownKind(item.kind ?? 'SYSTEM');
+  const chip = moneyChip(kind);
+  const params = item.params ?? {};
+  const title = legacy.title ?? t(titleKey(kind));
+  const body =
+    legacy.body ?? t(bodyKey(kind), { ref: params['ref'] ?? t('account.notify.yourOrder') });
+  const amount = params['amount'];
+  const when = formatDateTime(item.created_at, lang);
+  return (
+    <Pressable
+      testID={`notification-${item.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${read ? '' : `${t('account.notifications.new')}. `}${title}. ${body}`}
+      onPress={onOpen}
+      style={({ pressed }) => ({
+        gap: space.s2,
+        minHeight: 48,
+        padding: space.s4,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: read ? color.borderSubtle : color.actionPrimary,
+        backgroundColor: pressed ? color.actionSubtle : color.surfaceRaised,
+      })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
+        {!read ? (
+          <View testID={`unread-${item.id}`} style={{ flexDirection: 'row', gap: space.s1 }}>
+            <Text variant="caption" tone="danger" aria-hidden>
+              ●
+            </Text>
+            <Text variant="caption" tone="danger">
+              {t('account.notifications.new')}
+            </Text>
+          </View>
+        ) : null}
+        <Text variant="heading">{title}</Text>
+      </View>
+      <Text tone="secondary">{body}</Text>
+      {amount ? (
+        <Text tone="secondary">{t('account.notifications.amount', { amount })}</Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s2 }}>
+        {chip ? (
+          <StatusChip
+            label={t(chip.key)}
+            tone="success"
+            glyph={chip.glyph}
+            testID={`money-chip-${item.id}`}
+          />
+        ) : null}
+        {simulation ? (
+          <StatusChip
+            label={t('account.notifications.simulation')}
+            tone="warning"
+            glyph="◆"
+            testID={`simulation-${item.id}`}
+          />
+        ) : null}
+        <Text variant="caption" tone="muted">
+          {when}
+        </Text>
+      </View>
+    </Pressable>
   );
 }

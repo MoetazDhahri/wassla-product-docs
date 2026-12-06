@@ -19,6 +19,7 @@ packages/voice/
 
 # Generated and vendored files.
 packages/api-client/src/schema.d.ts
+packages/api-client/src/schema-all.d.ts
 **/dist/
 node_modules/
 pnpm-lock.yaml

@@ -84,7 +84,7 @@ export async function respondToDispute(
         path: { id },
         header: { 'Idempotency-Key': idempotencyKey },
       },
-      body: { text },
+      body: { text } as never,
     });
     if (data) return { ok: true, dispute: data };
     return describe(error, response.status, 'disputes.reply.error');

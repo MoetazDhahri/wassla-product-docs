@@ -1,5 +1,16 @@
 import type { Lang } from '@wassla/ui';
 import { buyerArTN, buyerEn, buyerFr } from './buyer-messages';
+import { buyerPayArTN, buyerPayEn, buyerPayFr } from './buyer-pay-messages';
+import { walletArTN, walletEn, walletFr } from './wallet-messages';
+import { verificationArTN, verificationEn, verificationFr } from './verification-messages';
+import { fulfilmentArTN, fulfilmentEn, fulfilmentFr } from './fulfilment-messages';
+import { cardsArTN, cardsEn, cardsFr } from './cards-messages';
+import { booksArTN, booksEn, booksFr } from './books-messages';
+import { passportArTN, passportEn, passportFr } from './passport-messages';
+import { accountArTN, accountEn, accountFr } from './account-messages';
+import { crowdfundingArTN, crowdfundingEn, crowdfundingFr } from './crowdfunding-messages';
+import { uploadArTN, uploadEn, uploadFr } from './upload-messages';
+import { navArTN, navEn, navFr } from './nav-messages';
 
 /**
  * Copy for the seller app. English is the working source, French is a draft for
@@ -269,6 +280,12 @@ const en = {
   'settings.notifications.push': 'Push notifications',
   'settings.notifications.sms': 'SMS',
   'settings.notifications.email': 'Email',
+  'settings.notifications.locked':
+    'Security, money and dispute messages are always sent. You can still change the optional channels.',
+  'settings.textSize.title': 'Text size',
+  'settings.textSize.normal': 'Normal',
+  'settings.textSize.large': 'Large',
+  'settings.textSize.xlarge': 'Extra large',
   'settings.error.load': 'We could not load this. Nothing changed. Try again.',
   'settings.error.offline': 'No internet. Try again when you are online.',
   'settings.error.saveFailed': 'We could not save. Nothing was changed. Try again.',
@@ -316,6 +333,17 @@ const en = {
   'transactions.error.offline':
     'No internet. Your transactions are safe. Try again when you are online.',
   ...buyerEn,
+  ...navEn,
+  ...buyerPayEn,
+  ...uploadEn,
+  ...walletEn,
+  ...verificationEn,
+  ...fulfilmentEn,
+  ...cardsEn,
+  ...booksEn,
+  ...passportEn,
+  ...accountEn,
+  ...crowdfundingEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -593,6 +621,12 @@ const fr: Record<MessageKey, string> = {
   'settings.notifications.push': 'Notifications push',
   'settings.notifications.sms': 'SMS',
   'settings.notifications.email': 'E-mail',
+  'settings.notifications.locked':
+    'Les messages de sécurité, d’argent et de litige sont toujours envoyés. Vous pouvez changer les canaux facultatifs.',
+  'settings.textSize.title': 'Taille du texte',
+  'settings.textSize.normal': 'Normale',
+  'settings.textSize.large': 'Grande',
+  'settings.textSize.xlarge': 'Très grande',
   'settings.error.load': 'Nous n’avons pas pu charger ceci. Rien n’a changé. Réessayez.',
   'settings.error.offline': 'Pas d’internet. Réessayez une fois en ligne.',
   'settings.error.saveFailed': 'Nous n’avons pas pu enregistrer. Rien n’a été modifié. Réessayez.',
@@ -646,6 +680,17 @@ const fr: Record<MessageKey, string> = {
   'transactions.error.offline':
     'Pas d’internet. Vos transactions sont en sécurité. Réessayez une fois en ligne.',
   ...buyerFr,
+  ...navFr,
+  ...buyerPayFr,
+  ...uploadFr,
+  ...walletFr,
+  ...verificationFr,
+  ...fulfilmentFr,
+  ...cardsFr,
+  ...booksFr,
+  ...passportFr,
+  ...accountFr,
+  ...crowdfundingFr,
 };
 
 // [CONFIRM] every string below needs native Tunisian review.
@@ -905,6 +950,12 @@ const arTN: Record<MessageKey, string> = {
   'settings.notifications.push': 'إشعارات التطبيق',
   'settings.notifications.sms': 'رسائل SMS',
   'settings.notifications.email': 'الإيميل',
+  'settings.notifications.locked':
+    'رسائل الأمان والفلوس والنزاعات تتبعت ديما. تنجم تبدل القنوات الاختيارية.',
+  'settings.textSize.title': 'حجم الخط',
+  'settings.textSize.normal': 'عادي',
+  'settings.textSize.large': 'كبير',
+  'settings.textSize.xlarge': 'كبير برشا',
   'settings.error.load': 'ما نجمناش نحمّلو هذا. ما تبدّل حتى شي. عاود.',
   'settings.error.offline': 'ما فماش إنترنت. عاود وين ترجع أونلاين.',
   'settings.error.saveFailed': 'ما نجمناش نحفظو. ما تبدّل حتى شي. عاود.',
@@ -951,6 +1002,17 @@ const arTN: Record<MessageKey, string> = {
   'transactions.error.generic': 'ما نجمناش نحمّلو المعاملات متاعك. ما تبدّل حتى شي. عاود.',
   'transactions.error.offline': 'ما فماش إنترنت. المعاملات متاعك في أمان. عاود وين ترجع أونلاين.',
   ...buyerArTN,
+  ...navArTN,
+  ...buyerPayArTN,
+  ...uploadArTN,
+  ...walletArTN,
+  ...verificationArTN,
+  ...fulfilmentArTN,
+  ...cardsArTN,
+  ...booksArTN,
+  ...passportArTN,
+  ...accountArTN,
+  ...crowdfundingArTN,
 };
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, fr, 'ar-TN': arTN };

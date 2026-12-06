@@ -3,14 +3,16 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
-import { Identifier } from '../../components/Identifier';
-import { displayGlyph } from '../../components/glyphs';
 import { useI18n } from '../../i18n/I18nProvider';
-import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
-import { formatDate, formatDateTime, formatEuro } from '../../lib/money-input';
+import { formatDateTime, formatEuro } from '../../lib/money-input';
+import type { PhotoPicker } from '../../lib/uploads';
+import { Card, Row } from '../fulfilment/Bits';
+import { DeclareDeliverySheet } from '../fulfilment/DeclareDeliverySheet';
+import { formatLeft, shipByIso } from '../fulfilment/deadlines';
+import { fetchDisputes, type SellerDispute } from '../fulfilment/fulfilment-api';
 import { fetchOrder, type Order, type OrderEvent } from './fetch-orders';
-import { actorLabelKey, eventLabelKey, orderNextKey, orderStateLook } from './look';
+import { actorLabelKey, eventLabelKey, orderStateLook } from './look';
 
 type State =
   | { kind: 'loading' }
@@ -18,7 +20,23 @@ type State =
   | { kind: 'failed'; messageKey: MessageKey };
 
 /** One order: where it stands now, and the full history of what happened, oldest first. */
-export function OrderDetailScreen({ orderId, onBack }: { orderId: string; onBack: () => void }) {
+export function OrderDetailScreen({
+  orderId,
+  onBack,
+  onShip,
+  onOpenDispute,
+  pickPhoto,
+  now,
+}: {
+  orderId: string;
+  onBack: () => void;
+  /** Opens SC-17 for this order. The link shows only for a paid order. */
+  onShip?: (orderId: string) => void;
+  /** Opens the dispute (SC-18) of this order. The link shows only when one exists. */
+  onOpenDispute?: (disputeId: string) => void;
+  pickPhoto?: PhotoPicker;
+  now?: number;
+}) {
   const client = useApi();
   const { signOut } = useSession();
   const { t } = useI18n();
@@ -48,7 +66,6 @@ export function OrderDetailScreen({ orderId, onBack }: { orderId: string; onBack
 
   return (
     <Screen>
-      <SimulationNotice />
       <Button
         label={t('orders.detail.back')}
         variant="quiet"
@@ -90,55 +107,60 @@ export function OrderDetailScreen({ orderId, onBack }: { orderId: string; onBack
         </View>
       ) : null}
 
-      {state.kind === 'ready' ? <Detail order={state.order} events={state.events} /> : null}
+      {state.kind === 'ready' ? (
+        <Detail
+          order={state.order}
+          events={state.events}
+          onShip={onShip}
+          onOpenDispute={onOpenDispute}
+          pickPhoto={pickPhoto}
+          nowMs={now ?? Date.now()}
+          onChanged={() => void load()}
+        />
+      ) : null}
     </Screen>
   );
 }
 
-function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
+function Detail({
+  order,
+  events,
+  onShip,
+  onOpenDispute,
+  pickPhoto,
+  nowMs,
+  onChanged,
+}: {
+  order: Order;
+  events: OrderEvent[];
+  onShip: ((orderId: string) => void) | undefined;
+  onOpenDispute: ((disputeId: string) => void) | undefined;
+  pickPhoto: PhotoPicker | undefined;
+  nowMs: number;
+  onChanged: () => void;
+}) {
   const { t, lang } = useI18n();
+  const client = useApi();
+  const [declaring, setDeclaring] = useState(false);
+  const [dispute, setDispute] = useState<SellerDispute | null>(null);
+  const disputed = order.state === 'DISPUTED' || events.some((e) => e.type === 'order.disputed');
+  const shipBy = order.state === 'PAID_HELD' ? shipByIso(events) : null;
+  const shippedEvent = events.find((e) => e.type === 'order.shipped');
+
+  // The contract has no "dispute of this order" call, so the list is searched for it.
+  useEffect(() => {
+    if (!disputed || !onOpenDispute) return;
+    let current = true;
+    void fetchDisputes(client, lang).then((result) => {
+      if (!current || !result.ok) return;
+      setDispute(result.items.find((item) => item.order_id === order.id) ?? null);
+    });
+    return () => {
+      current = false;
+    };
+  }, [client, lang, disputed, onOpenDispute, order.id]);
+
   const look = orderStateLook(order.state);
-  const nextKey = orderNextKey(order.state);
-  let nextLine: string | undefined;
-  if (nextKey !== undefined) {
-    if (nextKey === 'orders.detail.next.RELEASED') {
-      // The fee is only known once the order is released; never print €0.00.
-      nextLine =
-        order.fee_minor === null
-          ? t('orders.detail.next.RELEASED.unknownFee')
-          : t(nextKey, { fee: formatEuro(order.fee_minor, lang) });
-    } else if (nextKey === 'orders.detail.next.PAID_HELD') {
-      // The catalog sentence names the deadline; say it when the order has one.
-      nextLine = order.ship_by
-        ? t(nextKey, { date: formatDate(order.ship_by, lang) })
-        : t('orders.detail.next.PAID_HELD.noDate');
-    } else if (nextKey === 'orders.detail.next.DELIVERED_PENDING') {
-      nextLine = order.confirm_deadline
-        ? t(nextKey, { date: formatDate(order.confirm_deadline, lang) })
-        : t('orders.detail.next.DELIVERED_PENDING.noDate');
-    } else if (nextKey === 'orders.detail.noFee') {
-      // The contract has no PARTIALLY_REFUNDED state: a partial refund is
-      // REFUNDED with less than the total back. Claiming "the full amount"
-      // there would be wrong, so the sentence follows the amount.
-      const refunded = order.refunded_minor;
-      if (refunded === undefined || refunded <= 0) {
-        nextLine = undefined;
-      } else if (refunded >= order.total_minor) {
-        nextLine = t('orders.detail.noFee');
-      } else if (typeof order.net_minor === 'number') {
-        nextLine = t('orders.detail.next.partialRefund', {
-          refunded: formatEuro(refunded, lang),
-          kept: formatEuro(order.net_minor, lang),
-        });
-      } else {
-        nextLine = t('orders.detail.next.partialRefund.unknownNet', {
-          refunded: formatEuro(refunded, lang),
-        });
-      }
-    } else {
-      nextLine = t(nextKey);
-    }
-  }
   // The API returns the timeline in order; sorting keeps it right if that ever changes.
   const timeline = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
@@ -148,14 +170,9 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
       <StatusChip
         label={t(look.labelKey)}
         tone={look.tone}
-        glyph={displayGlyph(look.glyph, lang)}
+        glyph={look.glyph}
         testID="order-state"
       />
-      {nextLine === undefined ? null : (
-        <Text tone="secondary" testID="order-next">
-          {nextLine}
-        </Text>
-      )}
 
       <View
         testID="order-summary"
@@ -166,28 +183,6 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
           backgroundColor: color.surface,
         }}
       >
-        {order.item_title === undefined ? null : (
-          <SummaryRow
-            label={t('orders.detail.item')}
-            value={
-              order.quantity === undefined
-                ? order.item_title
-                : `${order.item_title} × ${order.quantity}`
-            }
-          />
-        )}
-        {order.unit_price_minor === undefined ? null : (
-          <SummaryRow
-            label={t('orders.detail.unitPrice')}
-            value={formatEuro(order.unit_price_minor, lang)}
-          />
-        )}
-        {order.shipping_minor === undefined ? null : (
-          <SummaryRow
-            label={t('orders.detail.shipping')}
-            value={formatEuro(order.shipping_minor, lang)}
-          />
-        )}
         <SummaryRow label={t('orders.detail.total')} value={formatEuro(order.total_minor, lang)} />
         <SummaryRow
           label={t('orders.detail.placed')}
@@ -199,59 +194,58 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
         />
       </View>
 
-      <Text variant="heading">{t('orders.detail.receipt')}</Text>
-      <View
-        testID="order-receipt"
-        style={{
-          gap: space.s2,
-          padding: space.s4,
-          borderRadius: radius.lg,
-          backgroundColor: color.surface,
-        }}
-      >
-        <SummaryRow
-          label={t('orders.detail.orderNumber')}
-          value={order.public_ref}
-          testID="receipt-order-number"
-          identifier
+      {shipBy ? (
+        <Text variant="label" testID="order-ship-by">
+          {t('fulfilment.ship.deadline', {
+            date: formatDateTime(shipBy, lang),
+            left: formatLeft(t, shipBy, nowMs),
+          })}
+        </Text>
+      ) : null}
+
+      {order.state === 'PAID_HELD' && onShip ? (
+        <Button
+          label={t('fulfilment.order.action.ship')}
+          onPress={() => onShip(order.id)}
+          testID="order-ship"
         />
-        {order.released_at === undefined || order.released_at === null ? null : (
-          <SummaryRow
-            label={t('orders.detail.released')}
-            value={formatDateTime(order.released_at, lang)}
-            testID="receipt-released"
-          />
-        )}
-        {order.refunded_minor !== undefined && order.refunded_minor > 0 ? (
-          <SummaryRow
-            label={t('orders.detail.refunded')}
-            value={formatEuro(order.refunded_minor, lang)}
-            testID="receipt-refunded"
-          />
-        ) : null}
-        {order.refunded_minor !== undefined && order.refunded_minor >= order.total_minor ? (
-          // A fully refunded order charges no fee (BR-FEE-06).
-          <Text tone="secondary" testID="receipt-no-fee">
-            {t('orders.detail.noFee')}
-          </Text>
-        ) : order.fee_minor === null || order.fee_minor === undefined ? (
-          // The fee is not known until release (BR-FEE-01); say so rather than
-          // showing a zero that would be wrong.
-          <Text tone="secondary" testID="receipt-fee-pending">
-            {t('orders.detail.feePending')}
-          </Text>
-        ) : (
-          <>
-            <SummaryRow label={t('orders.detail.fee')} value={formatEuro(order.fee_minor, lang)} />
-            {order.net_minor === null || order.net_minor === undefined ? null : (
-              <SummaryRow
-                label={t('orders.detail.net')}
-                value={formatEuro(order.net_minor, lang)}
-              />
+      ) : null}
+
+      {order.state === 'SHIPPED' && !declaring ? (
+        <Button
+          label={t('fulfilment.order.action.declare')}
+          onPress={() => setDeclaring(true)}
+          testID="order-declare"
+        />
+      ) : null}
+      {order.state === 'SHIPPED' && declaring ? (
+        <DeclareDeliverySheet
+          order={order}
+          pickPhoto={pickPhoto}
+          onClose={() => setDeclaring(false)}
+          onDeclared={() => {
+            setDeclaring(false);
+            onChanged();
+          }}
+        />
+      ) : null}
+
+      {shippedEvent ? <ShippingProof event={shippedEvent} /> : null}
+
+      {dispute && onOpenDispute ? (
+        <Card testID="order-dispute" title={t('fulfilment.order.dispute.title')} tone="notice">
+          <Text>{t('fulfilment.order.dispute.body')}</Text>
+          <Button
+            label={t(
+              dispute.can_respond
+                ? 'fulfilment.dispute.action.reply'
+                : 'fulfilment.order.action.openDispute',
             )}
-          </>
-        )}
-      </View>
+            onPress={() => onOpenDispute(dispute.id)}
+            testID="order-open-dispute"
+          />
+        </Card>
+      ) : null}
 
       <Text variant="heading">{t('orders.detail.timeline')}</Text>
       <View testID="order-timeline" style={{ gap: space.s3 }}>
@@ -277,25 +271,43 @@ function Detail({ order, events }: { order: Order; events: OrderEvent[] }) {
   );
 }
 
-function SummaryRow({
-  label,
-  value,
-  testID,
-  identifier = false,
-}: {
-  label: string;
-  value: string;
-  testID?: string;
-  /** True for machine text such as an order reference. */
-  identifier?: boolean;
-}) {
+/**
+ * The shipping proof saved with the order. The contract does not return it as fields, so the
+ * carrier and tracking number show only when the shipped event carries them.
+ */
+function ShippingProof({ event }: { event: OrderEvent }) {
+  const { t, lang } = useI18n();
+  const carrier = typeof event.payload['carrier'] === 'string' ? event.payload['carrier'] : null;
+  const tracking =
+    typeof event.payload['tracking_number'] === 'string' ? event.payload['tracking_number'] : null;
   return (
-    <View
-      {...(testID === undefined ? {} : { testID })}
-      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}
-    >
+    <Card testID="order-shipping-proof" title={t('fulfilment.order.shipping.title')}>
+      <Text>
+        {t('fulfilment.order.shipping.shippedOn', { date: formatDateTime(event.created_at, lang) })}
+      </Text>
+      {carrier ? (
+        <Row
+          label={t('fulfilment.order.shipping.carrier')}
+          value={
+            ['LA_POSTE', 'ARAMEX', 'DHL', 'OTHER'].includes(carrier)
+              ? t(`fulfilment.carrier.${carrier}` as MessageKey)
+              : carrier
+          }
+        />
+      ) : null}
+      {tracking ? <Row label={t('fulfilment.order.shipping.tracking')} value={tracking} /> : null}
+      <Text variant="caption" tone="muted">
+        {t('fulfilment.order.shipping.saved')}
+      </Text>
+    </Card>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 }}>
       <Text tone="secondary">{label}</Text>
-      {identifier ? <Identifier>{value}</Identifier> : <Text>{value}</Text>}
+      <Text>{value}</Text>
     </View>
   );
 }

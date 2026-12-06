@@ -45,7 +45,7 @@ export function LinkDetailScreen({ linkId, onBack }: { linkId: string; onBack: (
   const loadLink = useCallback(async () => {
     const mine = ++generation.current;
     setLoad({ kind: 'loading' });
-    const result = await fetchLink(client, linkId, lang);
+    const result = await fetchLink(client, linkId);
     if (mine !== generation.current) return;
     if (result.ok) setLoad({ kind: 'ready', link: result.link });
     else if (result.unauthenticated) signOut();

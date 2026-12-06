@@ -7,11 +7,9 @@ export default function Notifications() {
   return (
     <AuthGate>
       <NotificationsScreen
-        onBack={() => router.back()}
-        onOpen={(path) => {
-          const id = path.replace('/orders/', '');
-          router.push({ pathname: '/orders/[id]', params: { id } });
-        }}
+        onOpenPath={(path) => router.push(path as never)}
+        onCreateLink={() => router.push('/links/new')}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       />
     </AuthGate>
   );

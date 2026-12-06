@@ -265,7 +265,7 @@ describe('HomeScreen', () => {
 });
 
 describe('TransactionsScreen', () => {
-  const list = () => <TransactionsScreen />;
+  const list = () => <TransactionsScreen initialView="orders" />;
 
   it('lists transactions newest first from the API with a page size', async () => {
     const fetchMock = api({});

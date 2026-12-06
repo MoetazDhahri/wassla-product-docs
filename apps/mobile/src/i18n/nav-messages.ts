@@ -1,0 +1,77 @@
+/**
+ * Copy for the app chrome: the bottom tab bar and the top bar. Merged into
+ * `messages.ts`. French is a draft for native review and every darija (ar-TN)
+ * string is [CONFIRM] until a native Tunisian speaker reviews it.
+ */
+export const navEn = {
+  'chrome.tabs.label': 'Main sections',
+  'chrome.tab.home': 'Home',
+  'chrome.tab.orders': 'Orders',
+  'chrome.tab.newLink': 'New link',
+  'chrome.tab.wallet': 'Wallet',
+  'chrome.tab.assistant': 'Assistant',
+  'chrome.top.notifications': 'Notifications',
+  'chrome.top.unread': '{count} unread notifications',
+  'chrome.top.account': 'Account and settings',
+  'home.tools.withdraw': 'Withdraw',
+  'home.tools.topUp': 'Top up',
+  'home.tools.askWassla': 'Ask Wassla',
+  'home.tools.title': 'Tools',
+  'home.tools.books': 'Books',
+  'home.tools.inventory': 'Stock',
+  'home.tools.customers': 'Customers',
+  'home.tools.disputes': 'Problems',
+  'home.tools.passport': 'Passport',
+  'home.tools.scores': 'Scores',
+  'home.tools.cards': 'Card',
+  'home.tools.campaigns': 'Campaigns',
+};
+
+export const navFr: Record<keyof typeof navEn, string> = {
+  'chrome.tabs.label': 'Sections principales',
+  'chrome.tab.home': 'Accueil',
+  'chrome.tab.orders': 'Commandes',
+  'chrome.tab.newLink': 'Nouveau lien',
+  'chrome.tab.wallet': 'Portefeuille',
+  'chrome.tab.assistant': 'Assistant',
+  'chrome.top.notifications': 'Notifications',
+  'chrome.top.unread': '{count} notifications non lues',
+  'chrome.top.account': 'Compte et réglages',
+  'home.tools.withdraw': 'Retirer',
+  'home.tools.topUp': 'Recharger',
+  'home.tools.askWassla': 'Demander à Wassla',
+  'home.tools.title': 'Outils',
+  'home.tools.books': 'Comptes',
+  'home.tools.inventory': 'Stock',
+  'home.tools.customers': 'Clients',
+  'home.tools.disputes': 'Litiges',
+  'home.tools.passport': 'Passeport',
+  'home.tools.scores': 'Scores',
+  'home.tools.cards': 'Carte',
+  'home.tools.campaigns': 'Cagnottes',
+};
+
+/** [CONFIRM] every string below needs native review. */
+export const navArTN: Record<keyof typeof navEn, string> = {
+  'chrome.tabs.label': 'الأقسام الرئيسية',
+  'chrome.tab.home': 'الرئيسية',
+  'chrome.tab.orders': 'الطلبات',
+  'chrome.tab.newLink': 'رابط جديد',
+  'chrome.tab.wallet': 'المحفظة',
+  'chrome.tab.assistant': 'المساعد',
+  'chrome.top.notifications': 'الإشعارات',
+  'chrome.top.unread': '{count} إشعارات ما تقراوش',
+  'chrome.top.account': 'الحساب والإعدادات',
+  'home.tools.withdraw': 'سحب',
+  'home.tools.topUp': 'شحن',
+  'home.tools.askWassla': 'اسأل وصلة',
+  'home.tools.title': 'الأدوات',
+  'home.tools.books': 'الحسابات',
+  'home.tools.inventory': 'السلعة',
+  'home.tools.customers': 'الحرفاء',
+  'home.tools.disputes': 'المشاكل',
+  'home.tools.passport': 'الباسبور',
+  'home.tools.scores': 'النقاط',
+  'home.tools.cards': 'الكارت',
+  'home.tools.campaigns': 'الحملات',
+};

@@ -1,5 +1,6 @@
 import createClient, { type Client } from 'openapi-fetch';
-import type { components, operations, paths } from './schema.js';
+// Live contract and approved-for-review proposals in one set of types: see scripts/join-openapi.mjs.
+import type { components, operations, paths } from './schema-all.js';
 
 export type { components, operations, paths };
 

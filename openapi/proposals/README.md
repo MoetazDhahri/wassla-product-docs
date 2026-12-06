@@ -188,3 +188,23 @@ Pool and fundraiser screens used to shape the campaign and pledge flows:
 [Finch fundraiser progress](https://mobbin.com/screens/4b8a9e52-c306-45ab-b4a3-300040470ace),
 [Commons challenge](https://mobbin.com/screens/4021a35a-09d4-4c63-9971-eafa2774b09c),
 [Substack pledge sheet](https://mobbin.com/screens/3f4dcd74-9b0f-4c34-b9ff-afc5c5702b98).
+
+## seller-operations.yaml
+
+31 operations for the seller screens that had no endpoint anywhere: verification status and
+documents, shipping and delivery declaration, the seller side of disputes, products and stock,
+collection batches, passport and scores, partner consents, notifications, signed-in devices,
+business profile and support. `POST /v1/consents` needs a step-up grant (`BR-SEC-11`). Scores
+are never a credit decision (`ADR-016`). Each operation names its owner in `x-owner`.
+
+Open questions: whether `x-in-catalog: false` operations are accepted into
+`05-api-and-events.md`; who owns inventory (P4 assumed); how long a collections batch stays
+approvable (24 hours assumed).
+
+## Change to the wallet proposal: upload purposes
+
+`UploadPurpose` in `wallet-cards-books-chat-bills-assistant.yaml` gained `kyc_document`,
+`shipping_proof`, `dispute_evidence`, `business_photo` and `campaign_cover`. The seller operations
+and crowdfunding screens upload photos for those reasons and the first three values (chat,
+Books evidence, voice) did not cover them. P2 owns the storage rules per purpose (retention,
+who may read, scanning).

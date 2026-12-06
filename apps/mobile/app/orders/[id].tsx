@@ -7,7 +7,14 @@ export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <AuthGate>
-      <OrderDetailScreen orderId={id} onBack={() => router.replace('/orders')} />
+      <OrderDetailScreen
+        orderId={id}
+        onBack={() => router.replace('/orders')}
+        onShip={(orderId) => router.push({ pathname: '/ship/[orderId]', params: { orderId } })}
+        onOpenDispute={(disputeId) =>
+          router.push({ pathname: '/disputes/[id]', params: { id: disputeId } })
+        }
+      />
     </AuthGate>
   );
 }

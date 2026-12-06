@@ -9,7 +9,7 @@ export default function Checkout() {
       slug={slug}
       autoLanguage
       onBack={() => router.replace({ pathname: '/p/[slug]', params: { slug } })}
-      onPlaced={(id) => router.replace({ pathname: '/o/[id]', params: { id } })}
+      onPlaced={(id) => router.replace({ pathname: '/o/[id]/pay', params: { id } })}
     />
   );
 }

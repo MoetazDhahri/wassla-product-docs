@@ -22,10 +22,8 @@ export default defineConfig({
     include: ['test/**/*.test.{ts,tsx}'],
     setupFiles: ['test/setup.ts'],
     css: false,
-    // Inside a test, a screen waits on several mocked round-trips. Vitest's
-    // 5 s default is the same budget as the 5 s async wait, so under CI load
-    // the test can time out before the wait reports which element is missing.
-    // Keep the per-test budget above the wait so the useful error wins.
+    // Keep the per-test budget above the async wait so the useful error wins.
     testTimeout: 15_000,
+    fileParallelism: false,
   },
 });

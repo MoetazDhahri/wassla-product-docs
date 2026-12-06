@@ -92,18 +92,27 @@ function api(options: {
 }
 
 function mount(fetchMock: ReturnType<typeof vi.fn>, lang: 'en' | 'fr' | 'ar-TN' = 'en') {
-  const onNavigate = vi.fn();
+  const links = {
+    onOpenProfile: vi.fn(),
+    onOpenPayout: vi.fn(),
+    onOpenVerification: vi.fn(),
+    onOpenConsents: vi.fn(),
+    onOpenSecurity: vi.fn(),
+    onOpenHelp: vi.fn(),
+    onOpenAbout: vi.fn(),
+    onOpenNotifications: vi.fn(),
+  };
   render(
     <SessionProvider initial={TOKENS}>
       <Harness fetchMock={fetchMock}>
         <I18nProvider initialLang={lang}>
           <CurrentLang />
-          <SettingsScreen onNavigate={onNavigate} />
+          <SettingsScreen {...links} />
         </I18nProvider>
       </Harness>
     </SessionProvider>,
   );
-  return { onNavigate };
+  return links;
 }
 
 async function ready(fetchMock: ReturnType<typeof vi.fn>, lang: 'en' | 'fr' | 'ar-TN' = 'en') {
@@ -283,10 +292,37 @@ describe('SettingsScreen', () => {
     await waitFor(() => expect(screen.getByTestId('signed-in').textContent).toBe('no'));
   });
 
-  it('switches section through the nav', async () => {
-    const { onNavigate } = await ready(api({}));
-    fireEvent.click(screen.getByTestId('section-nav-orders'));
-    expect(onNavigate).toHaveBeenCalledWith('orders');
+  it('links to the account screens', async () => {
+    const links = await ready(api({}));
+    const rows: [string, keyof typeof links][] = [
+      ['profile', 'onOpenProfile'],
+      ['payout', 'onOpenPayout'],
+      ['verification', 'onOpenVerification'],
+      ['consents', 'onOpenConsents'],
+      ['security', 'onOpenSecurity'],
+      ['help', 'onOpenHelp'],
+      ['about', 'onOpenAbout'],
+      ['notifications', 'onOpenNotifications'],
+    ];
+    for (const [id, handler] of rows) {
+      fireEvent.click(screen.getByTestId(`settings-link-${id}`));
+      expect(links[handler]).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('shows a link row only when its destination is wired', async () => {
+    render(
+      <SessionProvider initial={TOKENS}>
+        <Harness fetchMock={api({})}>
+          <I18nProvider>
+            <SettingsScreen onOpenHelp={vi.fn()} />
+          </I18nProvider>
+        </Harness>
+      </SessionProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('profile-card')).toBeTruthy());
+    expect(screen.getByTestId('settings-link-help')).toBeTruthy();
+    expect(screen.queryByTestId('settings-link-security')).toBeNull();
   });
 
   it('renders in Arabic with Western digits', async () => {

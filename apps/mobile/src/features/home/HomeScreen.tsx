@@ -15,6 +15,7 @@ import {
 } from '../money/money-api';
 import { orderStateLook } from '../orders/look';
 import { ORDER_FILTERS, type OrderFilter } from '../orders/look';
+import { HomeTools } from './HomeTools';
 import { TransactionRow } from '../transactions/TransactionRow';
 
 /** A state the order list can filter, or undefined for one it cannot. */
@@ -29,11 +30,14 @@ export function HomeScreen({
   onCreate,
   onSeeAll,
   onNavigate,
+  onOpen,
   onOpenOrders,
 }: {
   onCreate: () => void;
   onSeeAll: () => void;
   onNavigate?: (section: Section) => void;
+  /** Opens a shortcut (wallet, assistant, books and the other tools). Hidden when absent. */
+  onOpen?: (path: string) => void;
   /** Opens the order list filtered by the state that was tapped. */
   onOpenOrders?: (filter: OrderFilter) => void;
 }) {
@@ -81,6 +85,8 @@ export function HomeScreen({
       ) : null}
 
       <Button label={t('home.action.newLink')} onPress={onCreate} testID="home-new-link" />
+
+      {onOpen ? <HomeTools onOpen={onOpen} /> : null}
 
       <Text variant="heading">{t('home.recent.title')}</Text>
       {recent.state.kind === 'loading' ? (

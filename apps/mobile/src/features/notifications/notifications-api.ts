@@ -1,87 +1,121 @@
-import { isProblem, type ApiClient, type components } from '@wassla/api-client';
-import type { MessageKey } from '../../i18n/messages';
+import type { ApiClient, components } from '@wassla/api-client';
+import type { Lang } from '@wassla/ui';
+import { failure } from '../account/account-api';
+import type { PageResult } from '../../lib/usePaged';
+import type { ResourceResult } from '../../lib/useResource';
 
 export type Notification = components['schemas']['Notification'];
+export type NotificationList = components['schemas']['NotificationList'];
 
 export const NOTIFICATIONS_PAGE_SIZE = 25;
 
-export type NotificationsFailure = {
-  ok: false;
-  messageKey: MessageKey;
-  unauthenticated: boolean;
-};
-
-export type FetchNotificationsResult =
-  | {
-      ok: true;
-      items: Notification[];
-      nextCursor: string | null;
-      unreadCount: number;
-    }
-  | NotificationsFailure;
-
-export type MarkReadResult = { ok: true; notification: Notification } | NotificationsFailure;
-
-function describe(error: unknown, status: number, generic: MessageKey): NotificationsFailure {
-  if (status === 401 || (isProblem(error) && error.message_key === 'error.unauthenticated')) {
-    return { ok: false, messageKey: 'error.unauthenticated', unauthenticated: true };
-  }
-  if (isProblem(error) && error.message_key === 'error.rate_limited') {
-    return { ok: false, messageKey: 'error.rate_limited', unauthenticated: false };
-  }
-  return { ok: false, messageKey: generic, unauthenticated: false };
-}
-
-const OFFLINE: NotificationsFailure = {
-  ok: false,
-  messageKey: 'notifications.error.offline',
-  unauthenticated: false,
-};
-
-/** GET /v1/notifications, one page, newest first. */
+/** GET /v1/notifications, one page. `onUnreadCount` receives the server's unread total. */
 export async function fetchNotifications(
   client: ApiClient,
-  cursor?: string,
-): Promise<FetchNotificationsResult> {
+  lang: Lang,
+  options: { unread: boolean; cursor?: string | undefined },
+  onUnreadCount?: (count: number) => void,
+): Promise<PageResult<Notification>> {
   try {
     const { data, error, response } = await client.GET('/v1/notifications', {
       params: {
         query: {
           limit: NOTIFICATIONS_PAGE_SIZE,
-          ...(cursor ? { cursor } : {}),
+          ...(options.unread ? { unread: true } : {}),
+          ...(options.cursor ? { cursor: options.cursor } : {}),
         },
+        header: { 'Accept-Language': lang },
       },
     });
     if (data) {
-      return {
-        ok: true,
-        items: data.items,
-        nextCursor: data.next_cursor ?? null,
-        unreadCount: data.unread_count,
-      };
+      onUnreadCount?.(data.unread_count);
+      return { ok: true, items: data.items, nextCursor: data.next_cursor ?? null };
     }
-    return describe(error, response.status, 'notifications.error.generic');
+    return failure(
+      error,
+      response.status,
+      'account.notifications.error.load',
+      'account.notifications.error.offline',
+    ) as PageResult<Notification>;
   } catch {
-    return OFFLINE;
+    return failure(
+      null,
+      0,
+      'account.notifications.error.load',
+      'account.notifications.error.offline',
+      true,
+    ) as PageResult<Notification>;
   }
 }
 
 /** POST /v1/notifications/{id}/read. */
 export async function markNotificationRead(
   client: ApiClient,
+  lang: Lang,
   id: string,
   idempotencyKey: string,
-): Promise<MarkReadResult> {
+): Promise<ResourceResult<Notification>> {
   try {
     const { data, error, response } = await client.POST('/v1/notifications/{id}/read', {
       params: {
         path: { id },
-        header: { 'Idempotency-Key': idempotencyKey },
+        header: { 'Idempotency-Key': idempotencyKey, 'Accept-Language': lang },
       },
     });
-    if (data) return { ok: true, notification: data };
-    return describe(error, response.status, 'notifications.error.markRead');
+    if (data) return { ok: true, value: data };
+    return failure(
+      error,
+      response.status,
+      'account.notifications.error.markFailed',
+      'account.notifications.error.markOffline',
+    );
   } catch {
-    return { ok: false, messageKey: 'notifications.error.markRead', unauthenticated: false };
+    return failure(
+      null,
+      0,
+      'account.notifications.error.markFailed',
+      'account.notifications.error.markOffline',
+      true,
+    );
+  }
+}
+
+/** POST /v1/notifications/read-all. */
+export async function markAllNotificationsRead(
+  client: ApiClient,
+  lang: Lang,
+  idempotencyKey: string,
+): Promise<ResourceResult<number>> {
+  try {
+    const { data, error, response } = await client.POST('/v1/notifications/read-all', {
+      params: { header: { 'Idempotency-Key': idempotencyKey, 'Accept-Language': lang } },
+    });
+    if (data) return { ok: true, value: data.marked };
+    return failure(
+      error,
+      response.status,
+      'account.notifications.error.markFailed',
+      'account.notifications.error.markOffline',
+    );
+  } catch {
+    return failure(
+      null,
+      0,
+      'account.notifications.error.markFailed',
+      'account.notifications.error.markOffline',
+      true,
+    );
+  }
+}
+
+/** GET /v1/notifications?unread=true&limit=1 and read the unread total. Null on any failure. */
+export async function fetchUnreadTotal(client: ApiClient, lang: Lang): Promise<number | null> {
+  try {
+    const { data } = await client.GET('/v1/notifications', {
+      params: { query: { unread: true, limit: 1 }, header: { 'Accept-Language': lang } },
+    });
+    return data ? data.unread_count : null;
+  } catch {
+    return null;
   }
 }

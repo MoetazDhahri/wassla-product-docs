@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import {
   Button,
   ChipTabs,
@@ -9,19 +9,22 @@ import {
   TextField,
   Toggle,
   color,
+  isRtl,
   radius,
+  size,
   space,
   type Lang,
+  useTextSize,
+  type TextSize,
 } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
-import { SectionNav, type Section } from '../../components/SectionNav';
-import { SimulationNotice } from '../../components/SimulationBanner';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatDate, formatEuro } from '../../lib/money-input';
 import { useResource } from '../../lib/useResource';
 import { useSignOut } from '../sign-in/useSignOut';
+import { fetchEnvironment } from '../account/account-api';
 import {
   fetchLimits,
   fetchProfile,
@@ -39,23 +42,27 @@ const LANGUAGES: { key: Lang; label: string }[] = [
   { key: 'en', label: 'English' },
 ];
 
-/** Settings: profile, limits, language and notifications. */
-export function SettingsScreen({
-  onNavigate,
-  onOpenNotifications,
-  onOpenDisputes,
-}: {
-  onNavigate?: (section: Section) => void;
-  /** Opens the in-app inbox; the route owns navigation, the screen stays dumb. */
+/** Where each row of Settings leads. A row is shown only when its handler is given. */
+export interface SettingsLinks {
+  onOpenProfile?: () => void;
+  onOpenPayout?: () => void;
+  onOpenVerification?: () => void;
+  onOpenConsents?: () => void;
+  onOpenSecurity?: () => void;
+  onOpenHelp?: () => void;
+  onOpenAbout?: () => void;
   onOpenNotifications?: () => void;
-  /** Opens the seller's dispute list. */
-  onOpenDisputes?: () => void;
-}) {
+}
+
+/** Settings: profile, limits, language and notifications, and links to the account screens. */
+export function SettingsScreen(links: SettingsLinks) {
   const client = useApi();
   const { t, setLang } = useI18n();
+  const { size: textSize, setSize: setTextSize } = useTextSize();
   const signOut = useSignOut();
   const profile = useResource(useCallback(() => fetchProfile(client), [client]));
   const limits = useResource(useCallback(() => fetchLimits(client), [client]));
+  const environment = useResource(useCallback(() => fetchEnvironment(client), [client]));
 
   const [name, setName] = useState<string | null>(null);
   const [nameError, setNameError] = useState<MessageKey | null>(null);
@@ -115,8 +122,6 @@ export function SettingsScreen({
 
   return (
     <Screen>
-      <SectionNav active="settings" onNavigate={onNavigate} />
-      <SimulationNotice />
       <Text variant="title-l">{t('settings.title')}</Text>
 
       {saveError ? (
@@ -155,10 +160,46 @@ export function SettingsScreen({
           onSaveName={() => void saveName(ready)}
           onLanguage={(language) => void chooseLanguage(language)}
           onToggle={(channel, next) => toggle(ready, channel, next)}
-          onOpenNotifications={onOpenNotifications}
-          onOpenDisputes={onOpenDisputes}
+          textSize={textSize}
+          onTextSize={setTextSize}
         />
       ) : null}
+
+      <Card title={t('account.about.env.title')} testID="settings-environment">
+        {environment.state.kind === 'loading' ? (
+          <Loading testID="environment-loading" text={t('account.about.env.loading')} />
+        ) : null}
+        {environment.state.kind === 'failed' ? (
+          <View style={{ gap: space.s3 }}>
+            <Alert testID="environment-error" text={t(environment.state.messageKey)} />
+            <Button
+              label={t('links.action.retry')}
+              variant="secondary"
+              onPress={() => void environment.reload()}
+              testID="retry-environment"
+            />
+          </View>
+        ) : null}
+        {environment.state.kind === 'ready' ? (
+          <View style={{ gap: space.s2 }}>
+            <StatusChip
+              label={t(
+                environment.state.value.simulation
+                  ? 'account.about.env.simulation'
+                  : 'account.about.env.live',
+              )}
+              tone={environment.state.value.simulation ? 'warning' : 'neutral'}
+              glyph="•"
+              testID="settings-environment-chip"
+            />
+            <Text tone="secondary" testID="settings-environment-name">
+              {environment.state.value.environment}
+            </Text>
+          </View>
+        ) : null}
+      </Card>
+
+      <AccountLinks {...links} />
 
       <Card title={t('settings.limits.title')} testID="limits-card">
         {limits.state.kind === 'loading' ? (
@@ -188,6 +229,89 @@ export function SettingsScreen({
   );
 }
 
+function AccountLinks(links: SettingsLinks) {
+  const { t, lang } = useI18n();
+  const groups: {
+    key: string;
+    title: MessageKey;
+    rows: { id: string; label: MessageKey; onPress: (() => void) | undefined }[];
+  }[] = [
+    {
+      key: 'account',
+      title: 'account.settings.group.account',
+      rows: [
+        { id: 'profile', label: 'account.settings.profile', onPress: links.onOpenProfile },
+        { id: 'payout', label: 'account.settings.payout', onPress: links.onOpenPayout },
+        {
+          id: 'verification',
+          label: 'account.settings.verification',
+          onPress: links.onOpenVerification,
+        },
+      ],
+    },
+    {
+      key: 'safety',
+      title: 'account.settings.group.safety',
+      rows: [
+        { id: 'security', label: 'account.settings.security', onPress: links.onOpenSecurity },
+        { id: 'consents', label: 'account.settings.consents', onPress: links.onOpenConsents },
+      ],
+    },
+    {
+      key: 'preferences',
+      title: 'account.settings.group.preferences',
+      rows: [
+        {
+          id: 'notifications',
+          label: 'account.settings.notifications',
+          onPress: links.onOpenNotifications,
+        },
+      ],
+    },
+    {
+      key: 'help',
+      title: 'account.settings.group.help',
+      rows: [
+        { id: 'help', label: 'account.settings.help', onPress: links.onOpenHelp },
+        { id: 'about', label: 'account.settings.about', onPress: links.onOpenAbout },
+      ],
+    },
+  ];
+  return (
+    <>
+      {groups.map((group) => {
+        const rows = group.rows.filter((row) => row.onPress);
+        if (rows.length === 0) return null;
+        return (
+          <Card key={group.key} title={t(group.title)} testID={`links-${group.key}`}>
+            {rows.map((row) => (
+              <Pressable
+                key={row.id}
+                testID={`settings-link-${row.id}`}
+                accessibilityRole="link"
+                accessibilityLabel={t(row.label)}
+                onPress={row.onPress}
+                style={{
+                  minHeight: size.targetMin,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: space.s3,
+                }}
+              >
+                <Text>{t(row.label)}</Text>
+                <Text tone="muted" aria-hidden>
+                  {isRtl(lang) ? '‹' : '›'}
+                </Text>
+              </Pressable>
+            ))}
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+
 function ProfileSections({
   profile,
   name,
@@ -197,8 +321,8 @@ function ProfileSections({
   onSaveName,
   onLanguage,
   onToggle,
-  onOpenNotifications,
-  onOpenDisputes,
+  textSize,
+  onTextSize,
 }: {
   profile: SellerProfile;
   name: string;
@@ -208,8 +332,8 @@ function ProfileSections({
   onSaveName: () => void;
   onLanguage: (language: Lang) => void;
   onToggle: (channel: keyof NotificationPreferences, next: boolean) => void;
-  onOpenNotifications?: (() => void) | undefined;
-  onOpenDisputes?: (() => void) | undefined;
+  textSize: TextSize;
+  onTextSize: (size: TextSize) => void;
 }) {
   const { t } = useI18n();
   const prefs = profile.notification_preferences;
@@ -255,7 +379,24 @@ function ProfileSections({
         />
       </Card>
 
+      <Card title={t('settings.textSize.title')} testID="text-size-card">
+        <ChipTabs
+          testID="text-size"
+          accessibilityLabel={t('settings.textSize.title')}
+          active={textSize}
+          onSelect={(key) => onTextSize(key as TextSize)}
+          items={[
+            { key: 'normal', label: t('settings.textSize.normal') },
+            { key: 'large', label: t('settings.textSize.large') },
+            { key: 'xlarge', label: t('settings.textSize.xlarge') },
+          ]}
+        />
+      </Card>
+
       <Card title={t('settings.notifications.title')} testID="notifications-card">
+        <Text tone="secondary" testID="notifications-locked">
+          {t('settings.notifications.locked')}
+        </Text>
         <Toggle
           label={t('settings.notifications.push')}
           value={prefs.push}
@@ -277,27 +418,7 @@ function ProfileSections({
           onChange={(next) => onToggle('email', next)}
           testID="toggle-email"
         />
-        {onOpenNotifications === undefined ? null : (
-          <Button
-            label={t('settings.notifications.open')}
-            variant="secondary"
-            onPress={onOpenNotifications}
-            testID="open-notifications"
-          />
-        )}
       </Card>
-
-      {onOpenDisputes === undefined ? null : (
-        <Card title={t('disputes.title')} testID="disputes-card">
-          <Text tone="secondary">{t('disputes.empty.body')}</Text>
-          <Button
-            label={t('settings.disputes.open')}
-            variant="secondary"
-            onPress={onOpenDisputes}
-            testID="open-disputes"
-          />
-        </Card>
-      )}
     </>
   );
 }
