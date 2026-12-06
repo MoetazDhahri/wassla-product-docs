@@ -11,3 +11,4 @@ export * from './academy.ts';
 export * from './growth.ts';
 export * from './financing.ts';
 export * from './seed.ts';
+export * from './documents.ts';
