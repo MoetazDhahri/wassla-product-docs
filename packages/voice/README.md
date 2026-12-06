@@ -16,6 +16,8 @@
 | Speech port | `src/provider.ts` | `SpeechProvider` interface, disabled provider, fake provider, fallback router |
 | ElevenLabs STT | `src/elevenLabsProvider.ts` | Scribe v3 via `/v1/speech-to-text`; zero-logging is the default and requires an enterprise plan, `ELEVENLABS_STT_ENABLE_LOGGING=true` is local-smoke only; fails closed |
 | Azure STT | `src/azureProvider.ts` | Azure Speech REST with `ar-TN`, WAV input; F0 gives 5 hours/month free; reads `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` |
+| Consensus router | `src/consensusProvider.ts` | Runs Scribe plus other STT candidates and picks the transcript the parser understands best, with a token-agreement bonus |
+| Local HTTP STT | `src/httpProvider.ts`, `scripts/tunispeech-server.py` | Plugs the free TuniSpeech Whisper model into the consensus without a cloud key |
 | Benchmark scorer | `src/benchmark.ts`, `scripts/score-benchmark.mjs` | Validates the 100-sentence/20-speaker inventory, scores WER/CER, intent, amount and all fields, applies the `BR-AI-08` gate |
 | Demo fixture | `data/demo.json` | Spoken Darija and typed fallback parse to the same link draft; audio and native review marked pending |
 | Normalizer | `src/normalizer.ts` | Arabic-Indic digits, Tunisian number words, common phrases, minor-unit conversion |
@@ -128,7 +130,41 @@ pnpm --filter @wassla/voice smoke:live
 native review, provider term or live-smoke blocker remains. `smoke:live` needs
 ElevenLabs credit and enterprise zero-retention for seller audio.
 
-## 10. Provisional public benchmark
+## 10. Scribe plus other models
+
+Use `ConsensusSpeechProvider` when you want Scribe as the primary and one or more
+other STT candidates as helpers:
+
+```ts
+const provider = new ConsensusSpeechProvider({
+  providers: [
+    scribe,
+    new HttpSpeechProvider({
+      endpoint: "http://127.0.0.1:8765/transcribe",
+      name: "tunispeech-local"
+    })
+  ]
+});
+const pipeline = new VoicePipeline(provider);
+```
+
+The consensus runs all providers on the same audio, parses each transcript, and
+prefers the one with the highest parser score plus token agreement with the
+others. A failed provider does not stop the others. This is deterministic; the
+model does not get to rewrite the transcript.
+
+The optional helper is:
+
+```bash
+python -m pip install torch transformers soundfile numpy
+python packages/voice/scripts/tunispeech-server.py --model path/to/whisper-tunisian-dialect
+```
+
+Scribe still needs Enterprise zero-retention for private seller audio. For
+public or synthetic audio, the free account with logging enabled is acceptable
+for experiments only.
+
+## 11. Provisional public benchmark
 
 [`PROVISIONAL_PUBLIC_BENCHMARK.md`](PROVISIONAL_PUBLIC_BENCHMARK.md) records two
 free runs on the public TunSwitch test split. The local TuniSpeech model scored
