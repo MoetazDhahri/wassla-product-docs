@@ -130,11 +130,12 @@ ElevenLabs credit and enterprise zero-retention for seller audio.
 
 ## 10. Provisional public benchmark
 
-[`PROVISIONAL_PUBLIC_BENCHMARK.md`](PROVISIONAL_PUBLIC_BENCHMARK.md) records a
-free local run of the TuniSpeech Whisper model on the public TunSwitch test
-split: **71.75% WER, 34.87% CER on 20 clips**. It is explicitly not acceptance
-data, but it shows that a free local model alone is not enough for the voice
-claim. Azure `ar-TN` F0 and Google Chirp 3 free credits are the next candidates.
+[`PROVISIONAL_PUBLIC_BENCHMARK.md`](PROVISIONAL_PUBLIC_BENCHMARK.md) records two
+free runs on the public TunSwitch test split. The local TuniSpeech model scored
+**71.75% WER / 34.87% CER** at 12–20 s per clip; ElevenLabs Scribe v3 Free scored
+**65.43% WER / 26.38% CER** at about 991 ms with logging enabled. Neither is
+acceptance data, and neither reaches the voice gate. Azure F0 is not available
+to the team, so ElevenLabs is the free public-audio fallback only.
 
 The predictions JSON is an array of `{ "sentenceId", "transcript" }`; the scorer
 parses each transcript with the same parser and applies the gate.
