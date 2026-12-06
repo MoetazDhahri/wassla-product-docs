@@ -34,3 +34,15 @@ pnpm --filter @wassla/api exec vitest run test/integration/disputes.test.ts
 - `assignAppeal()` refuses the first decider; the `assertDifferentReviewer`
   rule returns 403 for the same reviewer.
 - `dispute.appeal.requested` and `dispute.appeal.assigned` are audited.
+## Review and blocking (`P2-038`)
+
+- `sellerMetrics()` counts total orders and lost disputes (`FULL_REFUND` or
+  `PARTIAL_REFUND`). Review starts at 3 lost disputes or above 10% over more
+  than 10 orders (`BR-DSP-05`).
+- `startSellerReview()` writes an OPEN `risk.cases` row and audits
+  `seller.review.started`.
+- `buyerMetrics()` counts decided `NOT_RECEIVED` disputes with a `RELEASE`
+  outcome for the same contact; `blockBuyer()` needs 3 (`BR-DSP-06`), writes a
+  BLOCKED risk case and audits `buyer.blocked`.
+- `sellerReputationDelta()` is `-lostDisputes` (`BR-REP-02`); the plain-language
+  explanations are used by the seller/buyer messages.
