@@ -15,6 +15,7 @@
 |---|---|---|
 | Speech port | `src/provider.ts` | `SpeechProvider` interface, disabled provider, fake provider, fallback router |
 | ElevenLabs STT | `src/elevenLabsProvider.ts` | Scribe v3 via `/v1/speech-to-text`; zero-logging is the default and requires an enterprise plan, `ELEVENLABS_STT_ENABLE_LOGGING=true` is local-smoke only; fails closed |
+| Azure STT | `src/azureProvider.ts` | Azure Speech REST with `ar-TN`, WAV input; F0 gives 5 hours/month free; reads `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` |
 | Benchmark scorer | `src/benchmark.ts`, `scripts/score-benchmark.mjs` | Validates the 100-sentence/20-speaker inventory, scores WER/CER, intent, amount and all fields, applies the `BR-AI-08` gate |
 | Demo fixture | `data/demo.json` | Spoken Darija and typed fallback parse to the same link draft; audio and native review marked pending |
 | Normalizer | `src/normalizer.ts` | Arabic-Indic digits, Tunisian number words, common phrases, minor-unit conversion |
@@ -126,6 +127,14 @@ pnpm --filter @wassla/voice smoke:live
 `signoff:check` writes `SIGNOFF.md` and exits non-zero while a human recording,
 native review, provider term or live-smoke blocker remains. `smoke:live` needs
 ElevenLabs credit and enterprise zero-retention for seller audio.
+
+## 10. Provisional public benchmark
+
+[`PROVISIONAL_PUBLIC_BENCHMARK.md`](PROVISIONAL_PUBLIC_BENCHMARK.md) records a
+free local run of the TuniSpeech Whisper model on the public TunSwitch test
+split: **71.75% WER, 34.87% CER on 20 clips**. It is explicitly not acceptance
+data, but it shows that a free local model alone is not enough for the voice
+claim. Azure `ar-TN` F0 and Google Chirp 3 free credits are the next candidates.
 
 The predictions JSON is an array of `{ "sentenceId", "transcript" }`; the scorer
 parses each transcript with the same parser and applies the gate.

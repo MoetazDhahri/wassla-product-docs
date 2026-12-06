@@ -4,9 +4,11 @@ export type OpsSectionId =
   | 'overview'
   | 'orders'
   | 'disputes'
+  | 'chargebacks'
   | 'verification'
   | 'sellers'
   | 'wallet'
+  | 'support'
   | 'manual_review'
   | 'audit'
   | 'roles'
@@ -48,6 +50,13 @@ export const OPS_NAV_ITEMS: readonly OpsNavItem[] = [
     screenIds: ['OP-05', 'OP-06'],
   },
   {
+    id: 'chargebacks',
+    label: 'Chargebacks',
+    path: '/ops/chargebacks',
+    permission: 'disputes:read',
+    screenIds: [],
+  },
+  {
     id: 'verification',
     label: 'Verification',
     path: '/ops/verification',
@@ -65,6 +74,13 @@ export const OPS_NAV_ITEMS: readonly OpsNavItem[] = [
     id: 'wallet',
     label: 'Wallet and reconciliation',
     path: '/ops/wallet',
+    permission: 'sellers:read',
+    screenIds: [],
+  },
+  {
+    id: 'support',
+    label: 'Help inbox',
+    path: '/ops/support',
     permission: 'sellers:read',
     screenIds: [],
   },

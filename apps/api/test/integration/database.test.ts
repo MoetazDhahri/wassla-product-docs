@@ -138,5 +138,28 @@ describe.skipIf(!hasDatabase)('database roles, migrations and seed', () => {
        WHERE action = 'seed.demo' AND subject_id = '018f0f47-6a1e-7c55-9f31-3f0a4f24a103'`,
     );
     expect(audit.rows[0]?.count).toBe(1);
+
+    const staff = await adminPool.query<{ role: string }>(
+      `SELECT role FROM ops.staff
+       WHERE id IN ('018f0f47-6a1e-7c55-9f31-3f0a4f24a104',
+                    '018f0f47-6a1e-7c55-9f31-3f0a4f24a105',
+                    '018f0f47-6a1e-7c55-9f31-3f0a4f24a106',
+                    '018f0f47-6a1e-7c55-9f31-3f0a4f24a107',
+                    '018f0f47-6a1e-7c55-9f31-3f0a4f24a108')
+       ORDER BY role`,
+    );
+    expect(staff.rows.map((row) => row.role)).toEqual([
+      'admin',
+      'compliance',
+      'ops_agent',
+      'ops_reviewer',
+      'sandbox_operator',
+    ]);
+
+    const dispute = await adminPool.query<{ reason: string; status: string }>(
+      `SELECT reason, status FROM money.disputes
+       WHERE id = '018f0f47-6a1e-7c55-9f31-3f0a4f24a602'`,
+    );
+    expect(dispute.rows[0]).toMatchObject({ reason: 'NOT_RECEIVED', status: 'OPENED' });
   });
 });

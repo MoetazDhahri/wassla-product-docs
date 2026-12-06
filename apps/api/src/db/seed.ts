@@ -5,8 +5,13 @@ export const DEMO_SEED = 'demo-v1';
 
 const DEMO_SELLER_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a103';
 const DEMO_STAFF_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a104';
+const DEMO_OPS_AGENT_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a105';
+const DEMO_COMPLIANCE_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a106';
+const DEMO_SANDBOX_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a107';
+const DEMO_ADMIN_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a108';
 const DEMO_KYC_CASE_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a801';
 const DEMO_DISPUTE_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a601';
+const DEMO_MONEY_DISPUTE_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a602';
 const DEMO_ORDER_ID = '018f0f47-6a1e-7c55-9f31-3f0a4f24a502';
 
 /**
@@ -42,7 +47,21 @@ export async function seedDemoData(pool: Pool): Promise<void> {
        ON CONFLICT (id) DO UPDATE
          SET role = EXCLUDED.role,
              status = 'active'`,
-      [DEMO_STAFF_ID, '+21620000001', 'ops_reviewer'],
+      [DEMO_STAFF_ID, '+21650000002', 'ops_reviewer'],
+    );
+
+    await client.query(
+      `INSERT INTO ops.staff (id, phone_e164, role)
+       VALUES
+         ($1, '+21650000001', 'ops_agent'),
+         ($2, '+21650000003', 'compliance'),
+         ($3, '+21650000004', 'sandbox_operator'),
+         ($4, '+21650000005', 'admin')
+       ON CONFLICT (id) DO UPDATE
+         SET role = EXCLUDED.role,
+             phone_e164 = EXCLUDED.phone_e164,
+             status = 'active'`,
+      [DEMO_OPS_AGENT_ID, DEMO_COMPLIANCE_ID, DEMO_SANDBOX_ID, DEMO_ADMIN_ID],
     );
 
     await client.query(
@@ -53,6 +72,31 @@ export async function seedDemoData(pool: Pool): Promise<void> {
              submitted_at = EXCLUDED.submitted_at,
              updated_at = now()`,
       [DEMO_KYC_CASE_ID, DEMO_SELLER_ID],
+    );
+
+    await client.query(
+      `INSERT INTO money.orders
+         (id, public_ref, seller_id, state, item_title, unit_price_minor, quantity,
+          shipping_minor, total_minor, currency, risk_verdict, created_at, updated_at)
+       VALUES ($1, 'WSL-DEMO1', $2, 'DISPUTED', 'Chemise coton (démo)', 7000, 1, 1000,
+               8000, 'EUR', 'REVIEW', now() - interval '2 hours', now())
+       ON CONFLICT (id) DO UPDATE
+         SET state = EXCLUDED.state,
+             risk_verdict = EXCLUDED.risk_verdict,
+             updated_at = now()`,
+      [DEMO_ORDER_ID, DEMO_SELLER_ID],
+    );
+
+    await client.query(
+      `INSERT INTO money.disputes
+         (id, order_id, reason, status, opened_at, description, buyer_contact)
+       VALUES ($1, $2, 'NOT_RECEIVED', 'OPENED', now() - interval '2 hours',
+               'Colis non reçu (données de démonstration).', 'buyer@example.com')
+       ON CONFLICT (id) DO UPDATE
+         SET status = 'OPENED',
+             description = EXCLUDED.description,
+             buyer_contact = EXCLUDED.buyer_contact`,
+      [DEMO_MONEY_DISPUTE_ID, DEMO_ORDER_ID],
     );
 
     await client.query(
