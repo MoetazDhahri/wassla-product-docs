@@ -1,0 +1,27 @@
+{
+  "kind": "synthetic_smoke_not_acceptance",
+  "runAt": "2026-12-06T01:05:44.091Z",
+  "sentence": "link 5 litres zit zeytoun b 70 euro w 10 euro livraison l France",
+  "typedFallback": "create a link for 5 litres of olive oil at 70 euros with 10 euros shipping to France",
+  "tts": {
+    "ok": false,
+    "latencyMs": 0,
+    "bytes": 0,
+    "error": "ElevenLabs returned HTTP 402"
+  },
+  "stt": {
+    "ok": false,
+    "latencyMs": 0
+  },
+  "expected": {
+    "intent": "create_link",
+    "amountMinor": 7000,
+    "currency": "EUR",
+    "quantity": 5,
+    "unit": "litre",
+    "product": "olive oil",
+    "shippingMinor": 1000,
+    "country": "France"
+  },
+  "note": "ElevenLabs TTS audio is not a human benchmark recording and cannot satisfy P4-014 or BR-AI-08."
+}

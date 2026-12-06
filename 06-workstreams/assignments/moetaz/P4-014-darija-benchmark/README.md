@@ -7,7 +7,7 @@
 
 ---
 
-> **Status:** started. The 100-sentence inventory and automated scorer are ready; recording, annotation and the provider decision are not. ADR-011 stays `Proposed` until the results are in. No real customer data and no audio in git.
+> **Status:** started. The 100-sentence inventory and automated scorer are ready; recording, annotation, native review and the provider decision are not. ADR-011 stays `Proposed` until the results are in. `SIGNOFF.md` lists the current blockers. No real customer data and no audio in git.
 
 ## 1. Goal and gate
 
@@ -37,6 +37,8 @@ If no candidate reaches the gate: ship voice as a marked beta, keep typed input 
 | `scoring-sheet.csv` | One row per sentence, with columns for Provider A/B/C transcript and field scores |
 | `candidate-scorecard.md` | Market-scan criteria, weighted scorecard and decision record |
 | `results-report-template.md` | One-page final report for ADR-011 |
+| `native-voice-review.md` | P4-064 native review form for the demo sentence; currently pending |
+| `SIGNOFF.md` | Generated sign-off status for P4-014, P4-061, P4-062 and P4-064 |
 | `../../../../packages/voice/src/benchmark.ts` | Validates the inventory and scores predictions against `BR-AI-08` |
 | `README.md` | This guide |
 
