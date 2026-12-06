@@ -201,3 +201,14 @@ export {
   type AiHelperSource,
   type AiRecommendation,
 } from './ai/types.js';
+export {
+  OpsWalletService,
+  WalletOpsError,
+  type FrozenAccount,
+  type ReconciliationMismatch,
+  type ReconciliationSource,
+  type ReconciliationState,
+  type UnfreezeRequest,
+  type WalletSnapshot,
+} from './wallet/service.js';
+export { renderWalletPage } from './wallet/render.js';

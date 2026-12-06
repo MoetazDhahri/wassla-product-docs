@@ -26,6 +26,7 @@ describe('role-based navigation', () => {
       'disputes',
       'verification',
       'sellers',
+      'wallet',
       'manual_review',
     ]);
     expect(canOpenSection('ops_agent', 'audit')).toBe(false);
@@ -37,17 +38,18 @@ describe('role-based navigation', () => {
       'overview',
       'verification',
       'sellers',
+      'wallet',
       'manual_review',
       'audit',
     ]);
   });
 
   it('shows support only read queues', () => {
-    expect(ids('support')).toEqual(['overview', 'orders', 'disputes', 'sellers']);
+    expect(ids('support')).toEqual(['overview', 'orders', 'disputes', 'sellers', 'wallet']);
   });
 
   it('gives admin every section and sandbox the controls only', () => {
-    expect(ids('admin')).toHaveLength(9);
+    expect(ids('admin')).toHaveLength(10);
     expect(ids('sandbox_operator')).toEqual(['overview', 'sandbox']);
   });
 });

@@ -226,6 +226,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-054` | Trust acceptance-test run log: AT3/5/10/11/13/22/25/27/29 evidence, run rules, defect table and real-phone pending state |
 | `P2-055` | Failure drill playbook: partner down, network loss, stuck queue and bad deploy, with owners, targets and recovery log |
 | `P2-056` | Documentation upkeep: evidence table, review documents, proposed catalog deviations and carried-forward questions |
+| `P2-044` | Ops wallet and reconciliation: mismatches show amount/date/account, the withdrawal freeze state is visible, support roles are read-only, unfreezing needs the admin role, a reason and a second different admin, and reads/requests/approvals are audited; unit tests |
 
 ## 8. Deliberate limits of this slice
 
