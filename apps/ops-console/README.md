@@ -15,3 +15,12 @@
 - `renderSandboxPanel()` exists only when `simulationMode` is true and the role
   has `sandbox:control`. It shows the clock mode and simulated date and offers
   advance/force/reset, each audited as `sandbox.control`.
+## Risk screens (`P2-034`)
+
+- `OpsRiskService.listFlagged()` shows orders with `risk_verdict = 'REVIEW'`
+  with the rule ids that fired and the case age.
+- Opening a case writes `ops.risk.case.viewed` and records a timed open in
+  `ops.risk_views`; the queue shows the average time-to-open.
+- A decision requires `risk:write` and a reason (`K01`–`K04`). `CLEAR` and
+  `BLOCK` call P1's order action in the same transaction, then audit
+  `risk.case.cleared` / `risk.case.blocked`.

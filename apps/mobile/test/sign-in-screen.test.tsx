@@ -55,7 +55,9 @@ function Probe() {
   const client = useApi();
   const signOut = useSignOut();
   useEffect(() => {
-    void client.GET('/v1/me', {});
+    // Handled: this probe can be torn down mid-flight, and an unhandled
+    // rejection fails the whole file even when the assertion passed.
+    void client.GET('/v1/me', {}).catch(() => undefined);
   }, [client]);
   return (
     <button data-testid="probe-sign-out" onClick={() => void signOut()}>
@@ -105,6 +107,11 @@ describe('SignInScreen', () => {
     expect(request.headers.get('Idempotency-Key')?.length).toBeGreaterThanOrEqual(8);
     expect(request.headers.get('Accept-Language')).toBe('en');
     expect(screen.getByTestId('code-intro').textContent).toContain('+21620000000');
+    // The number keeps its own left-to-right direction inside the sentence, so
+    // the leading "+" cannot move to the other end in Arabic.
+    const phone = screen.getByText('+21620000000');
+    expect(phone.style.direction).toBe('ltr');
+    expect(phone.style.unicodeBidi).toBe('isolate');
   });
 
   it('does not call the API for a number that is not valid, and says why', () => {
@@ -232,12 +239,16 @@ describe('SignInScreen', () => {
   });
 
   it('signs out locally even when the logout request fails', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(json(CHALLENGE, 201))
-      .mockResolvedValueOnce(json(TOKENS, 200))
-      .mockResolvedValueOnce(json({}, 200))
-      .mockRejectedValue(new TypeError('fetch failed'));
+    // Only the logout call fails. A blanket "reject after three calls" also
+    // caught the probe's /v1/me when it re-ran during sign-out, and that
+    // rejection had no handler, so the file failed intermittently.
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === '/v1/auth/logout') throw new TypeError('fetch failed');
+      if (path === '/v1/auth/otp/verify') return json(TOKENS, 200);
+      if (path === '/v1/me') return json({}, 200);
+      return json(CHALLENGE, 201);
+    });
     await reachCodeStep(fetchMock);
     type('field-code', '123456');
     fireEvent.click(screen.getByTestId('verify-code'));
