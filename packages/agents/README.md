@@ -18,7 +18,9 @@
 | Dispute helper | `src/disputeHelper.ts` | Summarises facts, lists missing evidence and recommends an outcome from the decision-table shape; never decides |
 | KYC pre-check | `src/kycPrecheck.ts` | Checks quality, type, name consistency and expiry; returns retake / review / likely approve; never approves |
 | Voice assistant | `src/voiceAssistant.ts` | Voice or text → parse → proposal, read, clarification or unavailable |
-| Tests | `test/agents.test.ts`, `test/voice-assistant.test.ts` | 23 backend and voice-to-assistant tests |
+| Cash-flow forecaster | `src/forecaster.ts` | 8-week minimum, range forecast from own history and open orders, main driver |
+| Financing coach | `src/financingCoach.ts` | Answers only from readiness score data, fixed disclaimer, refuses tax/legal/financing advice |
+| Tests | `test/agents.test.ts`, `test/voice-assistant.test.ts`, `test/forecast-coach.test.ts` | 29 backend, voice, forecast and coach tests |
 
 ## 2. Seller Assistant
 
@@ -68,7 +70,22 @@ It never writes to the parties, never sets an amount as final and never decides.
 
 Any failure returns `retake`; a clean file returns `likely_approve`. The result always carries `humanDecides: true` and `readsImages: false`; the reviewer decides.
 
-## 6. Safety
+## 6. Cash-flow forecaster (`P4-056`)
+
+- Needs at least 8 weeks of the seller's own history.
+- Returns a low / expected / high range and `estimate: true`, never a single number.
+- Adds open-order inflows to the matching forecast week.
+- Explains the main driver: sales, expenses or open orders.
+- Has no money-moving tool.
+
+## 7. Financing coach (`P4-057`)
+
+- Answers only from the readiness score, band, strengths and improvement plan.
+- Always returns the fixed text: "Readiness indicator, not a financing decision." (localized).
+- Refuses tax, legal and financing advice.
+- Replies in the seller's language.
+
+## 8. Safety
 
 - No agent has a money, send or decision tool.
 - Assistant drafts and Collections batches require confirmation.
@@ -77,7 +94,7 @@ Any failure returns `retake`; a clean file returns `likely_approve`. The result 
 - No model sees full ID images, card data, OTPs or RIBs.
 - No UI, no database, no network in this package.
 
-## 7. Voice-to-assistant end to end
+## 9. Voice-to-assistant end to end
 
 `VoiceAssistant` connects the voice backend to the Assistant service.
 
@@ -96,7 +113,7 @@ Any failure returns `retake`; a clean file returns `likely_approve`. The result 
 
 `handleText` parses typed text. `handleAudio` uses the `VoicePipeline` and returns the same result shape. Nothing is saved; proposals still need confirmation.
 
-## 8. What is not included
+## 10. What is not included
 
 - The real model calls and prompt routing.
 - The NestJS HTTP module and database tables.
