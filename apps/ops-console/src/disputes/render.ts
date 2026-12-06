@@ -1,4 +1,6 @@
 import { can } from '@wassla/auth';
+import { renderAiHelperPanel } from '../ai/render.js';
+import type { AiRecommendation } from '../ai/types.js';
 import { renderOpsShell } from '../layout.js';
 import type { OpsSession } from '../session.js';
 import type { OpsEnvironment } from '../simulation.js';
@@ -106,6 +108,7 @@ export async function renderDisputeDetailPage(input: {
   simulationMode?: boolean;
   disputeId: string;
   service: OpsDisputeService;
+  aiRecommendation?: AiRecommendation | null;
   traceId?: string | null;
   now?: Date;
 }): Promise<string> {
@@ -137,6 +140,15 @@ export async function renderDisputeDetailPage(input: {
       <p>${escapeHtml(detail.description ?? 'No description')}</p>
       <p class="muted">Buyer contact: ${escapeHtml(detail.buyerContact ?? 'not provided')}</p>
     </div>
+    ${
+      input.aiRecommendation === undefined
+        ? ''
+        : renderAiHelperPanel({
+            kind: 'dispute',
+            caseId: input.disputeId,
+            recommendation: input.aiRecommendation,
+          })
+    }
     <h2>Order timeline</h2>
     <ol class="timeline">${detail.events
       .map(

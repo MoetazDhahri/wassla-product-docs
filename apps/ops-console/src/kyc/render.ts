@@ -1,6 +1,8 @@
 import { renderOpsShell } from '../layout.js';
 import type { OpsSession } from '../session.js';
 import type { OpsEnvironment } from '../simulation.js';
+import { renderAiHelperPanel } from '../ai/render.js';
+import type { AiRecommendation } from '../ai/types.js';
 import type { OpsKycService } from './service.js';
 import {
   KYC_APPROVAL_REASONS,
@@ -159,6 +161,7 @@ export async function renderKycCasePage(input: {
   readonly simulationMode?: boolean;
   readonly caseId: string;
   readonly service: OpsKycService;
+  readonly aiRecommendation?: AiRecommendation | null;
   readonly traceId?: string | null;
   readonly now?: Date;
 }): Promise<string> {
@@ -173,6 +176,15 @@ export async function renderKycCasePage(input: {
   const content = detail
     ? `<h1>KYC review</h1>
       ${caseHeader(detail)}
+      ${
+        input.aiRecommendation === undefined
+          ? ''
+          : renderAiHelperPanel({
+              kind: 'kyc',
+              caseId: input.caseId,
+              recommendation: input.aiRecommendation,
+            })
+      }
       <h2>Documents</h2>
       ${detail.documents.length === 0 ? '<p class="muted">No documents uploaded.</p>' : detail.documents.map(documentCard).join('')}
       ${
