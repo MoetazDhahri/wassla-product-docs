@@ -14,7 +14,7 @@
 | Area | File | Behaviour |
 |---|---|---|
 | Speech port | `src/provider.ts` | `SpeechProvider` interface, disabled provider, fake provider, fallback router |
-| ElevenLabs STT | `src/elevenLabsProvider.ts` | Scribe v3 via `/v1/speech-to-text`, zero-logging request, fails closed |
+| ElevenLabs STT | `src/elevenLabsProvider.ts` | Scribe v3 via `/v1/speech-to-text`; zero-logging is the default and requires an enterprise plan, `ELEVENLABS_STT_ENABLE_LOGGING=true` is local-smoke only; fails closed |
 | Benchmark scorer | `src/benchmark.ts`, `scripts/score-benchmark.mjs` | Validates the 100-sentence/20-speaker inventory, scores WER/CER, intent, amount and all fields, applies the `BR-AI-08` gate |
 | Demo fixture | `data/demo.json` | Spoken Darija and typed fallback parse to the same link draft; audio and native review marked pending |
 | Normalizer | `src/normalizer.ts` | Arabic-Indic digits, Tunisian number words, common phrases, minor-unit conversion |
@@ -119,12 +119,22 @@ The voice output uses ElevenLabs `eleven_flash_v2_5`.
 pnpm --filter @wassla/voice test
 pnpm --filter @wassla/voice benchmark:check
 pnpm --filter @wassla/voice benchmark:check -- --predictions=path/to/predictions.json
+pnpm --filter @wassla/voice signoff:check
+pnpm --filter @wassla/voice smoke:live
 ```
+
+`signoff:check` writes `SIGNOFF.md` and exits non-zero while a human recording,
+native review, provider term or live-smoke blocker remains. `smoke:live` needs
+ElevenLabs credit and enterprise zero-retention for seller audio.
 
 The predictions JSON is an array of `{ "sentenceId", "transcript" }`; the scorer
 parses each transcript with the same parser and applies the gate.
 - A real ElevenLabs call or credit spend; tests use a fake fetch.
 - Approved voice IDs and native voice QA for Darija.
+- Enterprise zero-retention for STT. On 2026-12-06 `enable_logging=false` returned
+  HTTP 403; `enable_logging=true` transcribed a public sample in 827 ms. Do not
+  send seller audio until the plan is fixed.
+- TTS credit: the live smoke returned HTTP 402 on the current account.
 - The confirmation gate and assistant tools; those live in `@wassla/ai`.
 
 ## Open questions
