@@ -18,6 +18,7 @@ describe.skipIf(!hasDatabase)('Ops dispute queue integration', () => {
   let database: PgOpsDisputeDatabase;
   let service: OpsDisputeService;
   const calls: Array<{ action: 'release' | 'refund'; orderId: string; amount?: number }> = [];
+  const overdueAlerts: Array<{ disputeId: string; orderPublicRef: string }> = [];
   const orders: DisputeOrderActions = {
     release: async (orderId) => {
       calls.push({ action: 'release', orderId });
@@ -30,7 +31,11 @@ describe.skipIf(!hasDatabase)('Ops dispute queue integration', () => {
   beforeAll(() => {
     pool = new Pool({ connectionString: databaseUrl });
     database = new PgOpsDisputeDatabase(pool);
-    service = new OpsDisputeService(database, new AuditLog(database), orders, () => NOW);
+    service = new OpsDisputeService(database, new AuditLog(database), orders, () => NOW, {
+      alert: async (input) => {
+        overdueAlerts.push(input);
+      },
+    });
   });
 
   afterAll(async () => {
@@ -101,13 +106,16 @@ describe.skipIf(!hasDatabase)('Ops dispute queue integration', () => {
       role: 'ops_reviewer',
       outcome: 'FULL_REFUND',
       reasonCode: 'D02_BUYER_EVIDENCE',
+      evidenceIds: ['evidence-1', 'evidence-2'],
+      note: 'Photos match the report.',
       traceId: 'trace-decide',
       now: NOW,
     });
 
     expect(calls.at(-1)).toEqual({ action: 'refund', orderId, amount: 8000 });
     const row = await pool.query(
-      `SELECT status, outcome, refund_amount_minor, decided_at
+      `SELECT status, outcome, refund_amount_minor, decided_at,
+              decision_reason_code, decision_note, reviewer_id
        FROM money.disputes WHERE id = $1`,
       [disputeId],
     );
@@ -115,12 +123,27 @@ describe.skipIf(!hasDatabase)('Ops dispute queue integration', () => {
       status: 'DECIDED',
       outcome: 'FULL_REFUND',
       refund_amount_minor: '8000',
+      decision_reason_code: 'D02_BUYER_EVIDENCE',
+      decision_note: 'Photos match the report.',
+      reviewer_id: reviewerId,
     });
     const audit = await pool.query(
       `SELECT action, summary FROM audit.entries WHERE action = 'dispute.decided' AND subject_id = $1`,
       [disputeId],
     );
     expect(audit.rows[0]?.summary).toContain('FULL_REFUND');
+  });
+
+  it('alerts the lead once when the decision deadline passes', async () => {
+    const { disputeId } = await createCase();
+    await pool.query(`UPDATE money.disputes SET opened_at = $2 WHERE id = $1`, [
+      disputeId,
+      new Date(NOW.getTime() - 10 * 24 * 60 * 60 * 1_000).toISOString(),
+    ]);
+
+    expect(await service.markOverdue(NOW)).toBeGreaterThanOrEqual(1);
+    expect(overdueAlerts.some((alert) => alert.disputeId === disputeId)).toBe(true);
+    expect(await service.markOverdue(NOW)).toBe(0);
   });
 
   it('refuses a role without the decision permission and a missing reason', async () => {

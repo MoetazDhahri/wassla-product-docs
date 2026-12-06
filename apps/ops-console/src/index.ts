@@ -170,6 +170,14 @@ export {
   type SandboxControls,
   type SandboxPanelInput,
 } from './sandbox/panel.js';
+export {
+  DISPUTE_DECISION_TABLE,
+  isValidDecisionReason,
+  proposeDecision,
+  type DecisionProposal,
+  type DecisionTableRow,
+} from './disputes/decision-table.js';
+export type { OverdueDecisionNotifier } from './disputes/service.js';
 export { OpsRiskService, type RiskOrderActions } from './risk/service.js';
 export { PgOpsRiskDatabase, type OpsRiskDatabase } from './risk/postgres.js';
 export {
