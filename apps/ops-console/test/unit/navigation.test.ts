@@ -24,6 +24,7 @@ describe('role-based navigation', () => {
       'overview',
       'orders',
       'disputes',
+      'chargebacks',
       'verification',
       'sellers',
       'wallet',
@@ -51,6 +52,7 @@ describe('role-based navigation', () => {
       'overview',
       'orders',
       'disputes',
+      'chargebacks',
       'sellers',
       'wallet',
       'support',
@@ -58,7 +60,7 @@ describe('role-based navigation', () => {
   });
 
   it('gives admin every section and sandbox the controls only', () => {
-    expect(ids('admin')).toHaveLength(11);
+    expect(ids('admin')).toHaveLength(12);
     expect(ids('sandbox_operator')).toEqual(['overview', 'sandbox']);
   });
 });

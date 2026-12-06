@@ -229,6 +229,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-055` | Failure drill playbook: partner down, network loss, stuck queue and bad deploy, with owners, targets and recovery log |
 | `P2-056` | Documentation upkeep: evidence table, review documents, proposed catalog deviations and carried-forward questions |
 | `P2-044` | Ops wallet and reconciliation: mismatches show amount/date/account, the withdrawal freeze state is visible, support roles are read-only, unfreezing needs the admin role, a reason and a second different admin, and reads/requests/approvals are audited; unit tests |
+| `P2-039` | Chargeback queue: order/amount/status with the attached buyer confirmation log, the seller receivable and withdrawal-block state (`BR-CHB-03`), an exported evidence pack, and audited queue/detail/export reads; unit tests |
 | `P2-038` | Seller review and buyer block: seller review at 3 lost disputes or >10% over >10 orders, buyer block after 3 contradicted not-received disputes, `risk.cases` visibility, plain-language explanations, reputation delta and audit; unit and integration tests |
 
 ## 8. Deliberate limits of this slice
