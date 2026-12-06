@@ -25,6 +25,10 @@ import {
   type SellerProfileUpdate,
 } from '@wassla/profile';
 import { API_ROUTE_ACCESS, type ApiRouteName, type RouteAccess } from './access.js';
+import {
+  AssistantUnavailableError,
+  type AssistantService,
+} from '../assistant/assistant-service.js';
 
 export interface ApiRuntimeOptions {
   environment: string;
@@ -62,6 +66,8 @@ export interface ApiRuntimeOptions {
     /** The seller's KYC level and per-order limit (`P4-008`). */
     eligibility: (sellerId: string) => Promise<SellerEligibility>;
   };
+  /** The live model-backed assistant. Unset → 503 ai_unavailable, never a canned reply. */
+  assistant?: { service: AssistantService };
 }
 
 interface RouteResult {
@@ -130,6 +136,7 @@ export const API_ROUTE_NAMES = [
   'links.list',
   'links.get',
   'links.disable',
+  'assistant.message',
 ] as const satisfies readonly ApiRouteName[];
 
 function sendJson(response: ServerResponse, status: number, body: Record<string, unknown>): void {
@@ -155,6 +162,49 @@ function sendProblem(
     message_key: messageKey,
     detail,
     trace_id: traceId,
+  });
+}
+
+/** Accepts `text`, `message` or the proposal shape `input.text`. */
+function assistantText(body: Record<string, unknown>): string | undefined {
+  const input = body['input'];
+  const candidates = [
+    body['text'],
+    body['message'],
+    typeof input === 'object' && input !== null
+      ? (input as Record<string, unknown>)['text']
+      : input,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+  }
+  return undefined;
+}
+
+function assistantLocale(
+  body: Record<string, unknown>,
+  header: string | undefined,
+): 'ar-TN' | 'fr' | 'en' {
+  const value = (
+    typeof body['locale'] === 'string' ? body['locale'] : (header ?? '')
+  ).toLowerCase();
+  if (value.startsWith('fr')) return 'fr';
+  if (value.startsWith('en')) return 'en';
+  return 'ar-TN';
+}
+
+function assistantHistory(
+  body: Record<string, unknown>,
+): { role: 'user' | 'assistant'; content: string }[] {
+  const history = body['history'];
+  if (!Array.isArray(history)) return [];
+  return history.flatMap((item: unknown) => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { role, content } = item as Record<string, unknown>;
+    if ((role === 'user' || role === 'assistant') && typeof content === 'string') {
+      return [{ role, content }];
+    }
+    return [];
   });
 }
 
@@ -494,6 +544,35 @@ function matchRoute(
   if (options.enableTestRoutes && method === 'GET' && path === '/v1/__telemetry/error') {
     return route('telemetry.error', () => {
       throw new Error('telemetry probe for +21620000000 and document 12345678');
+    });
+  }
+
+  if (method === 'POST' && path === '/v1/assistant/messages') {
+    return route('assistant.message', async ({ actorId, body, request }) => {
+      if (actorId === undefined) throw new HttpError(401, 'unauthorized', 'Sign in again.');
+      const assistant = options.assistant;
+      if (assistant === undefined) {
+        throw new HttpError(
+          503,
+          'ai_unavailable',
+          'The assistant is not configured (GLM_API_KEY).',
+        );
+      }
+      const text = assistantText(body);
+      if (text === undefined) throw new HttpError(400, 'validation_failed', 'text is required');
+      try {
+        const reply = await assistant.service.reply({
+          text,
+          locale: assistantLocale(body, request.headers['accept-language']),
+          history: assistantHistory(body),
+        });
+        return { status: 200, body: { ...reply } };
+      } catch (error) {
+        if (error instanceof AssistantUnavailableError) {
+          throw new HttpError(503, 'ai_unavailable', error.message);
+        }
+        throw error;
+      }
     });
   }
 

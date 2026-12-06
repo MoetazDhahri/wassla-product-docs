@@ -224,6 +224,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@wassla/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@wassla/audit':
         specifier: workspace:*
         version: link:../../packages/audit
