@@ -11,10 +11,12 @@
   },
   "files": [
     "src",
+    "data",
     "README.md"
   ],
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
+    "benchmark:check": "node scripts/score-benchmark.mjs",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

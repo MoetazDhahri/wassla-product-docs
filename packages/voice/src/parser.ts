@@ -14,13 +14,13 @@ const CURRENCY_WORDS: ReadonlyArray<readonly [RegExp, Currency]> = [
 ];
 
 const PRODUCTS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?:olive oil|huile d'olive|زيت زيتون)/i, "olive oil"],
-  [/(?:dates?|دقلة|تمر)/i, "dates"],
+  [/(?:olive oil|huile d'olive|zit zeytoun|zit zaytoun|زيت زيتون)/i, "olive oil"],
+  [/(?:dates?|tmar|tamr|دقلة|تمر)/i, "dates"],
   [/(?:harissa|هريسة)/i, "harissa"],
   [/(?:honey|عسل)/i, "honey"],
   [/(?:pottery|فخار)/i, "pottery"],
   [/(?:rugs?|زربية)/i, "rug"],
-  [/(?:soap|صابون)/i, "soap"],
+  [/(?:soap|savon|صابون)/i, "soap"],
   [/(?:couscous|كسكسي)/i, "couscous"]
 ];
 
@@ -67,10 +67,10 @@ interface AmountMatch {
 
 function detectIntent(text: string): VoiceIntent {
   if (/(?:link|lien|رابط)/i.test(text)) return "create_link";
-  if (/(?:expense|dépense|depense|مصروف|صرفت)/i.test(text)) return "record_expense";
+  if (/(?:sajjel|masrouf|expense|dépense|depense|مصروف|صرفت)/i.test(text)) return "record_expense";
   if (/(?:fee|commission|عمولة)/i.test(text)) return "explain_fee";
   if (/(?:order|commande|طلبية|where is)/i.test(text)) return "check_order";
-  if (/(?:sale|vente|بيعة|بعت|sell)/i.test(text)) return "record_sale";
+  if (/(?:bict|bi3t|be3t|sale|vente|بيعة|بعت|sell)/i.test(text)) return "record_sale";
   return "unknown";
 }
 
@@ -162,9 +162,10 @@ function extractDate(text: string, now: Date): string | undefined {
   const lower = text.toLowerCase();
   const patterns: ReadonlyArray<readonly [RegExp, number]> = [
     [/(?:el bareh|البارح|البارحة|yesterday|hier)/i, -1],
-    [/(?:el youm|اليوم|today|aujourd'hui)/i, 0],
+    [/(?:el youm|اليوم|today|aujourd'hui|this morning|ce matin)/i, 0],
     [/(?:ghodwa|غدوة|غدا|tomorrow|demain)/i, 1],
-    [/(?:last week|الأسبوع الفارط|semaine dernière)/i, -7]
+    [/(?:last week|الأسبوع الفارط|semaine dernière)/i, -7],
+    [/(?:last month|mois dernier)/i, -30]
   ];
   const found = patterns.find(([pattern]) => pattern.test(lower));
   if (!found) return undefined;

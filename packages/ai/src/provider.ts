@@ -7,6 +7,16 @@ export class ProviderUnavailableError extends Error {
   }
 }
 
+export class UnknownToolError extends ProviderUnavailableError {
+  readonly toolName: string;
+
+  constructor(toolName: string) {
+    super(`model provider returned unknown tool ${toolName}`);
+    this.name = "UnknownToolError";
+    this.toolName = toolName;
+  }
+}
+
 export interface ModelProvider {
   readonly name: string;
   complete(request: ModelRequest): Promise<ModelResponse>;
@@ -37,23 +47,37 @@ export class FakeProvider implements ModelProvider {
   }
 }
 
-export class ModelRouter {
+export class ModelRouter implements ModelProvider {
+  readonly name = "router";
   private readonly providers: readonly ModelProvider[];
 
   constructor(providers: readonly ModelProvider[]) {
     this.providers = providers;
   }
 
-  async completeSafely(request: ModelRequest): Promise<ModelResult> {
+  async complete(request: ModelRequest): Promise<ModelResponse> {
+    let lastError: unknown;
     for (const provider of this.providers) {
       try {
-        return { ok: true, response: await provider.complete(request) };
+        return await provider.complete(request);
       } catch (error) {
-        if (!(error instanceof ProviderUnavailableError)) {
-          return { ok: false, reason: "invalid" };
-        }
+        if (!(error instanceof ProviderUnavailableError)) throw error;
+        lastError = error;
       }
     }
-    return { ok: false, reason: "unavailable" };
+    throw lastError instanceof ProviderUnavailableError
+      ? lastError
+      : new ProviderUnavailableError("all model providers failed");
+  }
+
+  async completeSafely(request: ModelRequest): Promise<ModelResult> {
+    try {
+      return { ok: true, response: await this.complete(request) };
+    } catch (error) {
+      if (error instanceof ProviderUnavailableError) {
+        return { ok: false, reason: "unavailable" };
+      }
+      return { ok: false, reason: "invalid" };
+    }
   }
 }

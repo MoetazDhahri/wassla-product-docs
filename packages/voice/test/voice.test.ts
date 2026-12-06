@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   DisabledSpeechProvider,
@@ -25,6 +28,14 @@ test("normalizes Tunisian number words in Arabic script and Arabic-Indic digits"
   assert.match(normalizeTranscript("ألفين دينار"), /2000/);
   assert.match(normalizeTranscript("مية و خمسين دينار"), /150/);
   assert.match(normalizeTranscript("٨٠ أورو"), /80/);
+});
+
+test("normalizes relative dates used by the benchmark prompts", () => {
+  assert.equal(parseUtterance("record a sale today", { now }).date, "2026-01-10");
+  assert.equal(parseUtterance("record a sale this morning", { now }).date, "2026-01-10");
+  assert.equal(parseUtterance("record a sale yesterday", { now }).date, "2026-01-09");
+  assert.equal(parseUtterance("record a sale last week", { now }).date, "2026-01-03");
+  assert.equal(parseUtterance("record a sale last month", { now }).date, "2025-12-11");
 });
 
 test("converts decimal amounts to integer minor units", () => {
@@ -70,6 +81,20 @@ test("parses a link with quantity, shipping and country", () => {
   assert.equal(parsed.missing.length, 0);
 });
 
+test("parses Latin-script Darija sale and expense phrases", () => {
+  const sale = parseUtterance("bict 5 litres zit zeytoun b 80 euro", { now });
+  assert.equal(sale.intent, "record_sale");
+  assert.equal(sale.amountMinor, 8000);
+  assert.equal(sale.currency, "EUR");
+  assert.equal(sale.quantity, 5);
+  assert.equal(sale.product, "olive oil");
+
+  const expense = parseUtterance("sajjel masrouf 40 euro packaging", { now });
+  assert.equal(expense.intent, "record_expense");
+  assert.equal(expense.amountMinor, 4000);
+  assert.equal(expense.category, "Packaging");
+});
+
 test("parses an order status request", () => {
   const parsed = parseUtterance("where is order W-1042", { now });
   assert.equal(parsed.intent, "check_order");
@@ -113,6 +138,25 @@ test("unknown input is explicit, not a guess", () => {
   assert.equal(parsed.intent, "unknown");
   assert.deepEqual(parsed.missing, ["intent"]);
   assert.equal(parsed.confidence, 0.2);
+});
+
+test("the demo sentence and typed fallback produce the same draft", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const demo = JSON.parse(
+    readFileSync(path.join(root, "data", "demo.json"), "utf8")
+  ) as {
+    spokenDarija: string;
+    typedFallback: string;
+    expected: Record<string, unknown>;
+  };
+
+  const spoken = parseUtterance(demo.spokenDarija, { now }) as unknown as Record<string, unknown>;
+  const typed = parseUtterance(demo.typedFallback, { now }) as unknown as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(demo.expected)) {
+    assert.equal(spoken[key], value, `spoken ${key}`);
+    assert.equal(typed[key], value, `typed ${key}`);
+  }
 });
 
 test("voice pipeline transcribes and parses", async () => {

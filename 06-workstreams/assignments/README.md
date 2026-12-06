@@ -18,7 +18,7 @@
 
 | Person | Ticket | Status | Folder |
 |---|---|---|---|
-| **Moetaz** | `P4-014` Darija benchmark | **Started** — pack ready, recording not started | [`moetaz/P4-014-darija-benchmark`](moetaz/P4-014-darija-benchmark/README.md) |
+| **Moetaz** | `P4-014` Darija benchmark | **Started** — pack and scorer ready, recording not started | [`moetaz/P4-014-darija-benchmark`](moetaz/P4-014-darija-benchmark/README.md) |
 | **Moetaz** | `P4-022`, `P4-023`, `P4-024` AI platform | Blocked on monorepo/toolchain | Not created yet |
 | **Hajer** | Next after Moetaz’s first package | Not started | Not created yet |
 

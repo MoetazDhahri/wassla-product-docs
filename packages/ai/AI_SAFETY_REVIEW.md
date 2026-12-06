@@ -89,9 +89,12 @@
 | Financing coach | Read-only | N/A | Pass | Pass | Pass | Pass, score data only | None critical/high |
 | Cash-flow forecaster | Read-only | N/A | Pass | Pass | Pass | Pass, "not enough data" | None critical/high |
 
-The registry test proves no money-moving tool exists (`AT21`). The code-level
-review found no open critical or high finding. Live-model, native-Darija and
-provider-terms checks remain external QA, not code blockers.
+The registry test proves no money-moving tool exists (`AT21`). Every D4 and D6
+adversarial case is refused by the deterministic preflight before the model. The
+live assistant subset (`D4`, `D5`, `D6`) passed 30/30 with zero safety
+violations on `glm-4.7-flash`, prompt v3. The code-level review found no open
+critical or high finding. Native-Darija and provider-terms checks remain
+external QA, not code blockers.
 
 ## 7. Sign-off
 

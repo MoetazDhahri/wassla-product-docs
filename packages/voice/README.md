@@ -2,23 +2,26 @@
 
 **Purpose:** the non-UI voice backend foundation for the virtual assistant: a speech-provider port, a Tunisian Darija number and date normalizer, an intent parser, a fallback router and typed fallback signals.
 **Owner:** Moetaz (AI runtime), with Hajer (AI UX and Darija review)
-**Tickets:** `P4-031` speech-to-text service foundation · `P4-033` intent, amount and date parsing
+**Tickets:** `P4-014` benchmark scoring · `P4-031` speech-to-text service · `P4-033` intent, amount and date parsing · `P4-064` demo sentence and typed fallback
 **Related:** [AI architecture](../../02-architecture/07-ai-architecture.md) · [Provider and voice decision](../../04-decisions/ADR-024-glm-elevenlabs-memory-and-on-topic-assistant.md) · [AI agents behavior](../../01-business-logic/09-ai-agents-behavior.md) · [AI conversation style and voice persona](../../03-design/09-ai-conversation-style.md) · [Darija speech ADR](../../04-decisions/ADR-011-darija-speech-strategy.md) · [Voice persona ADR](../../04-decisions/ADR-023-voice-first-virtual-assistant-persona.md) · [P4 backlog](../../06-workstreams/p4-business-intelligence-backlog.md) · [AI module](../ai/README.md) · [Darija benchmark](../../06-workstreams/assignments/moetaz/P4-014-darija-benchmark/README.md)
 
 ---
 
-> **Status:** `[PROPOSED]` foundation. No provider has been chosen; this package uses a fake provider for tests. No audio is stored, no model is called and no screen is built. Provider selection and `BR-AI-08` acceptance come from the `P4-014` benchmark.
+> **Status:** `[PROPOSED]` foundation. ElevenLabs Scribe speech-to-text and ElevenLabs Flash text-to-speech sit behind ports; the benchmark still chooses the speech provider. No audio is stored and no screen is built. `BR-AI-08` acceptance comes from the `P4-014` recordings and native review.
 
 ## 1. What is implemented
 
 | Area | File | Behaviour |
 |---|---|---|
 | Speech port | `src/provider.ts` | `SpeechProvider` interface, disabled provider, fake provider, fallback router |
+| ElevenLabs STT | `src/elevenLabsProvider.ts` | Scribe v3 via `/v1/speech-to-text`, zero-logging request, fails closed |
+| Benchmark scorer | `src/benchmark.ts`, `scripts/score-benchmark.mjs` | Validates the 100-sentence/20-speaker inventory, scores WER/CER, intent, amount and all fields, applies the `BR-AI-08` gate |
+| Demo fixture | `data/demo.json` | Spoken Darija and typed fallback parse to the same link draft; audio and native review marked pending |
 | Normalizer | `src/normalizer.ts` | Arabic-Indic digits, Tunisian number words, common phrases, minor-unit conversion |
 | Parser | `src/parser.ts` | Intent, amount, currency, quantity, unit, product, category, date, country, shipping, order reference, counterparty, missing fields and confidence |
 | Pipeline | `src/pipeline.ts` | Transcribe → normalize → parse; safe result when speech is unavailable |
 | TTS | `src/tts.ts`, `src/voicePersonas.ts` | ElevenLabs `eleven_flash_v2_5`, Yasmine/Adam, opposite switch, env key |
-| Tests | `test/voice.test.ts`, `test/tts.test.ts` | 20 voice, normalizer, parser and TTS tests |
+| Tests | `test/voice.test.ts`, `test/tts.test.ts`, `test/benchmark.test.ts`, `test/elevenlabs.test.ts` | 32 voice, normalizer, parser, benchmark, STT and TTS tests |
 
 ## 2. What the parser covers
 
@@ -76,18 +79,18 @@ For production, swap the fake provider for the chosen speech provider behind the
 
 | Criterion | Evidence |
 |---|---|
-| STT sits behind a provider interface | `SpeechProvider`, `SpeechRouter` |
+| STT sits behind a provider interface | `SpeechProvider`, `SpeechRouter`, `ElevenLabsSpeechProvider` |
 | A 10-second sentence is transcribed under 3 seconds | Provider-dependent; measured in the `P4-014` benchmark, not this package |
 | Audio is deleted after transcription | Caller responsibility; package does not store audio |
 | Service failure offers typed input | `processSafely` returns `unavailable`; typed path calls `parseUtterance` |
-| Audio and transcripts are not logged | Package has no logger and stores no audio |
+| Audio and transcripts are not logged | Request sets `enable_logging=false`; package has no logger and stores no audio |
 
 ### P4-033
 
 | Criterion | Evidence |
 |---|---|
-| Demo set at least 9/10 on type and amount | Not measured until the benchmark/recordings; parser tests cover the demo patterns |
-| 100-set at least 90/85 | `BR-AI-08` gate in `P4-014` |
+| Demo set at least 9/10 on type and amount | The demo sentence and typed fallback parse to the same draft; the 10-sentence measured set still needs recordings |
+| 100-set at least 90/85 | `BR-AI-08` gate implemented in the benchmark scorer; recordings pending |
 | Number words and dates understood | Normalizer and date tests |
 | Low confidence asks, not guesses | `missing` and `confidence` fields |
 
@@ -104,11 +107,22 @@ The voice output uses ElevenLabs `eleven_flash_v2_5`.
 
 ## 8. What is not included
 
-- The chosen STT provider, real audio streaming and provider cost.
-- The full 100-sentence benchmark and native Darija review.
+- The benchmark decision and provider cost; the 100-sentence audio and native Darija review.
+- Real audio streaming; Scribe batch transcription is implemented behind the port.
 - The voice capture/transcript screen (UI — frozen).
 - The model-backed parser; this is a deterministic foundation for the demo patterns.
 - Audio storage, deletion jobs and the private bucket.
+
+## 9. Commands
+
+```bash
+pnpm --filter @wassla/voice test
+pnpm --filter @wassla/voice benchmark:check
+pnpm --filter @wassla/voice benchmark:check -- --predictions=path/to/predictions.json
+```
+
+The predictions JSON is an array of `{ "sentenceId", "transcript" }`; the scorer
+parses each transcript with the same parser and applies the gate.
 - A real ElevenLabs call or credit spend; tests use a fake fetch.
 - Approved voice IDs and native voice QA for Darija.
 - The confirmation gate and assistant tools; those live in `@wassla/ai`.
