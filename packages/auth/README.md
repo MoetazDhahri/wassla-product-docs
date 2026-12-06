@@ -165,3 +165,14 @@ await stepUp.consume({
 pnpm --filter @wassla/auth test                # no database
 pnpm --filter @wassla/auth test:integration    # PostgreSQL with migrations applied
 ```
+
+## Business accounts (`P2-046`)
+
+- `BusinessAccountService` keeps members in `auth.account_members`: `owner`,
+  `operator` (create links) and `viewer` (read only).
+- The seller account keeps its KYC level and limits; roles only decide who may
+  act, so adding a member never changes the limits.
+- `assertCan()` returns the role or a 403 for `create_link`/`withdraw`;
+  withdrawals and member management stay owner-only, and the owner step-up
+  remains the separate P2-043 check.
+- Invite, role change and removal are audited as `account.member.*`.
