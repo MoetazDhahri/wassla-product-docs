@@ -158,3 +158,73 @@ export interface KycPrecheckResult {
   humanDecides: true;
   readsImages: false;
 }
+
+export type AgentLanguage = "ar-TN" | "fr" | "en";
+
+export interface WeeklyCashFlow {
+  weekStart: string;
+  inflowMinor: number;
+  outflowMinor: number;
+}
+
+export interface OpenOrderInflow {
+  expectedInflowMinor: number;
+  expectedWeekStart: string;
+}
+
+export interface CashFlowForecastInput {
+  currency: "EUR" | "TND";
+  history: readonly WeeklyCashFlow[];
+  openOrders?: readonly OpenOrderInflow[];
+  horizonWeeks?: number;
+}
+
+export interface CashFlowForecastWeek {
+  weekStart: string;
+  lowMinor: number;
+  expectedMinor: number;
+  highMinor: number;
+}
+
+export interface CashFlowForecast {
+  status: "ok";
+  estimate: true;
+  currency: "EUR" | "TND";
+  basisWeeks: number;
+  mainDriver: "sales" | "expenses" | "open_orders";
+  weeks: readonly CashFlowForecastWeek[];
+}
+
+export interface CashFlowInsufficientData {
+  status: "not_enough_data";
+  minimumWeeks: 8;
+  weeksAvailable: number;
+}
+
+export type CashFlowForecastResult = CashFlowForecast | CashFlowInsufficientData;
+
+export interface FinancingImprovement {
+  title: string;
+  impact: "high" | "medium" | "low";
+  action: string;
+}
+
+export interface FinancingReadiness {
+  score: number;
+  band: "low" | "medium" | "high";
+  strengths: readonly string[];
+  improvements: readonly FinancingImprovement[];
+}
+
+export interface FinancingCoachInput {
+  scores: FinancingReadiness;
+  question: string;
+  language: AgentLanguage;
+}
+
+export interface FinancingCoachAnswer {
+  answer: string;
+  disclaimer: string;
+  usedFacts: readonly string[];
+  adviceRefused: boolean;
+}

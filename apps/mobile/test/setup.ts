@@ -4,9 +4,11 @@ import { configure } from '@testing-library/react';
  * The default async timeout is 1 second. A screen that waits on two or three
  * mocked round-trips can miss it when every package in the workspace runs its
  * tests in parallel, and the failure looks like a missing element rather than a
- * slow one. Three seconds keeps every assertion strict and removes the flake.
+ * slow one.
  *
- * Two tests had already needed this locally: the buyer confirm-arrival retry and
- * the sign-in retry.
+ * Measured: `buyer-screens.test.tsx` takes ~2.5 s alone and took 32.7 s in CI
+ * while 45 workspace tasks ran at once, so wall-clock waits can expire even
+ * when every promise resolves. Five seconds keeps each assertion strict (a
+ * hanging screen still fails) with room for that contention.
  */
-configure({ asyncUtilTimeout: 3_000 });
+configure({ asyncUtilTimeout: 5_000 });

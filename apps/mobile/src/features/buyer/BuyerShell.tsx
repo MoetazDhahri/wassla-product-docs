@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { ChipTabs, Screen, Text, color, radius, space, type Lang } from '@wassla/ui';
+import { useSimulation } from '../../api/EnvironmentProvider';
 import { useI18n } from '../../i18n/I18nProvider';
-import { useBuyerClient } from './BuyerApiProvider';
 import { browserLanguages, pickLanguage } from './buyer-session';
 
 /** Each language in its own script, so a buyer can find theirs (08-buyer-checkout, A4). */
@@ -19,24 +19,14 @@ export function resetBuyerLanguageForTests(): void {
   languageSettled = false;
 }
 
-/** Shows the Simulation banner when the environment says so. Quiet on any failure: it must never block a purchase. */
+/**
+ * Shows the Simulation banner when the environment says so. The value comes
+ * from the one provider at the app root, so a buyer page does not ask the
+ * environment endpoint again; without that provider nothing is drawn.
+ */
 function SimulationBanner() {
-  const client = useBuyerClient();
+  const simulation = useSimulation();
   const { t } = useI18n();
-  const [simulation, setSimulation] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    client
-      .GET('/v1/meta/environment')
-      .then(({ data }) => {
-        if (alive && data?.simulation) setSimulation(true);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [client]);
 
   if (!simulation) return null;
   return (

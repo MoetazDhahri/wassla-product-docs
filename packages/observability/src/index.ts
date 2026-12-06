@@ -19,3 +19,16 @@ export {
   type ErrorTrackerOptions,
   type SentryTrackerOptions,
 } from './errors.js';
+export {
+  ALERT_RULES,
+  AlertGate,
+  failedWebhookAlert,
+  queueLagAlert,
+  reconciliationAlert,
+  stuckOrderAlert,
+  type Alert,
+  type AlertOptions,
+  type AlertRule,
+  type AlertRuleId,
+  type AlertSeverity,
+} from './alerts.js';

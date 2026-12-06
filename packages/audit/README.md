@@ -57,6 +57,18 @@ const rows = await audit.query({
 The integration suite inserts 100,000 entries and asserts the subject-period
 query returns in under one second.
 
+## Ops viewer (`P2-045`)
+
+`AuditViewerService` searches by actor, subject, action and period:
+
+- list rows expose identifiers and outcomes but not summaries;
+- `getEntry()` returns the summary and audits `ops.audit.viewed`;
+- search and export are audited as `ops.audit.searched` and
+  `ops.audit.exported`;
+- export is CSV with quoted cells for the partner bank analyst;
+- the viewer indexes `occurred_at` and `(action, occurred_at)` for month-scale
+  searches.
+
 ## Test
 
 ```bash

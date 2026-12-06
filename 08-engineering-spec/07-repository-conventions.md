@@ -14,7 +14,7 @@ apps/
   api/            API runtime, telemetry, database and queues (P2-006, P2-007, P2-030)
   mobile/         Expo seller app slot (P3-003)
   checkout-web/   Next.js buyer checkout slot (P3-007)
-  ops-console/    Ops shell, order/KYC/dispute queues and seller management (P2-016/P2-017/P2-019/P2-024/P2-025)
+  ops-console/    Ops shell, order/KYC/dispute queues, sellers and risk (P2-016/P2-017/P2-019/P2-024/P2-025/P2-034)
 packages/
   agents/         Agent backends (P4, already on main)
   ai/             AI runtime foundation (P4, already on main)
@@ -213,6 +213,8 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-024` | Ops dispute queue: oldest-first with the five-working-day deadline and overdue marker, audited case view, reviewer-only decisions with a reason code, release/full/partial refund through the P1 action in the same transaction, and `dispute.decided` audit; unit and integration tests |
 | `P2-025` | Ops seller management: lookup with masked phone, internal notes, suspend/restore with a reason, every action audited, suspended sellers blocked from links while open orders continue, and a sandbox panel visible only when simulation is on and the role allows it; unit and integration tests |
 | `P2-035` | Dispute evidence and seller response: 72-hour seller window, buyer/seller/Ops notes and file ids until decision, seller response stamping, no-response marking and audit, and a notifier port; integration tests |
+| `P2-034` | Ops risk screens: flagged-order queue with the fired rules, audited case view, clear/block with a reason code and `risk:write`, P1 clear/block call in the same transaction, `risk.case.*` audit and average time-to-open; unit and integration tests |
+| `P2-028` | Alert contract in `@wassla/observability`: reconciliation mismatch (S1), stuck `CONFIRMED` order (15 min), queue lag (30 s) and failed webhook; correlation id and runbook on every alert; fire-once/clear-once gate; on-call rota and response runbook; unit tests |
 
 ## 8. Deliberate limits of this slice
 
@@ -225,11 +227,13 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 - KYC and document storage are backend services in this slice. The protected seller/Ops HTTP routes and the review screen are `P2-019`; the API layer can already create uploads and issue signed links through `@wassla/kyc` and `@wassla/storage`.
 - RIB ownership v0 uses name similarity at the planning thresholds; the reviewer queue for `REVIEW` accounts and the field-level encryption at rest are `P2-026` and later Ops work.
 - Seller suspension blocks new links and activations; the HTTP binding of the seller pages and the sandbox control handlers are adapter work.
+- The risk screens read the P2-033 reasons on the order; the HTTP bindings and the P1 `clear`/`block` implementation are the remaining adapter work.
 - The Ops console ships the shell, the read-only order queue/detail and the KYC review path. The in-memory demo gateway is sandbox-only; the API OTP/MFA adapter, Ops actions (notes, flags, refunds), the HTTP route adapter and the production web framework arrive with `P2-025`, `P2-030` and later Ops tickets. KYC notification delivery stays with the notifications module (`P4-010`).
 - `checkLimits` v0 covers the catalog table for all levels and both currencies at the planning rate; live partner FX, per-entry-point usage aggregation and the full rules engine are `P2-022`, `P2-033` and `P2-034`. The internal OpenAPI operations are documented but not yet mounted in the API runtime.
 - The dispute service and Ops queue/decision path exist; the buyer HTTP route and the API action adapter that binds the P1 release/refund calls are the remaining wiring.
 - The seller profile service exists; the protected `GET/PATCH /v1/me` and `GET /v1/limits` HTTP wiring is still owned by the protected API layer. The mobile settings screen already consumes the OpenAPI shapes.
 - Sandbox and staging provisioning (managed PostgreSQL/Redis, backups, restore drill) remains `P2-018` and `P2-029`.
+- Alert rules and the on-call rota exist; the provider routing (Slack/PagerDuty) and the canned synthetic probes are wired with the sandbox deployment (`P2-018`).
 - Breaking-change detection and the runtime contract test are `P2-030`, after the real API exists.
 - The dependency review job is wired but opt-in: it needs GitHub Advanced Security plus the `ENABLE_DEPENDENCY_REVIEW` repository variable. The broader dependency and secret scanning ticket is `P2-051`.
 - The AI/backend packages already on `main` (`ai`, `agents`, `voice`, `bill-payments-sim`) and `design-tokens` predate the shared ESLint/Prettier config. They are excluded from the style checks so this foundation PR does not mix a repository-wide reformat into feature work; their tests still run through Turborepo. A later formatter-only PR adopts them.

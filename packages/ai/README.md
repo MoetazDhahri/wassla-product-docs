@@ -27,6 +27,7 @@
 | Evaluation harness | `src/evaluation.ts` | Scores D2–D9 cases, counts safety violations, tracks the demo subset and gates a regression |
 | Prompt freeze | `prompt-freeze.json`, `scripts/freeze-prompts.mjs` | Frozen v3 prompt IDs and hashes for the demo |
 | Safety review | `AI_SAFETY_REVIEW.md` | Controls, red-team cases, risks and sign-off |
+| Evaluation report | `AI_EVAL_REPORT.md` | Fixture baseline, live-run status and owner sign-off |
 | Tests | `test/ai.test.ts`, `test/evaluation.test.ts`, `test/prompt-freeze.test.ts`, `test/glm-memory.test.ts` | 41 invariant, persona, provider, memory, topic, policy, gate, evaluation and freeze tests, run with `node:test` |
 
 ## 2. Non-negotiable invariants

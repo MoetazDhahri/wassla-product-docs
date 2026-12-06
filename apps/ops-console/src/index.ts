@@ -170,3 +170,17 @@ export {
   type SandboxControls,
   type SandboxPanelInput,
 } from './sandbox/panel.js';
+export { OpsRiskService, type RiskOrderActions } from './risk/service.js';
+export { PgOpsRiskDatabase, type OpsRiskDatabase } from './risk/postgres.js';
+export {
+  RISK_DECISIONS,
+  RISK_DECISION_LABELS,
+  RISK_DECISION_REASONS,
+  RiskOpsError,
+  type RiskAlert,
+  type RiskDecision,
+  type RiskDecisionReason,
+  type RiskDetail,
+  type RiskEvent,
+} from './risk/types.js';
+export { handleRiskDecision, renderRiskDetailPage, renderRiskQueuePage } from './risk/render.js';
