@@ -229,6 +229,66 @@ describe.skipIf(!hasDatabase)('minimal dispute backend', () => {
     ).rejects.toMatchObject({ code: 'invalid_state' });
   });
 
+  it('allows one appeal per side within 48 hours and assigns a different reviewer', async () => {
+    const orderId = await createOrder();
+    const dispute = await disputes.open({
+      orderId,
+      reason: 'BROKEN',
+      description: 'Original decision follows.',
+      buyerContact: 'claire@example.com',
+      now: NOW,
+    });
+    const disputeId = dispute.id;
+    const firstReviewer = randomUUID();
+    await adminPool.query(
+      `UPDATE money.disputes
+       SET status = 'DECIDED', outcome = 'RELEASE', decided_at = $2, reviewer_id = $3
+       WHERE id = $1`,
+      [disputeId, NOW.toISOString(), firstReviewer],
+    );
+
+    const appeal = await disputes.requestAppeal({
+      disputeId,
+      side: 'BUYER',
+      reason: 'New evidence arrived after the decision.',
+      now: new Date(NOW.getTime() + 60 * 60 * 1_000),
+      traceId: 'trace-appeal',
+    });
+    expect(appeal.side).toBe('BUYER');
+
+    await expect(
+      disputes.requestAppeal({
+        disputeId,
+        side: 'BUYER',
+        reason: 'Second appeal.',
+        now: new Date(NOW.getTime() + 2 * 60 * 60 * 1_000),
+      }),
+    ).rejects.toMatchObject({ code: 'already_open' });
+
+    await expect(
+      disputes.assignAppeal({ appealId: appeal.id, reviewerId: firstReviewer }),
+    ).rejects.toMatchObject({ code: 'forbidden', status: 403 });
+
+    const secondReviewer = randomUUID();
+    await expect(
+      disputes.assignAppeal({ appealId: appeal.id, reviewerId: secondReviewer }),
+    ).resolves.toBeUndefined();
+    const assigned = await adminPool.query(
+      `SELECT reviewer_id FROM money.dispute_appeals WHERE id = $1`,
+      [appeal.id],
+    );
+    expect(assigned.rows[0]).toMatchObject({ reviewer_id: secondReviewer });
+
+    await expect(
+      disputes.requestAppeal({
+        disputeId,
+        side: 'SELLER',
+        reason: 'Too late.',
+        now: new Date(NOW.getTime() + 49 * 60 * 60 * 1_000),
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_state' });
+  });
+
   it('validates the reason, description and contact before any write', async () => {
     const orderId = await createOrder();
     await expect(

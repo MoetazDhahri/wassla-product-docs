@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AuditLog } from '@wassla/audit';
+import { assertDifferentReviewer } from '@wassla/auth';
 import type { Pool } from 'pg';
 import { withTransaction } from '../../db/client.js';
 import type { OrderService } from '../orders/order-service.js';
@@ -74,6 +75,23 @@ export interface DisputeNotifier {
 
 /** BR-DSP-02: the seller has 72 hours (simulated when the clock is accelerated). */
 export const SELLER_RESPONSE_WINDOW_MS = 72 * 60 * 60 * 1_000;
+
+/** BR-DSP-04: one appeal per side within 48 hours of the decision. */
+export const APPEAL_WINDOW_MS = 48 * 60 * 60 * 1_000;
+
+export type AppealSide = 'BUYER' | 'SELLER';
+
+export interface DisputeAppeal {
+  id: string;
+  disputeId: string;
+  side: AppealSide;
+  reason: string;
+  createdAt: Date;
+  reviewerId: string | null;
+  assignedAt: Date | null;
+  decidedAt: Date | null;
+  outcome: string | null;
+}
 
 const MAX_DESCRIPTION = 2_000;
 const MAX_CONTACT = 255;
@@ -360,5 +378,136 @@ export class DisputeService {
       sellerRespondedAt: row.seller_responded_at,
       noResponse: row.seller_no_response_at !== null,
     }));
+  }
+
+  /** One appeal per side, only within 48 hours of the decision. */
+  async requestAppeal(input: {
+    disputeId: string;
+    side: AppealSide;
+    reason: string;
+    requestedBy?: string | null;
+    traceId?: string | null;
+    now?: Date;
+  }): Promise<DisputeAppeal> {
+    const reason = input.reason.trim();
+    if (reason.length === 0 || reason.length > 1_000) {
+      throw new DisputeError('validation_failed', 'A reason is required.', 400);
+    }
+    if (input.side !== 'BUYER' && input.side !== 'SELLER') {
+      throw new DisputeError('validation_failed', 'Choose a valid side.', 400);
+    }
+    const now = input.now ?? this.clock();
+
+    return withTransaction(this.pool, async (client) => {
+      const disputeResult = await client.query(
+        `SELECT id, status, decided_at FROM money.disputes WHERE id = $1 FOR UPDATE`,
+        [input.disputeId],
+      );
+      const dispute = disputeResult.rows[0] as
+        { id: string; status: string; decided_at: Date | null } | undefined;
+      if (!dispute) throw new DisputeError('not_found', 'Dispute not found.', 404);
+      if (dispute.status !== 'DECIDED' || dispute.decided_at === null) {
+        throw new DisputeError('invalid_state', 'Only a decided dispute can be appealed.', 409);
+      }
+      if (now.getTime() - dispute.decided_at.getTime() > APPEAL_WINDOW_MS) {
+        throw new DisputeError('invalid_state', 'The 48-hour appeal window has passed.', 409);
+      }
+
+      const existing = await client.query(
+        `SELECT id FROM money.dispute_appeals WHERE dispute_id = $1 AND side = $2`,
+        [input.disputeId, input.side],
+      );
+      if (existing.rows[0]) {
+        throw new DisputeError('already_open', 'This side already appealed.', 409);
+      }
+
+      const appealId = randomUUID();
+      await client.query(
+        `INSERT INTO money.dispute_appeals
+           (id, dispute_id, side, requested_by, reason, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          appealId,
+          input.disputeId,
+          input.side,
+          input.requestedBy ?? null,
+          reason,
+          now.toISOString(),
+        ],
+      );
+      await new AuditLog({
+        query: (text: string, values?: readonly unknown[]) =>
+          client.query(text, values ? [...values] : undefined),
+      }).record({
+        actor: { type: input.side === 'BUYER' ? 'buyer' : 'seller' },
+        action: 'dispute.appeal.requested',
+        subject: { type: 'dispute', id: input.disputeId },
+        outcome: 'success',
+        summary: `Appeal requested by ${input.side}`,
+        traceId: input.traceId ?? null,
+      });
+
+      return {
+        id: appealId,
+        disputeId: input.disputeId,
+        side: input.side,
+        reason,
+        createdAt: now,
+        reviewerId: null,
+        assignedAt: null,
+        decidedAt: null,
+        outcome: null,
+      };
+    });
+  }
+
+  /** AT22: the appeal reviewer must differ from the first decider. */
+  async assignAppeal(input: {
+    appealId: string;
+    reviewerId: string;
+    traceId?: string | null;
+  }): Promise<void> {
+    await withTransaction(this.pool, async (client) => {
+      const result = await client.query(
+        `SELECT a.id, a.reviewer_id, a.dispute_id, d.reviewer_id AS first_reviewer
+         FROM money.dispute_appeals a
+         JOIN money.disputes d ON d.id = a.dispute_id
+         WHERE a.id = $1
+         FOR UPDATE OF a`,
+        [input.appealId],
+      );
+      const row = result.rows[0] as
+        | {
+            id: string;
+            reviewer_id: string | null;
+            dispute_id: string;
+            first_reviewer: string | null;
+          }
+        | undefined;
+      if (!row) throw new DisputeError('not_found', 'Appeal not found.', 404);
+      if (row.reviewer_id !== null) {
+        throw new DisputeError('invalid_state', 'The appeal is already assigned.', 409);
+      }
+
+      assertDifferentReviewer(row.first_reviewer ?? '', input.reviewerId);
+
+      await client.query(
+        `UPDATE money.dispute_appeals
+         SET reviewer_id = $2, assigned_at = now()
+         WHERE id = $1`,
+        [row.id, input.reviewerId],
+      );
+      await new AuditLog({
+        query: (text: string, values?: readonly unknown[]) =>
+          client.query(text, values ? [...values] : undefined),
+      }).record({
+        actor: { type: 'staff', id: input.reviewerId },
+        action: 'dispute.appeal.assigned',
+        subject: { type: 'dispute', id: row.dispute_id },
+        outcome: 'success',
+        summary: 'Appeal assigned to a different reviewer',
+        traceId: input.traceId ?? null,
+      });
+    });
   }
 }

@@ -2,8 +2,8 @@
 
 **Purpose:** the operating rules for the Wassla monorepo: layout, commands, branch and PR flow, required checks, environments, secrets and ownership.
 **Owner:** P2 Trust & Platform (Chochane)
-**Tickets:** `P2-001` monorepo · `P2-002` CI · `P2-003` OpenAPI · `P2-004` mock and client · `P2-005` environments and secrets
-**Related:** [ADR-017](../04-decisions/ADR-017-monorepo-and-contracts-first.md) · [Tech stack](01-tech-stack-bill-of-materials.md) · [API and events](../02-architecture/05-api-and-events.md) · [OpenAPI v0](../openapi/README.md) · [Security and privacy](../02-architecture/08-security-and-privacy.md)
+**Tickets:** `P2-001` monorepo Â· `P2-002` CI Â· `P2-003` OpenAPI Â· `P2-004` mock and client Â· `P2-005` environments and secrets
+**Related:** [ADR-017](../04-decisions/ADR-017-monorepo-and-contracts-first.md) Â· [Tech stack](01-tech-stack-bill-of-materials.md) Â· [API and events](../02-architecture/05-api-and-events.md) Â· [OpenAPI v0](../openapi/README.md) Â· [Security and privacy](../02-architecture/08-security-and-privacy.md)
 
 ---
 
@@ -115,7 +115,7 @@ Production is **disabled**. `@wassla/config` refuses to start when `ENVIRONMENT=
 | `test` | CI and unit tests | Synthetic, in-memory where possible | CI-injected, ephemeral | CI runner |
 | `sandbox` | Shared demo and integration | Synthetic only | Sandbox secret store | Automatic from `main` (P2-018) |
 | `staging` | Pre-pilot rehearsal | Synthetic or anonymised | Separate secret store | Manual approval (later) |
-| `production` | Not enabled | — | — | Blocked by code |
+| `production` | Not enabled | â€” | â€” | Blocked by code |
 
 Each environment has its own database, Redis, JWT signing key, OTP provider key and document bucket. Copy the matching template (`.env.example`, `.env.sandbox.example`, `.env.staging.example`) and fill it from the secret store. Templates contain no usable secret.
 
@@ -217,6 +217,7 @@ The schema and queue commands are documented in [`apps/api/db/README.md`](../../
 | `P2-036` | Dispute decision table: default outcome and required evidence per buyer reason, decision reason/evidence/reviewer/note stored, overdue cases alerted once to the lead and audited; unit and integration tests |
 | `P2-034` | Ops risk screens: flagged-order queue with the fired rules, audited case view, clear/block with a reason code and `risk:write`, P1 clear/block call in the same transaction, `risk.case.*` audit and average time-to-open; unit and integration tests |
 | `P2-028` | Alert contract in `@wassla/observability`: reconciliation mismatch (S1), stuck `CONFIRMED` order (15 min), queue lag (30 s) and failed webhook; correlation id and runbook on every alert; fire-once/clear-once gate; on-call rota and response runbook; unit tests |
+| `P2-037` | Dispute appeal: one appeal per side within 48 hours, a late or duplicate appeal refused, the appeal reviewer must differ from the first decider (403 otherwise), and both request/assignment audited; integration tests |
 
 ## 8. Deliberate limits of this slice
 
