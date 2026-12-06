@@ -40,7 +40,17 @@ const LANGUAGES: { key: Lang; label: string }[] = [
 ];
 
 /** Settings: profile, limits, language and notifications. */
-export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section) => void }) {
+export function SettingsScreen({
+  onNavigate,
+  onOpenNotifications,
+  onOpenDisputes,
+}: {
+  onNavigate?: (section: Section) => void;
+  /** Opens the in-app inbox; the route owns navigation, the screen stays dumb. */
+  onOpenNotifications?: () => void;
+  /** Opens the seller's dispute list. */
+  onOpenDisputes?: () => void;
+}) {
   const client = useApi();
   const { t, setLang } = useI18n();
   const signOut = useSignOut();
@@ -145,6 +155,8 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (section: Section)
           onSaveName={() => void saveName(ready)}
           onLanguage={(language) => void chooseLanguage(language)}
           onToggle={(channel, next) => toggle(ready, channel, next)}
+          onOpenNotifications={onOpenNotifications}
+          onOpenDisputes={onOpenDisputes}
         />
       ) : null}
 
@@ -185,6 +197,8 @@ function ProfileSections({
   onSaveName,
   onLanguage,
   onToggle,
+  onOpenNotifications,
+  onOpenDisputes,
 }: {
   profile: SellerProfile;
   name: string;
@@ -194,6 +208,8 @@ function ProfileSections({
   onSaveName: () => void;
   onLanguage: (language: Lang) => void;
   onToggle: (channel: keyof NotificationPreferences, next: boolean) => void;
+  onOpenNotifications?: (() => void) | undefined;
+  onOpenDisputes?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const prefs = profile.notification_preferences;
@@ -261,7 +277,27 @@ function ProfileSections({
           onChange={(next) => onToggle('email', next)}
           testID="toggle-email"
         />
+        {onOpenNotifications === undefined ? null : (
+          <Button
+            label={t('settings.notifications.open')}
+            variant="secondary"
+            onPress={onOpenNotifications}
+            testID="open-notifications"
+          />
+        )}
       </Card>
+
+      {onOpenDisputes === undefined ? null : (
+        <Card title={t('disputes.title')} testID="disputes-card">
+          <Text tone="secondary">{t('disputes.empty.body')}</Text>
+          <Button
+            label={t('settings.disputes.open')}
+            variant="secondary"
+            onPress={onOpenDisputes}
+            testID="open-disputes"
+          />
+        </Card>
+      )}
     </>
   );
 }

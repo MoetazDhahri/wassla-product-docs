@@ -30,6 +30,20 @@ test("ElevenLabs speech provider sends a private transcription request", async (
   assert.ok(init?.body instanceof FormData);
 });
 
+test("ElevenLabs speech provider can opt into provider-side logging", async () => {
+  let url = "";
+  const provider = new ElevenLabsSpeechProvider({
+    apiKey: "test-key",
+    enableLogging: true,
+    fetchImpl: (async (input) => {
+      url = String(input);
+      return new Response(JSON.stringify({ text: "hello" }), { status: 200 });
+    }) as typeof fetch
+  });
+  await provider.transcribe(new Uint8Array([1]));
+  assert.match(url, /enable_logging=true$/);
+});
+
 test("ElevenLabs speech provider refuses empty audio without a network call", async () => {
   let called = false;
   const provider = new ElevenLabsSpeechProvider({

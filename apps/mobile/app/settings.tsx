@@ -7,7 +7,11 @@ export default function Settings() {
   const router = useRouter();
   return (
     <AuthGate>
-      <SettingsScreen onNavigate={(section) => router.replace(sectionPath(section))} />
+      <SettingsScreen
+        onNavigate={(section) => router.replace(sectionPath(section))}
+        onOpenNotifications={() => router.push('/notifications')}
+        onOpenDisputes={() => router.push('/disputes')}
+      />
     </AuthGate>
   );
 }

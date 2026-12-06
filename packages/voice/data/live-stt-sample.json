@@ -1,0 +1,17 @@
+{
+  "kind": "public_sample_smoke_not_acceptance",
+  "runAt": "2026-12-06T01:07:30.000Z",
+  "sample": "https://storage.googleapis.com/eleven-public-cdn/audio/marketing/nicole.mp3",
+  "language": "en",
+  "zeroRetention": {
+    "ok": false,
+    "error": "ElevenLabs returned HTTP 403"
+  },
+  "loggingEnabled": {
+    "ok": true,
+    "latencyMs": 827,
+    "confidence": 1,
+    "text": "With a soft and whispery American accent, I'm the ideal choice for creating ASMR content, meditative guides, or adding an intimate feel to your narrative projects."
+  },
+  "note": "English public sample. It proves the Scribe endpoint works only with provider-side logging on this account; it is not Darija acceptance."
+}
