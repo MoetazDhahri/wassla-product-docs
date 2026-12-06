@@ -4681,5 +4681,3 @@ components:
         rules_version:
           type: integer
           minimum: 0
-
-
