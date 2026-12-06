@@ -242,3 +242,78 @@ export async function verifyStepUp(
     return offlineFailure('cards.stepUp.error.offline');
   }
 }
+
+/** PUT /v1/cards/{id}/limits. The server clamps to the level ceiling. */
+export async function updateCardLimits(
+  client: ApiClient,
+  lang: Lang,
+  cardId: string,
+  limits: { per_transaction_minor: number; per_month_minor: number },
+  idempotencyKey: string,
+): Promise<ApiResult<Card>> {
+  try {
+    const { data, error, response } = await client.PUT('/v1/cards/{id}/limits', {
+      params: {
+        path: { id: cardId },
+        header: { 'Idempotency-Key': idempotencyKey, 'Accept-Language': lang },
+      },
+      body: limits,
+    });
+    if (data) return { ok: true, value: data };
+    return failureFrom(error, response.status, 'cards.limits.error.generic');
+  } catch {
+    return offlineFailure('cards.limits.error.offline');
+  }
+}
+
+/** POST /v1/cards/{id}/replace. Needs a step-up grant for `card_replace`. */
+export async function replaceCard(
+  client: ApiClient,
+  lang: Lang,
+  cardId: string,
+  grant: string,
+  idempotencyKey: string,
+): Promise<ApiResult<Card>> {
+  try {
+    const { data, error, response } = await client.POST('/v1/cards/{id}/replace', {
+      params: {
+        path: { id: cardId },
+        header: {
+          'Idempotency-Key': idempotencyKey,
+          'X-Step-Up-Grant': grant,
+          'Accept-Language': lang,
+        },
+      },
+    });
+    if (data) return { ok: true, value: data };
+    return failureFrom(error, response.status, 'cards.replace.error.generic');
+  } catch {
+    return offlineFailure('cards.replace.error.offline');
+  }
+}
+
+/** POST /v1/cards/{id}/terminate. Needs a step-up grant for `card_terminate`. */
+export async function terminateCard(
+  client: ApiClient,
+  lang: Lang,
+  cardId: string,
+  grant: string,
+  idempotencyKey: string,
+): Promise<ApiResult<Card>> {
+  try {
+    const { data, error, response } = await client.POST('/v1/cards/{id}/terminate', {
+      params: {
+        path: { id: cardId },
+        header: {
+          'Idempotency-Key': idempotencyKey,
+          'X-Step-Up-Grant': grant,
+          'Accept-Language': lang,
+        },
+      },
+    });
+    if (data) return { ok: true, value: data };
+    return failureFrom(error, response.status, 'cards.close.error.generic');
+  } catch {
+    return offlineFailure('cards.close.error.offline');
+  }
+}

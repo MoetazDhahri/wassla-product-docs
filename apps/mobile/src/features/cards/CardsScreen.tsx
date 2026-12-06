@@ -72,7 +72,14 @@ export function CardsScreen({
   }
 
   const card = shown.find((c) => c.id === selected) ?? shown[0]!;
-  const replace = (next: Card) => cards.set(all.map((c) => (c.id === next.id ? next : c)));
+  const replace = (next: Card) => {
+    if (all.some((item) => item.id === next.id)) {
+      cards.set(all.map((item) => (item.id === next.id ? next : item)));
+    } else {
+      setSelected(next.id);
+      void cards.reload();
+    }
+  };
 
   return (
     <View style={{ flex: 1 }}>

@@ -14,6 +14,8 @@ import {
   size,
   space,
   type Lang,
+  useTextSize,
+  type TextSize,
 } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -22,6 +24,7 @@ import { newIdempotencyKey } from '../../lib/idempotency';
 import { formatDate, formatEuro } from '../../lib/money-input';
 import { useResource } from '../../lib/useResource';
 import { useSignOut } from '../sign-in/useSignOut';
+import { fetchEnvironment } from '../account/account-api';
 import {
   fetchLimits,
   fetchProfile,
@@ -55,9 +58,11 @@ export interface SettingsLinks {
 export function SettingsScreen(links: SettingsLinks) {
   const client = useApi();
   const { t, setLang } = useI18n();
+  const { size: textSize, setSize: setTextSize } = useTextSize();
   const signOut = useSignOut();
   const profile = useResource(useCallback(() => fetchProfile(client), [client]));
   const limits = useResource(useCallback(() => fetchLimits(client), [client]));
+  const environment = useResource(useCallback(() => fetchEnvironment(client), [client]));
 
   const [name, setName] = useState<string | null>(null);
   const [nameError, setNameError] = useState<MessageKey | null>(null);
@@ -155,8 +160,44 @@ export function SettingsScreen(links: SettingsLinks) {
           onSaveName={() => void saveName(ready)}
           onLanguage={(language) => void chooseLanguage(language)}
           onToggle={(channel, next) => toggle(ready, channel, next)}
+          textSize={textSize}
+          onTextSize={setTextSize}
         />
       ) : null}
+
+      <Card title={t('account.about.env.title')} testID="settings-environment">
+        {environment.state.kind === 'loading' ? (
+          <Loading testID="environment-loading" text={t('account.about.env.loading')} />
+        ) : null}
+        {environment.state.kind === 'failed' ? (
+          <View style={{ gap: space.s3 }}>
+            <Alert testID="environment-error" text={t(environment.state.messageKey)} />
+            <Button
+              label={t('links.action.retry')}
+              variant="secondary"
+              onPress={() => void environment.reload()}
+              testID="retry-environment"
+            />
+          </View>
+        ) : null}
+        {environment.state.kind === 'ready' ? (
+          <View style={{ gap: space.s2 }}>
+            <StatusChip
+              label={t(
+                environment.state.value.simulation
+                  ? 'account.about.env.simulation'
+                  : 'account.about.env.live',
+              )}
+              tone={environment.state.value.simulation ? 'warning' : 'neutral'}
+              glyph="•"
+              testID="settings-environment-chip"
+            />
+            <Text tone="secondary" testID="settings-environment-name">
+              {environment.state.value.environment}
+            </Text>
+          </View>
+        ) : null}
+      </Card>
 
       <AccountLinks {...links} />
 
@@ -280,6 +321,8 @@ function ProfileSections({
   onSaveName,
   onLanguage,
   onToggle,
+  textSize,
+  onTextSize,
 }: {
   profile: SellerProfile;
   name: string;
@@ -289,6 +332,8 @@ function ProfileSections({
   onSaveName: () => void;
   onLanguage: (language: Lang) => void;
   onToggle: (channel: keyof NotificationPreferences, next: boolean) => void;
+  textSize: TextSize;
+  onTextSize: (size: TextSize) => void;
 }) {
   const { t } = useI18n();
   const prefs = profile.notification_preferences;
@@ -334,7 +379,24 @@ function ProfileSections({
         />
       </Card>
 
+      <Card title={t('settings.textSize.title')} testID="text-size-card">
+        <ChipTabs
+          testID="text-size"
+          accessibilityLabel={t('settings.textSize.title')}
+          active={textSize}
+          onSelect={(key) => onTextSize(key as TextSize)}
+          items={[
+            { key: 'normal', label: t('settings.textSize.normal') },
+            { key: 'large', label: t('settings.textSize.large') },
+            { key: 'xlarge', label: t('settings.textSize.xlarge') },
+          ]}
+        />
+      </Card>
+
       <Card title={t('settings.notifications.title')} testID="notifications-card">
+        <Text tone="secondary" testID="notifications-locked">
+          {t('settings.notifications.locked')}
+        </Text>
         <Toggle
           label={t('settings.notifications.push')}
           value={prefs.push}

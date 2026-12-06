@@ -5,6 +5,8 @@ export const UI_PACKAGE = '@wassla/ui' as const;
 export const designTokenVersion = tokens.meta.version;
 
 export { LocaleProvider, useLang } from './locale.js';
+export { TextSizeProvider, useTextSize } from './text-size.js';
+export type { TextSize } from './text-size.js';
 export { Text } from './Text.js';
 export type { TextProps, TextTone } from './Text.js';
 export { Button } from './Button.js';

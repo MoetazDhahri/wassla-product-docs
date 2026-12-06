@@ -88,31 +88,53 @@ export async function uploadPhoto(
  * build there is no picker yet (no camera package is installed), so it returns null and the screen
  * keeps its "cannot add a photo here" text.
  */
-export const defaultPhotoPicker: PhotoPicker = () =>
-  new Promise((resolve) => {
-    if (typeof document === 'undefined') {
-      resolve(null);
-      return;
-    }
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/jpeg,image/png,image/webp,image/heic';
-    input.onchange = () => {
-      const file = input.files?.[0];
-      resolve(
-        file
-          ? {
-              body: file,
-              contentType: file.type,
-              sizeBytes: file.size,
-              previewUri: URL.createObjectURL(file),
-            }
-          : null,
-      );
+export const defaultPhotoPicker: PhotoPicker = async () => {
+  if (typeof document !== 'undefined') {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/jpeg,image/png,image/webp,image/heic';
+      input.onchange = () => {
+        const file = input.files?.[0];
+        resolve(
+          file
+            ? {
+                body: file,
+                contentType: file.type,
+                sizeBytes: file.size,
+                previewUri: URL.createObjectURL(file),
+              }
+            : null,
+        );
+      };
+      input.oncancel = () => resolve(null);
+      input.click();
+    });
+  }
+  try {
+    const picker = await import('expo-image-picker');
+    const permission = await picker.requestCameraPermissionsAsync();
+    if (!permission.granted) return null;
+    const result = await picker.launchCameraAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsEditing: false,
+    });
+    if (result.canceled) return null;
+    const asset = result.assets[0];
+    if (!asset) return null;
+    const response = await fetch(asset.uri);
+    const body = await response.blob();
+    return {
+      body,
+      contentType: asset.mimeType ?? 'image/jpeg',
+      sizeBytes: asset.fileSize ?? body.size,
+      previewUri: asset.uri,
     };
-    input.oncancel = () => resolve(null);
-    input.click();
-  });
+  } catch {
+    return null;
+  }
+};
 
 /** True when `defaultPhotoPicker` can open something on this platform. */
 export const canPickPhotos = typeof document !== 'undefined';

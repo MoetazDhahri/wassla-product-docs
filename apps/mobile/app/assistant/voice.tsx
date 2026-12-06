@@ -1,13 +1,16 @@
 import { useRouter } from 'expo-router';
 import { AuthGate } from '../../src/auth/AuthGate';
 import { VoiceCaptureScreen } from '../../src/features/assistant/VoiceCaptureScreen';
+import { useDeviceAudioRecorder } from '../../src/features/assistant/useDeviceRecorder';
 
-/** No audio package yet: the default recorder is unavailable and the screen offers "Type instead". */
+/** The phone recorder is behind the native hook; web and tests keep the typed fallback. */
 export default function Voice() {
   const router = useRouter();
+  const recordAudio = useDeviceAudioRecorder();
   return (
     <AuthGate>
       <VoiceCaptureScreen
+        recordAudio={recordAudio}
         onTypeInstead={() => router.replace('/assistant')}
         onCancel={() => router.back()}
         onDraft={(id, heard) =>

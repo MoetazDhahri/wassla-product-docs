@@ -8,6 +8,7 @@ export default function Books() {
     <AuthGate>
       <BooksScreen
         onOpenEntry={(id) => router.push({ pathname: '/books/entry/[id]', params: { id } })}
+        onVoice={() => router.push('/assistant/voice')}
       />
     </AuthGate>
   );

@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { color } from '@wassla/ui';
+import { TextSizeProvider, color } from '@wassla/ui';
 import { ApiProvider } from '../src/api/ApiProvider';
 import { SessionProvider } from '../src/auth/SessionProvider';
 import { I18nProvider } from '../src/i18n/I18nProvider';
@@ -13,18 +13,20 @@ export default function RootLayout() {
     <SessionProvider>
       <ApiProvider>
         <BuyerApiProvider>
-          <I18nProvider>
-            <StatusBar style="dark" />
-            <LanguageSync />
-            <SellerChrome>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: color.canvas },
-                }}
-              />
-            </SellerChrome>
-          </I18nProvider>
+          <TextSizeProvider>
+            <I18nProvider>
+              <StatusBar style="dark" />
+              <LanguageSync />
+              <SellerChrome>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: color.canvas },
+                  }}
+                />
+              </SellerChrome>
+            </I18nProvider>
+          </TextSizeProvider>
         </BuyerApiProvider>
       </ApiProvider>
     </SessionProvider>

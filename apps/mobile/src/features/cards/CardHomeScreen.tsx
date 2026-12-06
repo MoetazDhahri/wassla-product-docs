@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Screen, StatusChip, Text, color, radius, space } from '@wassla/ui';
+import { Button, Screen, StatusChip, Text, TextField, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { newIdempotencyKey } from '../../lib/idempotency';
-import { formatDateTime, formatEuro, formatMoney } from '../../lib/money-input';
+import { formatDateTime, formatEuro, formatMoney, parseMoneyInput } from '../../lib/money-input';
 import { usePaged } from '../../lib/usePaged';
+import { useResource } from '../../lib/useResource';
+import { fetchWallet } from '../wallet/wallet-api';
 import { Alert, Fact, FailedBlock, Loading, Notice, Panel } from './bits';
 import {
   fetchCardTransactions,
   openSecretSession,
+  replaceCard,
   setCardFrozen,
+  terminateCard,
+  updateCardLimits,
   type Card,
   type CardSecretSession,
   type CardTransaction,
@@ -23,7 +28,7 @@ import { StepUpSheet, type BiometricSigner } from './StepUpSheet';
 
 type Overlay =
   | { kind: 'none' }
-  | { kind: 'stepUp' }
+  | { kind: 'stepUp'; action: 'details' | 'replace' | 'close' }
   | { kind: 'opening' }
   | { kind: 'secret'; session: CardSecretSession };
 
@@ -51,8 +56,14 @@ export function CardHomeScreen({
   const [overlay, setOverlay] = useState<Overlay>({ kind: 'none' });
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [freezing, setFreezing] = useState(false);
+  const [savingLimits, setSavingLimits] = useState(false);
+  const [limitsOpen, setLimitsOpen] = useState(false);
+  const [perPayment, setPerPayment] = useState(String(card.limits.per_transaction_minor / 100));
+  const [perMonth, setPerMonth] = useState(String(card.limits.per_month_minor / 100));
   const freezeAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const actionAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const alive = useRef(true);
+  const wallet = useResource(useCallback(() => fetchWallet(client, lang), [client, lang]));
 
   useEffect(() => {
     alive.current = true;
@@ -62,10 +73,20 @@ export function CardHomeScreen({
     };
   }, []);
 
+  useEffect(() => {
+    setPerPayment(String(card.limits.per_transaction_minor / 100));
+    setPerMonth(String(card.limits.per_month_minor / 100));
+  }, [card.limits.per_transaction_minor, card.limits.per_month_minor]);
+
   const look = cardStateLook(card.state);
   const frozen = card.state === 'FROZEN';
   const active = card.state === 'ACTIVE';
   const canToggle = active || frozen;
+  const available =
+    wallet.state.kind === 'ready'
+      ? wallet.state.value.balances.find((balance) => balance.currency === card.currency)
+          ?.available_minor
+      : undefined;
 
   const toggleFreeze = async () => {
     const wantFrozen = !frozen;
@@ -93,6 +114,69 @@ export function CardHomeScreen({
     onCardChanged(result.value);
   };
 
+  const keyFor = (fingerprint: string): string => {
+    if (actionAttempt.current?.fingerprint !== fingerprint) {
+      actionAttempt.current = { fingerprint, key: newIdempotencyKey() };
+    }
+    return actionAttempt.current.key;
+  };
+
+  const saveLimits = async () => {
+    const transaction = parseMoneyInput(perPayment);
+    const month = parseMoneyInput(perMonth);
+    if (!transaction.ok || !month.ok) {
+      setProblem('cards.limits.error.generic');
+      return;
+    }
+    setSavingLimits(true);
+    setProblem(null);
+    const result = await updateCardLimits(
+      client,
+      lang,
+      card.id,
+      { per_transaction_minor: transaction.minor, per_month_minor: month.minor },
+      keyFor(`limits|${card.id}|${transaction.minor}|${month.minor}`),
+    );
+    if (!alive.current) return;
+    setSavingLimits(false);
+    if (!result.ok) {
+      if (result.unauthenticated) signOut();
+      else setProblem(result.messageKey);
+      return;
+    }
+    actionAttempt.current = null;
+    setLimitsOpen(false);
+    onCardChanged(result.value);
+  };
+
+  const replaceLost = async (grant: string) => {
+    setOverlay({ kind: 'none' });
+    setProblem(null);
+    const result = await replaceCard(client, lang, card.id, grant, keyFor(`replace|${card.id}`));
+    if (!alive.current) return;
+    if (!result.ok) {
+      if (result.unauthenticated) signOut();
+      else setProblem(result.messageKey);
+      return;
+    }
+    actionAttempt.current = null;
+    onCardChanged(result.value);
+  };
+
+  const closeCard = async (grant: string) => {
+    setOverlay({ kind: 'none' });
+    setProblem(null);
+    const result = await terminateCard(client, lang, card.id, grant, keyFor(`close|${card.id}`));
+    if (!alive.current) return;
+    if (!result.ok) {
+      if (result.unauthenticated) signOut();
+      else setProblem(result.messageKey);
+      return;
+    }
+    actionAttempt.current = null;
+    onCardChanged(result.value);
+  };
+
   const showDetails = async (grant: string) => {
     setOverlay({ kind: 'opening' });
     setProblem(null);
@@ -101,7 +185,8 @@ export function CardHomeScreen({
     if (!result.ok) {
       setOverlay({ kind: 'none' });
       if (result.unauthenticated) signOut();
-      else if (result.code === 'step_up_required') setOverlay({ kind: 'stepUp' });
+      else if (result.code === 'step_up_required')
+        setOverlay({ kind: 'stepUp', action: 'details' });
       else setProblem(result.messageKey);
       return;
     }
@@ -156,10 +241,29 @@ export function CardHomeScreen({
       ) : null}
       {problem ? <Alert testID="card-problem" text={t(problem)} /> : null}
 
+      <Panel title={t('cards.home.balance')} testID="card-balance">
+        <Text variant="money-display">
+          {available === undefined ? '—' : formatMoney(available, card.currency, lang)}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t('cards.balance.available')}
+        </Text>
+      </Panel>
+
       {overlay.kind === 'stepUp' ? (
         <StepUpSheet
-          purpose="card_secret"
-          onGranted={(grant) => void showDetails(grant)}
+          purpose={
+            overlay.action === 'replace'
+              ? 'card_replace'
+              : overlay.action === 'close'
+                ? 'card_terminate'
+                : 'card_secret'
+          }
+          onGranted={(grant) => {
+            if (overlay.action === 'replace') void replaceLost(grant);
+            else if (overlay.action === 'close') void closeCard(grant);
+            else void showDetails(grant);
+          }}
           onCancel={closeSecret}
           {...(signBiometric ? { signBiometric } : {})}
         />
@@ -179,7 +283,7 @@ export function CardHomeScreen({
         <View style={{ gap: space.s3 }}>
           <Button
             label={t('cards.home.action.showDetails')}
-            onPress={() => setOverlay({ kind: 'stepUp' })}
+            onPress={() => setOverlay({ kind: 'stepUp', action: 'details' })}
             disabled={!active || overlay.kind !== 'none'}
             testID="card-show-details"
           />
@@ -190,6 +294,51 @@ export function CardHomeScreen({
             disabled={!canToggle}
             loading={freezing}
             testID="card-freeze"
+          />
+          <Button
+            label={t('cards.limits.change')}
+            variant="secondary"
+            onPress={() => setLimitsOpen((open) => !open)}
+            disabled={savingLimits || freezing}
+            testID="card-change-limits"
+          />
+          {limitsOpen ? (
+            <Panel title={t('cards.limits.change')} testID="card-limits-editor">
+              <TextField
+                label={t('cards.limits.perPaymentField')}
+                value={perPayment}
+                onChangeText={setPerPayment}
+                keyboardType="decimal-pad"
+                testID="limit-per-payment-input"
+              />
+              <TextField
+                label={t('cards.limits.perMonthField')}
+                value={perMonth}
+                onChangeText={setPerMonth}
+                keyboardType="decimal-pad"
+                testID="limit-per-month-input"
+              />
+              <Button
+                label={t('cards.limits.save')}
+                onPress={() => void saveLimits()}
+                loading={savingLimits}
+                testID="save-card-limits"
+              />
+            </Panel>
+          ) : null}
+          <Button
+            label={t('cards.replace.action')}
+            variant="secondary"
+            onPress={() => setOverlay({ kind: 'stepUp', action: 'replace' })}
+            disabled={!active || overlay.kind !== 'none'}
+            testID="card-replace"
+          />
+          <Button
+            label={t('cards.close.action')}
+            variant="quiet"
+            onPress={() => setOverlay({ kind: 'stepUp', action: 'close' })}
+            disabled={!active || overlay.kind !== 'none'}
+            testID="card-close"
           />
         </View>
       ) : (

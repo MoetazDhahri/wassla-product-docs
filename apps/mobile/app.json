@@ -10,7 +10,25 @@
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": ["expo-router", "expo-status-bar"],
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-audio",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Wassla uses a photo you choose for a Books entry, shipping proof or verification.",
+          "cameraPermission": "Wassla uses the camera to take a photo for a Books entry, shipping proof or verification."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Wassla uses Face ID to confirm a card or Passport action."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": false
     }
