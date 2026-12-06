@@ -147,6 +147,62 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The seller's in-app notifications
+         * @description Newest first. The title and body are rendered in the language of the
+         *     `Accept-Language` header, from the notification templates in
+         *     `packages/notifications`.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notification as read */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/devices/{id}/push-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Register or update a device push token */
+        put: operations["registerPushToken"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/limits": {
         parameters: {
             query?: never;
@@ -920,6 +976,43 @@ export interface components {
         OrderState: "CREATED" | "AWAITING_PAYMENT" | "PAID_HELD" | "SHIPPED" | "DELIVERED_PENDING" | "CONFIRMED" | "RELEASED" | "DISPUTED" | "REFUNDED" | "CANCELLED" | "EXPIRED";
         /** @enum {string} */
         LinkStatus: "ACTIVE" | "PAUSED" | "DISABLED" | "EXPIRED" | "SOLD_OUT";
+        /** @enum {string} */
+        NotificationPriority: "critical" | "action" | "informational" | "marketing";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            /** @description The key in packages/notifications/data/templates.json. */
+            template_key: string;
+            /** @description The NT-* identifier from the notifications catalog. */
+            notification_id: string;
+            priority: components["schemas"]["NotificationPriority"];
+            title: string;
+            body: string;
+            /** @description Where the app should navigate, for example wassla://orders/{id}. */
+            deep_link: string | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["Notification"][];
+            next_cursor?: string | null;
+            unread_count: number;
+        };
+        /** @enum {string} */
+        PushPlatform: "IOS" | "ANDROID" | "WEB";
+        PushToken: {
+            token: string;
+            platform: components["schemas"]["PushPlatform"];
+        };
+        PushRegistration: {
+            /** Format: uuid */
+            device_id: string;
+            platform: components["schemas"]["PushPlatform"];
+            /** Format: date-time */
+            registered_at: string;
+        };
         Problem: {
             /** Format: uri */
             type: string;
@@ -2134,6 +2227,150 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 25, maximum 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of notifications and the unread count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a901",
+                     *           "template_key": "order.held.seller",
+                     *           "notification_id": "NT-O03",
+                     *           "priority": "critical",
+                     *           "title": "Payment received",
+                     *           "body": "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026.",
+                     *           "deep_link": "wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *           "read_at": null,
+                     *           "created_at": "2026-12-05T18:10:00Z"
+                     *         }
+                     *       ],
+                     *       "next_cursor": null,
+                     *       "unread_count": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notification is read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a901",
+                     *       "template_key": "order.held.seller",
+                     *       "notification_id": "NT-O03",
+                     *       "priority": "critical",
+                     *       "title": "Payment received",
+                     *       "body": "Claire paid for Huile d'olive 5L. Amount: €80.00. Ship before 10 Dec 2026.",
+                     *       "deep_link": "wassla://orders/018f0f47-6a1e-7c55-9f31-3f0a4f24a502",
+                     *       "read_at": "2026-12-05T18:12:00Z",
+                     *       "created_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerPushToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The device id the app generated for this installation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "fcm-example-token",
+                 *       "platform": "ANDROID"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PushToken"];
+            };
+        };
+        responses: {
+            /** @description The token is registered for that device. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "device_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a902",
+                     *       "platform": "ANDROID",
+                     *       "registered_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushRegistration"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
