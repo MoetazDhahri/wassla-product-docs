@@ -15,6 +15,7 @@ export { TextField } from './TextField.js';
 export type { TextFieldProps } from './TextField.js';
 export { Screen } from './Screen.js';
 export { Skeleton } from './Skeleton.js';
+export { BrandMark } from './BrandMark.js';
 export { Checkbox } from './Checkbox.js';
 export type { CheckboxProps } from './Checkbox.js';
 export { Toggle } from './Toggle.js';
@@ -29,6 +30,8 @@ export {
   space,
   radius,
   size,
+  panel,
+  floatShadow,
   isRtl,
   fontFamily,
   fontFamilyFor,

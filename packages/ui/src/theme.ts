@@ -27,6 +27,7 @@ export const color = {
   canvas: semantic('canvas'),
   surface: semantic('surface'),
   surfaceRaised: semantic('surface-raised'),
+  surfaceSunken: semantic('surface-sunken'),
   textPrimary: semantic('text-primary'),
   textSecondary: semantic('text-secondary'),
   textMuted: semantic('text-muted'),
@@ -88,7 +89,26 @@ export const radius = {
   sm: tokens.radius['radius-sm'] ?? 4,
   md: tokens.radius['radius-md'] ?? 8,
   lg: tokens.radius['radius-lg'] ?? 12,
+  xl: tokens.radius['radius-xl'] ?? 16,
   full: tokens.radius['radius-full'] ?? 9999,
+} as const;
+
+/** Raised card. Borders carry the edge; `floatShadow` is only for floating controls. */
+export const panel = {
+  gap: space.s3,
+  padding: space.s4,
+  borderRadius: radius.xl,
+  borderWidth: 1,
+  borderColor: color.borderSubtle,
+  backgroundColor: color.surfaceRaised,
+} as const;
+
+export const floatShadow = {
+  shadowColor: color.textPrimary,
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.12,
+  shadowRadius: 16,
+  elevation: 2,
 } as const;
 
 export const size = {
