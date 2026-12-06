@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Button, Screen, Text, TextField, color, radius, space } from '@wassla/ui';
 import { useApi } from '../../api/ApiProvider';
 import { useSession } from '../../auth/SessionProvider';
+import { Identifier } from '../../components/Identifier';
 import { useI18n } from '../../i18n/I18nProvider';
 import { SimulationNotice } from '../../components/SimulationBanner';
 import type { MessageKey } from '../../i18n/messages';
@@ -154,7 +155,9 @@ export function SignInScreen() {
       <SimulationNotice />
       <Text variant="title-l">{t('signIn.title')}</Text>
       <Text tone="secondary" testID="code-intro">
-        {t('signIn.code.intro', { phone: step.phone })}
+        {`${t('signIn.code.intro')} `}
+        <Identifier>{step.phone}</Identifier>
+        {t('signIn.code.intro.end')}
       </Text>
       <TextField
         label={t('signIn.field.code')}

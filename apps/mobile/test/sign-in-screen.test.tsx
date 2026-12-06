@@ -107,6 +107,11 @@ describe('SignInScreen', () => {
     expect(request.headers.get('Idempotency-Key')?.length).toBeGreaterThanOrEqual(8);
     expect(request.headers.get('Accept-Language')).toBe('en');
     expect(screen.getByTestId('code-intro').textContent).toContain('+21620000000');
+    // The number keeps its own left-to-right direction inside the sentence, so
+    // the leading "+" cannot move to the other end in Arabic.
+    const phone = screen.getByText('+21620000000');
+    expect(phone.style.direction).toBe('ltr');
+    expect(phone.style.unicodeBidi).toBe('isolate');
   });
 
   it('does not call the API for a number that is not valid, and says why', () => {
