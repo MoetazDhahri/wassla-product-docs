@@ -26,3 +26,11 @@ buyer contact are stored; `dispute.opened` is audited without the text.
 ```bash
 pnpm --filter @wassla/api exec vitest run test/integration/disputes.test.ts
 ```
+
+## Appeals (`P2-037`)
+
+- One appeal per side (`BUYER`/`SELLER`) within 48 hours of `decided_at`.
+- `requestAppeal()` refuses a second appeal by the same side and a late one.
+- `assignAppeal()` refuses the first decider; the `assertDifferentReviewer`
+  rule returns 403 for the same reviewer.
+- `dispute.appeal.requested` and `dispute.appeal.assigned` are audited.
