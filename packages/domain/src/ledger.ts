@@ -188,6 +188,7 @@ export type PostingKind =
   | 'P-10a'
   | 'P-10b'
   | 'P-10c'
+  | 'P-10d'
   | 'P-11a'
   | 'P-11b'
   | 'P-12'
@@ -702,6 +703,27 @@ export function cardSettlePosting(input: {
       effectiveAt: input.effectiveAt,
     },
     lines,
+  );
+}
+
+/** P-10d: a merchant refund returns the settled amount to AVAILABLE. */
+export function cardRefundPosting(input: {
+  authorizationId: string;
+  refundId: string;
+  sellerId: string;
+  amount: Money;
+  effectiveAt: Date;
+}): PostingDraft {
+  return draft(
+    'P-10d',
+    {
+      idempotencyRef: `card-refund:${input.refundId}`,
+      effectiveAt: input.effectiveAt,
+    },
+    [
+      line('LA-101', 'DEBIT', input.amount),
+      line('LA-202', 'CREDIT', input.amount, input.sellerId),
+    ],
   );
 }
 

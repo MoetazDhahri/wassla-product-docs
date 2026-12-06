@@ -49,6 +49,7 @@ Status is about this repository, not about merging to `main`.
 | `P1-036` gate | Every `/v1/sandbox/*` control is refused when `simulation` is false; the HTML hosted-payment page under `/sandbox/pay` is unaffected. |
 | `P1-051` replace | `POST /v1/cards/:id/replace` freezes the lost card and issues a new ACTIVE card in one transaction. The uniqueness rule is now one **ACTIVE** card per currency, so the frozen old card can coexist. |
 | `P1-052` config | Card limits and blocked categories come from `CARD_LIMIT_*` and `CARD_BLOCKED_CATEGORIES`. `POST /v1/cards/:id/limits` can lower/raise a card limit up to the level cap and refuses anything above it. |
+| `P1-055` reversal | `POST /v1/cards/authorizations/:id/refund` posts P-10d and emits `card.spend.reversed` with amount, currency, merchant category and settlement reference. A partner `refundRef` is idempotent; partial refunds are allowed up to the settled amount. |
 
 ## Partial
 
@@ -146,3 +147,4 @@ The work is a stack of feature branches (no merge to `main`):
 38. `feat/p1-sandbox-simulation-gate`
 39. `feat/p1-card-replace`
 40. `feat/p1-card-limits-config`
+41. `feat/p1-055-card-refund`

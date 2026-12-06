@@ -1010,6 +1010,30 @@ test('HTTP: card issue, authorization, settlement and secret session', async () 
       'SETTLED',
     );
 
+    const refunded = await api.call(
+      'POST',
+      `/v1/cards/authorizations/${String(authorization['id'])}/refund`,
+      { amountMinor: 4_000, refundRef: 'http-refund-1' },
+      nextKey('refund-card'),
+    );
+    assert.equal(refunded.status, 200);
+    assert.equal(
+      (refunded.body['data'] as Record<string, unknown>)['refundedMinor'],
+      4_000,
+    );
+
+    const refundReplay = await api.call(
+      'POST',
+      `/v1/cards/authorizations/${String(authorization['id'])}/refund`,
+      { amountMinor: 4_000, refundRef: 'http-refund-1' },
+      nextKey('refund-card-replay'),
+    );
+    assert.equal(refundReplay.status, 200);
+    assert.equal(
+      (refundReplay.body['data'] as Record<string, unknown>)['refundedMinor'],
+      4_000,
+    );
+
     const blocked = await api.call(
       'POST',
       `/v1/cards/${String(card['id'])}/secret-session`,

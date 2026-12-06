@@ -673,14 +673,17 @@ async function handle(
   }
 
   const authAction = path.match(
-    /^\/v1\/cards\/authorizations\/([^/]+)\/(settle|expire)$/,
-  );  if (
+    /^\/v1\/cards\/authorizations\/([^/]+)\/(settle|expire|refund)$/,
+  );
+  if (
     method === 'POST' &&
     authAction?.[1] !== undefined &&
     authAction[2] !== undefined
   ) {
     const authorizationId = decodeURIComponent(authAction[1]);
     const action = authAction[2];
+    const refundAmount = optionalInteger(body, 'amountMinor');
+    const refundRef = optionalString(body, 'refundRef');
     await runCommand(
       context,
       request,
@@ -695,7 +698,14 @@ async function handle(
               authorizationId,
               requireInteger(body, 'settledAmountMinor'),
             )
-          : context.cards.expire(authorizationId),
+          : action === 'expire'
+            ? context.cards.expire(authorizationId)
+            : context.cards.refundSettlement(authorizationId, {
+                ...(refundAmount === undefined
+                  ? {}
+                  : { amountMinor: refundAmount }),
+                ...(refundRef === undefined ? {} : { refundRef }),
+              }),
     );
     return;
   }

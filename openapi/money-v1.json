@@ -1127,6 +1127,30 @@
         "responses": { "200": { "description": "SETTLED; P-10b posted" } }
       }
     },
+    "/v1/cards/authorizations/{authorizationId}/refund": {
+      "parameters": [{ "$ref": "#/components/parameters/AuthorizationId" }],
+      "post": {
+        "operationId": "refundCardAuthorization",
+        "tags": ["Wallet"],
+        "summary": "P1-055 P-10d merchant refund and card.spend.reversed event",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amountMinor": { "type": "integer", "minimum": 1 },
+                  "refundRef": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Refund posted; card.spend.reversed emitted" } }
+      }
+    },
     "/v1/cards/authorizations/{authorizationId}/expire": {
       "parameters": [{ "$ref": "#/components/parameters/AuthorizationId" }],
       "post": {

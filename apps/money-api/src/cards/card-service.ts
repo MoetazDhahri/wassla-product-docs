@@ -7,6 +7,7 @@ import {
   ValidationError,
   cardExpirePosting,
   cardHoldPosting,
+  cardRefundPosting,
   cardSettlePosting,
   type CurrencyCode,
 } from '@wassla/domain';
@@ -50,6 +51,8 @@ export interface CardAuthorizationRecord {
   readonly merchantCategory: string;
   readonly status: AuthorizationStatus;
   readonly declineReason: string | null;
+  readonly refundedMinor: number;
+  readonly refundedAt: string | null;
   readonly createdAt: string;
   readonly settledAt: string | null;
 }
@@ -97,6 +100,8 @@ interface AuthorizationRow {
   merchant_category: string;
   status: AuthorizationStatus;
   decline_reason: string | null;
+  refunded_minor: number;
+  refunded_at: string | null;
   created_at: string;
   settled_at: string | null;
 }
@@ -143,6 +148,8 @@ function mapAuthorization(row: AuthorizationRow): CardAuthorizationRecord {
     merchantCategory: row.merchant_category,
     status: row.status,
     declineReason: row.decline_reason,
+    refundedMinor: row.refunded_minor,
+    refundedAt: row.refunded_at,
     createdAt: row.created_at,
     settledAt: row.settled_at,
   };
@@ -813,6 +820,99 @@ export class CardService {
     });
   }
 
+  /**
+   * P1-055 / P-10d: a merchant refund returns settled money to AVAILABLE and
+   * emits the matching reversal event. A partner refund reference dedupes the
+   * posting; partial refunds are allowed up to the settled amount.
+   */
+  refundSettlement(
+    authorizationId: string,
+    input: { amountMinor?: number; refundRef?: string } = {},
+  ): CardAuthorizationRecord {
+    return withTransaction(this.db, () => {
+      const authorization = this.requireAuthorization(authorizationId);
+      if (authorization.status !== 'SETTLED') {
+        throw new ValidationError('only a settled card spend can be refunded');
+      }
+      const settledMinor = authorization.settledMinor ?? 0;
+      const alreadyRefunded = authorization.refundedMinor;
+      if (input.refundRef !== undefined) {
+        const existing = this.db
+          .prepare('SELECT id FROM card_refunds WHERE refund_ref = ?')
+          .get(input.refundRef);
+        if (existing !== undefined) {
+          return this.getAuthorization(authorizationId);
+        }
+      }
+      const remaining = settledMinor - alreadyRefunded;
+      const amountMinor = input.amountMinor ?? remaining;
+      if (
+        !Number.isSafeInteger(amountMinor) ||
+        amountMinor <= 0 ||
+        amountMinor > remaining
+      ) {
+        throw new ValidationError(
+          'the refund must be above zero and at most the unrefunded settled amount',
+        );
+      }
+      const now = this.clock.now();
+      const refundId = `crf_${randomUUID()}`;
+      const refundRef =
+        input.refundRef ??
+        `auto:${authorizationId}:${alreadyRefunded + amountMinor}`;
+      const amount = Money.of(amountMinor, authorization.currency);
+      this.ledger.post(
+        cardRefundPosting({
+          authorizationId,
+          refundId,
+          sellerId: authorization.sellerId,
+          amount,
+          effectiveAt: now,
+        }),
+        now,
+      );
+      this.db
+        .prepare(
+          `INSERT INTO card_refunds
+             (id, authorization_id, refund_ref, amount_minor, currency, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          refundId,
+          authorizationId,
+          refundRef,
+          amountMinor,
+          authorization.currency,
+          now.toISOString(),
+        );
+      this.db
+        .prepare(
+          `UPDATE card_authorizations
+              SET refunded_minor = refunded_minor + ?, refunded_at = ?
+            WHERE id = ?`,
+        )
+        .run(amountMinor, now.toISOString(), authorizationId);
+      emitOutbox(this.db, {
+        eventType: 'card.spend.reversed',
+        aggregateType: 'CARD',
+        aggregateId: authorization.cardId,
+        aggregateVersion: 0,
+        payload: {
+          authorizationId,
+          refundId,
+          refundRef,
+          amountMinor,
+          currency: authorization.currency,
+          merchantCategory: authorization.merchantCategory,
+          settledMinor,
+          reversedAt: now.toISOString(),
+        },
+        occurredAt: now,
+      });
+      return this.getAuthorization(authorizationId);
+    });
+  }
+
   expire(authorizationId: string): CardAuthorizationRecord {
     return withTransaction(this.db, () => {
       const authorization = this.requireAuthorization(authorizationId);
@@ -828,6 +928,8 @@ export class CardService {
           merchant_category: authorization.merchantCategory,
           status: authorization.status,
           decline_reason: authorization.declineReason,
+          refunded_minor: authorization.refundedMinor,
+          refunded_at: authorization.refundedAt,
           created_at: authorization.createdAt,
           settled_at: authorization.settledAt,
         },

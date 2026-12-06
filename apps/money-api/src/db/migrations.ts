@@ -649,5 +649,25 @@ export const MIGRATIONS: readonly Migration[] = [
         WHERE status = 'ACTIVE';
     `,
   },
+  {
+    version: 21,
+    name: 'card_refunds',
+    sql: `
+      ALTER TABLE card_authorizations ADD COLUMN refunded_minor INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE card_authorizations ADD COLUMN refunded_at TEXT;
+
+      CREATE TABLE card_refunds (
+        id TEXT PRIMARY KEY,
+        authorization_id TEXT NOT NULL REFERENCES card_authorizations(id) ON DELETE RESTRICT,
+        refund_ref TEXT NOT NULL UNIQUE,
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        currency TEXT NOT NULL CHECK (currency IN ('EUR','TND')),
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX idx_card_refunds_auth
+        ON card_refunds (authorization_id, created_at);
+    `,
+  },
 ];
 

@@ -20,6 +20,7 @@ function setup(topUpMinor = 50_000): {
   ledger: LedgerRepository;
   clock: Clock;
   stepUp: StepUpService;
+  db: ReturnType<typeof openDatabase>;
 } {
   const db = openDatabase(':memory:');
   const clock = new Clock('ACCELERATED', new Date('2026-12-05T10:00:00Z'));
@@ -41,6 +42,7 @@ function setup(topUpMinor = 50_000): {
     ledger,
     clock,
     stepUp,
+    db,
   };
 }
 
@@ -87,6 +89,57 @@ test('authorization holds AVAILABLE; settlement pays and returns the rest', () =
   assert.equal(ledger.getBalance('LA-206', SELLER, 'EUR').minor, 0);
   assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 32_000);
   assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 32_000);
+  assert.equal(ledger.coverageCheck('EUR').ok, true);
+});
+
+test('a merchant refund returns money and emits card.spend.reversed', () => {
+  const { cards, ledger, db } = setup();
+  const card = cards.issueCard(SELLER, 'EUR');
+  const authorization = cards.authorize(card.id, {
+    amountMinor: 20_000,
+    merchantCategory: 'GROCERY',
+  });
+  cards.settle(authorization.id, 18_000);
+
+  const partial = cards.refundSettlement(authorization.id, {
+    amountMinor: 5_000,
+    refundRef: 'partner-refund-1',
+  });
+  assert.equal(partial.refundedMinor, 5_000);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 37_000);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 37_000);
+
+  // The same partner refund reference is idempotent.
+  const replay = cards.refundSettlement(authorization.id, {
+    amountMinor: 5_000,
+    refundRef: 'partner-refund-1',
+  });
+  assert.equal(replay.refundedMinor, 5_000);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 37_000);
+
+  const full = cards.refundSettlement(authorization.id);
+  assert.equal(full.refundedMinor, 18_000);
+  assert.equal(ledger.getBalance('LA-202', SELLER, 'EUR').minor, 50_000);
+  assert.equal(ledger.getBalance('LA-101', undefined, 'EUR').minor, 50_000);
+
+  assert.throws(
+    () => cards.refundSettlement(authorization.id, { amountMinor: 1 }),
+    /unrefunded settled amount/,
+  );
+
+  const events = db
+    .prepare(
+      "SELECT payload_json FROM outbox WHERE event_type = 'card.spend.reversed'",
+    )
+    .all() as Array<{ payload_json: string }>;
+  assert.equal(events.length, 2);
+  const payload = JSON.parse(events[0]!.payload_json) as Record<
+    string,
+    unknown
+  >;
+  assert.equal(payload['amountMinor'], 5_000);
+  assert.equal(payload['merchantCategory'], 'GROCERY');
+  assert.equal(ledger.integrityCheck().ok, true);
   assert.equal(ledger.coverageCheck('EUR').ok, true);
 });
 

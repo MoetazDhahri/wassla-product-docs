@@ -22,6 +22,7 @@ const EXPECTED_TABLES = [
   'step_up_challenges',
   'cards',
   'card_authorizations',
+  'card_refunds',
   'card_3ds_challenges',
   'passports',
   'linked_accounts',
