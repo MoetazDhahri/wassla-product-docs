@@ -164,6 +164,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/kyc/documents/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed upload target for an identity document
+         * @description The seller puts the bytes at `upload_url`, then registers the document
+         *     with `POST /v1/kyc/documents`. The target expires after ten minutes and
+         *     accepts only the content type named in the intent (`BR-SEC-04`).
+         */
+        post: operations["createKycDocumentUploadIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kyc/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an uploaded identity document
+         * @description Confirms that the object behind a document id exists, records its size
+         *     and checksum, and queues the malware scan. A document starts
+         *     `QUARANTINED` and is not served until the scan clears it.
+         */
+        post: operations["registerKycDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/links": {
         parameters: {
             query?: never;
@@ -382,6 +426,28 @@ export interface paths {
         put?: never;
         /** Capture a verified partner charge */
         post: operations["captureOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/shipment/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get signed upload targets for the parcel and receipt photos
+         * @description Both photos are required before an order can be marked shipped
+         *     (`BR-ORD-11`). Use the returned `document_id` values as `parcelPhotoId`
+         *     and `receiptPhotoId` when calling `POST /v1/orders/{id}/ship`.
+         */
+        post: operations["createShipmentUploadIntents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1276,6 +1342,64 @@ export interface components {
             parcelPhotoId: string;
             receiptPhotoId: string;
         };
+        /** @enum {string} */
+        DocumentKind: "ID_FRONT" | "ID_BACK" | "SELFIE" | "RIB" | "COMPANY_DOCUMENT" | "ACTIVITY_PROOF";
+        /** @enum {string} */
+        DocumentContentType: "image/jpeg" | "image/png" | "application/pdf";
+        /** @enum {string} */
+        DocumentScanStatus: "QUARANTINED" | "CLEAN" | "REJECTED";
+        DocumentUploadIntentRequest: {
+            kind: components["schemas"]["DocumentKind"];
+            content_type: components["schemas"]["DocumentContentType"];
+            byte_size: number;
+        };
+        DocumentUploadIntent: {
+            /** Format: uuid */
+            document_id: string;
+            kind: components["schemas"]["DocumentKind"];
+            /** Format: uri */
+            upload_url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        RegisterDocumentRequest: {
+            /** Format: uuid */
+            document_id: string;
+        };
+        RegisteredDocument: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DocumentKind"];
+            scan_status: components["schemas"]["DocumentScanStatus"];
+            byte_size: number;
+            checksum_sha256: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @enum {string} */
+        ShipmentPhoto: "PARCEL" | "RECEIPT";
+        ShipmentUploadIntent: {
+            photo: components["schemas"]["ShipmentPhoto"];
+            /** Format: uuid */
+            document_id: string;
+            /** Format: uri */
+            upload_url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ShipmentUploadIntents: {
+            intents: components["schemas"]["ShipmentUploadIntent"][];
+        };
         DeliverySignal: {
             /** @enum {string} */
             source: "CARRIER" | "SELLER" | "OPS";
@@ -2043,6 +2167,110 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createKycDocumentUploadIntent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "kind": "ID_FRONT",
+                 *       "content_type": "image/jpeg",
+                 *       "byte_size": 184320
+                 *     }
+                 */
+                "application/json": components["schemas"]["DocumentUploadIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description A signed target for one document. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801",
+                     *       "kind": "ID_FRONT",
+                     *       "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a801?signature=abc",
+                     *       "method": "PUT",
+                     *       "headers": {
+                     *         "Content-Type": "image/jpeg"
+                     *       },
+                     *       "expires_at": "2026-12-05T18:20:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DocumentUploadIntent"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerKycDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RegisterDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description The document is registered and queued for scanning. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a801",
+                     *       "kind": "ID_FRONT",
+                     *       "scan_status": "QUARANTINED",
+                     *       "byte_size": 184320,
+                     *       "checksum_sha256": "9f2c1e7a5b4d8c0f6a3e2d1b9c8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a",
+                     *       "created_at": "2026-12-05T18:10:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RegisteredDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -2906,6 +3134,66 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createShipmentUploadIntents: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Unique key of 8 to 64 characters for every state-changing request.
+                 * @example 018f0f47-6a1e-7c55-9f31-3f0a4f24a901
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Order identifier. */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One signed target per required photo. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "intents": [
+                     *         {
+                     *           "photo": "PARCEL",
+                     *           "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a811",
+                     *           "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a811?signature=abc",
+                     *           "method": "PUT",
+                     *           "headers": {
+                     *             "Content-Type": "image/jpeg"
+                     *           },
+                     *           "expires_at": "2026-12-05T18:20:00Z"
+                     *         },
+                     *         {
+                     *           "photo": "RECEIPT",
+                     *           "document_id": "018f0f47-6a1e-7c55-9f31-3f0a4f24a812",
+                     *           "upload_url": "https://storage.example/upload/018f0f47-6a1e-7c55-9f31-3f0a4f24a812?signature=def",
+                     *           "method": "PUT",
+                     *           "headers": {
+                     *             "Content-Type": "image/jpeg"
+                     *           },
+                     *           "expires_at": "2026-12-05T18:20:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ShipmentUploadIntents"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
