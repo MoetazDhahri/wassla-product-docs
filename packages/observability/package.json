@@ -27,7 +27,7 @@
     "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
     "@opentelemetry/resources": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
-    "@sentry/node": "11.23.0",
+    "@sentry/node": "11.26.0",
     "pino": "10.4.0"
   }
 }
