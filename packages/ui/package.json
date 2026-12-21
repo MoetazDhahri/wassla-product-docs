@@ -24,12 +24,12 @@
     "@wassla/design-tokens": "workspace:*"
   },
   "peerDependencies": {
-    "react": "19.3.0",
-    "react-native": "0.88.1"
+    "react": "19.3.1",
+    "react-native": "0.89.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
-    "react": "19.3.0",
-    "react-native": "0.88.1"
+    "@types/react": "19.3.4",
+    "react": "19.3.1",
+    "react-native": "0.89.1"
   }
 }

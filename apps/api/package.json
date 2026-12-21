@@ -28,13 +28,13 @@
     "@wassla/links": "workspace:*",
     "@wassla/observability": "workspace:*",
     "@wassla/profile": "workspace:*",
-    "bullmq": "6.7.12",
-    "ioredis": "6.1.1",
+    "bullmq": "6.7.15",
+    "ioredis": "6.2.0",
     "node-pg-migrate": "9.0.1",
     "pg": "8.23.1"
   },
   "devDependencies": {
-    "@opentelemetry/sdk-trace": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.2.0",
     "@types/pg": "8.23.1"
   }
 }
